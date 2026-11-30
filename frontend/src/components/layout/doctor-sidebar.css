@@ -2,7 +2,13 @@
 .doctor-sidebar {
   width: 260px;
   min-width: 260px;
+  height: 100vh;
   min-height: 100vh;
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 20;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: #172554;
   color: #ffffff;
   display: flex;
@@ -156,7 +162,11 @@
 
 @media (max-width: 768px) {
   .doctor-sidebar {
-    width: 220px;
-    min-width: 220px;
+    position: static;
+    width: 100%;
+    min-width: 0;
+    min-height: auto;
+    height: auto;
+    overflow: visible;
   }
 }

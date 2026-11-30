@@ -1,5 +1,6 @@
 
 import ManagerSidebar from "../../../components/layout/ManagerSidebar";
+import ProtectedPageRefresh from "../../../components/auth/ProtectedPageRefresh";
 import "./manager-layout.css";
 
 export default function ManagerLayout({ children }) {
@@ -8,7 +9,7 @@ export default function ManagerLayout({ children }) {
       <ManagerSidebar />
 
       <main className="manager-layout-content">
-        {children}
+        <ProtectedPageRefresh>{children}</ProtectedPageRefresh>
       </main>
     </div>
   );
