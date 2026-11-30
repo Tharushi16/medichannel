@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { ArrowRightOnRectangle as LogOut } from "@deemlol/next-icons";
 
 export default function LogoutButton({ className }) {
   const router = useRouter();
@@ -33,7 +34,7 @@ export default function LogoutButton({ className }) {
       disabled={loggingOut}
       aria-busy={loggingOut}
     >
-      <span>↪</span>
+      <LogOut size={18} strokeWidth={1.7} aria-hidden="true" />
       {loggingOut ? "Logging out..." : "Logout"}
     </button>
   );

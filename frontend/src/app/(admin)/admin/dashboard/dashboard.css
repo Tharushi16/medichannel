@@ -68,6 +68,11 @@
   font-size: 32px;
 }
 
+.admin-card-icon {
+  display: inline-flex;
+  color: #2563eb;
+}
+
 .admin-card h3 {
   margin-bottom: 8px;
 }

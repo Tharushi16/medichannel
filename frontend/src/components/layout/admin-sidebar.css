@@ -124,6 +124,9 @@
 
 .admin-nav-icon {
   width: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   text-align: center;
   font-size: 17px;
 }
