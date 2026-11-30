@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import "./payments.css";
+import { paymentFormSchema, validateForm } from "../../../../lib/validation/schemas";
+import { FieldError, FormError, FormSuccess } from "../../../../components/ui/FormMessages";
 
 const initialPayments = [
   {
@@ -57,6 +59,9 @@ export default function PaymentsPage() {
 
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("All");
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const totalRevenue = payments
     .filter(item => item.status === "Paid")
@@ -77,17 +82,15 @@ export default function PaymentsPage() {
   function handleSubmit(event) {
     event.preventDefault();
 
-    if (!appointmentId.trim() || !patient.trim() || !amount || !date) {
-      alert("Please fill in all required fields.");
-      return;
-    }
+    const nextErrors = validateForm(paymentFormSchema, {
+      appointmentId, patient, amount, date
+    });
+    setFieldErrors(nextErrors);
+    setFormError("");
+    setSuccess("");
+    if (Object.keys(nextErrors).length > 0) return;
 
     const paymentAmount = Number(amount);
-
-    if (!Number.isFinite(paymentAmount) || paymentAmount <= 0) {
-      alert("Please enter a valid payment amount.");
-      return;
-    }
 
     const newPayment = {
       id: Date.now(),
@@ -108,7 +111,8 @@ export default function PaymentsPage() {
     setMethod("Cash");
     setDate("2026-11-13");
 
-    alert("Payment record added successfully.");
+    setFieldErrors({});
+    setSuccess("Payment record added to the local list. Connect this form to the payment API before using it for production records.");
   }
 
   function updatePaymentStatus(id, newStatus) {
@@ -188,6 +192,8 @@ export default function PaymentsPage() {
       <section className="payment-panel">
 
         <h2>Add New Payment</h2>
+        <FormError message={formError} />
+        <FormSuccess message={success} />
 
         <p className="payment-description">
           Enter the details to create a patient payment record.
@@ -205,8 +211,10 @@ export default function PaymentsPage() {
               value={appointmentId}
               onChange={event => setAppointmentId(event.target.value)}
               placeholder="e.g. APT005"
+              maxLength={50}
               required
             />
+            <FieldError message={fieldErrors.appointmentId} />
           </div>
 
           <div className="payment-field">
@@ -219,8 +227,10 @@ export default function PaymentsPage() {
               value={patient}
               onChange={event => setPatient(event.target.value)}
               placeholder="Enter patient name"
+              maxLength={150}
               required
             />
+            <FieldError message={fieldErrors.patient} />
           </div>
 
           <div className="payment-field">
@@ -233,11 +243,13 @@ export default function PaymentsPage() {
               type="number"
               min="1"
               step="0.01"
+              max="9999999999.99"
               value={amount}
               onChange={event => setAmount(event.target.value)}
               placeholder="Enter amount"
               required
             />
+            <FieldError message={fieldErrors.amount} />
           </div>
 
           <div className="payment-field">
@@ -268,6 +280,7 @@ export default function PaymentsPage() {
               onChange={event => setDate(event.target.value)}
               required
             />
+            <FieldError message={fieldErrors.date} />
           </div>
 
           <div className="payment-form-actions">

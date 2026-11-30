@@ -3,6 +3,8 @@
 
 import { useState } from "react";
 import "./walk-in.css";
+import { validateForm, walkInSchema } from "../../../../lib/validation/schemas";
+import { FieldError, FormError, FormSuccess } from "../../../../components/ui/FormMessages";
 
 const initialAppointments = [
   {
@@ -35,6 +37,9 @@ export default function WalkInAppointmentsPage() {
   const [appointments, setAppointments] = useState(initialAppointments);
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const [form, setForm] = useState({
     patient: "",
@@ -52,6 +57,12 @@ export default function WalkInAppointmentsPage() {
 
   function addAppointment(e) {
     e.preventDefault();
+
+    const nextErrors = validateForm(walkInSchema, form);
+    setFieldErrors(nextErrors);
+    setFormError("");
+    setSuccess("");
+    if (Object.keys(nextErrors).length > 0) return;
 
     const newAppointment = {
       id: Date.now(),
@@ -72,6 +83,8 @@ export default function WalkInAppointmentsPage() {
       priority: "Normal",
     });
 
+    setFieldErrors({});
+    setSuccess("Walk-in appointment added to the local list. Connect this form to the appointment API before using it for production records.");
     setShowForm(false);
   }
 
@@ -163,6 +176,8 @@ export default function WalkInAppointmentsPage() {
         {showForm && (
           <form className="walkin-form" onSubmit={addAppointment}>
             <h3>Register New Walk-in Appointment</h3>
+            <FormError message={formError} />
+            <FormSuccess message={success} />
 
             <div className="walkin-form-grid">
               <div>
@@ -171,9 +186,11 @@ export default function WalkInAppointmentsPage() {
                   name="patient"
                   value={form.patient}
                   onChange={handleChange}
+                  maxLength={150}
                   required
                   placeholder="Enter patient name"
                 />
+                <FieldError message={fieldErrors.patient} />
               </div>
 
               <div>
@@ -182,9 +199,11 @@ export default function WalkInAppointmentsPage() {
                   name="phone"
                   value={form.phone}
                   onChange={handleChange}
+                  maxLength={10}
                   required
                   placeholder="Enter phone number"
                 />
+                <FieldError message={fieldErrors.phone} />
               </div>
 
               <div>
@@ -201,6 +220,7 @@ export default function WalkInAppointmentsPage() {
                   <option>Dr. Amal Fernando</option>
                   <option>Dr. Hasitha Lakshan</option>
                 </select>
+                <FieldError message={fieldErrors.doctor} />
               </div>
 
               <div>
@@ -217,6 +237,7 @@ export default function WalkInAppointmentsPage() {
                   <option>Dermatology</option>
                   <option>Neurology</option>
                 </select>
+                <FieldError message={fieldErrors.specialisation} />
               </div>
 
               <div>
@@ -228,6 +249,7 @@ export default function WalkInAppointmentsPage() {
                   onChange={handleChange}
                   required
                 />
+                <FieldError message={fieldErrors.date} />
               </div>
 
               <div>
@@ -239,6 +261,7 @@ export default function WalkInAppointmentsPage() {
                   onChange={handleChange}
                   required
                 />
+                <FieldError message={fieldErrors.time} />
               </div>
 
               <div>

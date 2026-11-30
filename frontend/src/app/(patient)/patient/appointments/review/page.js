@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { appointmentReasonSchema, validateForm } from "../../../../../lib/validation/schemas";
 
 const SPECIALISTS_BY_ID = {
   "DR-ANANYA": {
@@ -210,6 +211,11 @@ function ReasonFeeSummaryContent({
   const handleConfirm = async (e) => {
     e.preventDefault();
     const trimmedReason = reason.trim();
+    const reasonErrors = validateForm(appointmentReasonSchema, { reason: trimmedReason });
+    if (reasonErrors.reason) {
+      setError(reasonErrors.reason);
+      return;
+    }
     if (trimmedReason.length < MIN_REASON_LENGTH) {
       setError(REASON_ERROR_MESSAGE);
       return;
@@ -336,6 +342,7 @@ function ReasonFeeSummaryContent({
             <textarea
               id="reason-for-visit"
               rows={4}
+              maxLength={2000}
               value={reason}
               onChange={(e) => {
                 const nextValue = e.target.value;
@@ -351,6 +358,7 @@ function ReasonFeeSummaryContent({
                   : "border-teal-500/25 focus:border-teal-400 focus:ring-2 focus:ring-teal-500/20"
               }`}
             />
+            <p className="mt-1 text-right text-xs text-slate-400">{reason.length}/2000</p>
             {error && (
               <p className="mt-1.5 text-xs font-medium text-rose-400">
                 {error}

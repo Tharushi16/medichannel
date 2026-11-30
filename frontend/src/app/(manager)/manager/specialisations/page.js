@@ -1,55 +1,81 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./specialisations.css";
-
-const initialSpecialisations = [
-  { id: 1, name: "Cardiology", description: "Heart and blood vessel treatments", status: "Active" },
-  { id: 2, name: "Pediatrics", description: "Medical care for children", status: "Active" },
-  { id: 3, name: "Dermatology", description: "Skin, hair and nail treatments", status: "Inactive" },
-  { id: 4, name: "Neurology", description: "Brain and nervous system treatments", status: "Active" }
-];
+import { apiFetch, userApiError } from "../../../../lib/api";
+import { specialisationSchema, validateForm } from "../../../../lib/validation/schemas";
+import { FieldError, FormError, FormSuccess } from "../../../../components/ui/FormMessages";
 
 export default function SpecialisationsPage() {
-  const [specialisations, setSpecialisations] = useState(initialSpecialisations);
+  const [specialisations, setSpecialisations] = useState([]);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    apiFetch("/specialisations")
+      .then((items) => setSpecialisations(items.map((item) => ({
+        ...item,
+        status: item.active ? "Active" : "Inactive"
+      }))))
+      .catch((requestError) => setError(userApiError(requestError, "Unable to load specialisations.")))
+      .finally(() => setLoading(false));
+  }, []);
 
   const activeCount = specialisations.filter(item => item.status === "Active").length;
   const inactiveCount = specialisations.length - activeCount;
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-
-    if (!name.trim()) {
-      alert("Please enter a specialisation name.");
+    setError("");
+    setSuccess("");
+    const nextErrors = validateForm(specialisationSchema, { name, description });
+    setFieldErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
       return;
     }
 
-    if (editingId) {
-      setSpecialisations(current =>
-        current.map(item =>
-          item.id === editingId
-            ? { ...item, name: name.trim(), description: description.trim() }
-            : item
-        )
-      );
-      setEditingId(null);
-    } else {
-      const newItem = {
-        id: Date.now(),
+    setSaving(true);
+    try {
+      const current = specialisations.find((item) => item.id === editingId);
+      const payload = {
         name: name.trim(),
-        description: description.trim(),
-        status: "Active"
+        description: description.trim() || null,
+        active: current?.active ?? true
       };
-      setSpecialisations(current => [...current, newItem]);
+      const saved = editingId
+        ? await apiFetch(`/specialisations/${editingId}`, {
+            method: "PUT",
+            body: JSON.stringify(payload)
+          })
+        : await apiFetch("/specialisations", {
+            method: "POST",
+            body: JSON.stringify(payload)
+          });
+      const normalized = {
+        ...saved,
+        status: saved.active ? "Active" : "Inactive"
+      };
+      setSpecialisations((items) => editingId
+        ? items.map((item) => item.id === editingId ? normalized : item)
+        : [...items, normalized]);
+      setEditingId(null);
+      setName("");
+      setDescription("");
+      setFieldErrors({});
+      setSuccess(editingId ? "Specialisation updated successfully." : "Specialisation added successfully.");
+    } catch (requestError) {
+      setError(userApiError(requestError, "Unable to save the specialisation."));
+    } finally {
+      setSaving(false);
     }
-
-    setName("");
-    setDescription("");
   }
 
   function handleEdit(item) {
@@ -58,21 +84,25 @@ export default function SpecialisationsPage() {
     setDescription(item.description);
   }
 
-  function handleDelete(id) {
-    const confirmed = window.confirm("Are you sure you want to delete this specialisation?");
-    if (confirmed) {
-      setSpecialisations(current => current.filter(item => item.id !== id));
+  async function toggleStatus(item) {
+    setError("");
+    setSuccess("");
+    try {
+      const saved = await apiFetch(`/specialisations/${item.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          name: item.name,
+          description: item.description,
+          active: !item.active
+        })
+      });
+      setSpecialisations((current) => current.map((entry) => entry.id === item.id
+        ? { ...saved, status: saved.active ? "Active" : "Inactive" }
+        : entry));
+      setSuccess(`Specialisation ${item.active ? "deactivated" : "activated"} successfully.`);
+    } catch (requestError) {
+      setError(userApiError(requestError, "Unable to update specialisation status."));
     }
-  }
-
-  function toggleStatus(id) {
-    setSpecialisations(current =>
-      current.map(item =>
-        item.id === id
-          ? { ...item, status: item.status === "Active" ? "Inactive" : "Active" }
-          : item
-      )
-    );
   }
 
   const filteredItems = specialisations.filter(item =>
@@ -109,6 +139,8 @@ export default function SpecialisationsPage() {
 
       <section className="specialisation-panel">
         <h2>{editingId ? "Edit Specialisation" : "Add New Specialisation"}</h2>
+        <FormError message={error} />
+        <FormSuccess message={success} />
 
         <form className="specialisation-form" onSubmit={handleSubmit}>
           <div className="specialisation-field">
@@ -117,9 +149,11 @@ export default function SpecialisationsPage() {
               id="specialisation-name"
               value={name}
               onChange={event => setName(event.target.value)}
+              maxLength={100}
               placeholder="e.g. Cardiology"
               required
             />
+            <FieldError message={fieldErrors.name} />
           </div>
 
           <div className="specialisation-field">
@@ -128,13 +162,15 @@ export default function SpecialisationsPage() {
               id="specialisation-description"
               value={description}
               onChange={event => setDescription(event.target.value)}
+              maxLength={5000}
               placeholder="Enter a short description"
             />
+            <FieldError message={fieldErrors.description} />
           </div>
 
           <div className="specialisation-form-actions">
             <button type="submit" className="specialisation-primary-button">
-              {editingId ? "Update Specialisation" : "Add Specialisation"}
+              {saving ? "Saving..." : editingId ? "Update Specialisation" : "Add Specialisation"}
             </button>
             {editingId && (
               <button
@@ -178,7 +214,11 @@ export default function SpecialisationsPage() {
               </tr>
             </thead>
             <tbody>
-              {filteredItems.length > 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan="4" className="specialisation-empty">Loading specialisations...</td>
+                </tr>
+              ) : filteredItems.length > 0 ? (
                 filteredItems.map(item => (
                   <tr key={item.id}>
                     <td><strong>{item.name}</strong></td>
@@ -193,11 +233,8 @@ export default function SpecialisationsPage() {
                         <button onClick={() => handleEdit(item)} className="specialisation-edit">
                           Edit
                         </button>
-                        <button onClick={() => toggleStatus(item.id)} className="specialisation-toggle">
+                        <button onClick={() => toggleStatus(item)} className="specialisation-toggle">
                           {item.status === "Active" ? "Deactivate" : "Activate"}
-                        </button>
-                        <button onClick={() => handleDelete(item.id)} className="specialisation-delete">
-                          Delete
                         </button>
                       </div>
                     </td>

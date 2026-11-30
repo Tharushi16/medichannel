@@ -3,6 +3,8 @@
 
 import { useState } from "react";
 import "./rooms.css";
+import { roomSchema, validateForm } from "../../../../lib/validation/schemas";
+import { FieldError, FormError, FormSuccess } from "../../../../components/ui/FormMessages";
 
 const initialRooms = [
   { id: 1, roomNumber: "R-101", roomType: "Consultation Room", floor: "1st Floor", status: "Available" },
@@ -19,6 +21,9 @@ export default function RoomsPage() {
   const [status, setStatus] = useState("Available");
   const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const availableCount = rooms.filter(room => room.status === "Available").length;
   const occupiedCount = rooms.filter(room => room.status === "Occupied").length;
@@ -28,11 +33,14 @@ export default function RoomsPage() {
     event.preventDefault();
 
     const normalizedNumber = roomNumber.trim().toUpperCase();
-
-    if (!normalizedNumber || !floor.trim()) {
-      alert("Please enter the room number and floor.");
-      return;
-    }
+    const nextErrors = validateForm(roomSchema, {
+      roomName: normalizedNumber,
+      location: floor
+    });
+    setFieldErrors(nextErrors);
+    setFormError("");
+    setSuccess("");
+    if (Object.keys(nextErrors).length > 0) return;
 
     const duplicate = rooms.some(
       room =>
@@ -41,7 +49,7 @@ export default function RoomsPage() {
     );
 
     if (duplicate) {
-      alert("This room number already exists.");
+      setFormError("This room name already exists. Choose a different room name.");
       return;
     }
 
@@ -67,6 +75,8 @@ export default function RoomsPage() {
       ]);
     }
 
+    setFieldErrors({});
+    setSuccess("Room saved to the local list. Connect this form to the room API before using it for production records.");
     clearForm();
   }
 
@@ -140,6 +150,8 @@ export default function RoomsPage() {
 
       <section className="room-panel">
         <h2>{editingId ? "Edit Room" : "Add New Room"}</h2>
+        <FormError message={formError} />
+        <FormSuccess message={success} />
 
         <form className="room-form" onSubmit={handleSubmit}>
           <div className="room-field">
@@ -148,9 +160,11 @@ export default function RoomsPage() {
               id="room-number"
               value={roomNumber}
               onChange={event => setRoomNumber(event.target.value)}
+              maxLength={100}
               placeholder="e.g. R-103"
               required
             />
+            <FieldError message={fieldErrors.roomName} />
           </div>
 
           <div className="room-field">
@@ -173,9 +187,11 @@ export default function RoomsPage() {
               id="room-floor"
               value={floor}
               onChange={event => setFloor(event.target.value)}
+              maxLength={150}
               placeholder="e.g. 1st Floor"
               required
             />
+            <FieldError message={fieldErrors.location} />
           </div>
 
           <div className="room-field">

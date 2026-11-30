@@ -3,6 +3,8 @@
 
 import { useState } from "react";
 import "./consultations.css";
+import { consultationSchema, validateForm } from "../../../../lib/validation/schemas";
+import { FieldError, FormError } from "../../../../components/ui/FormMessages";
 
 const initialRecords = [
   {
@@ -17,6 +19,8 @@ const initialRecords = [
 export default function ConsultationsPage() {
   const [records, setRecords] = useState(initialRecords);
   const [message, setMessage] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [error, setError] = useState("");
 
   const [form, setForm] = useState({
     patient: "",
@@ -41,6 +45,12 @@ export default function ConsultationsPage() {
 
   function handleSubmit(event) {
     event.preventDefault();
+
+    const nextErrors = validateForm(consultationSchema, form);
+    setFieldErrors(nextErrors);
+    setError("");
+    setMessage("");
+    if (Object.keys(nextErrors).length > 0) return;
 
     const newRecord = {
       id: Date.now(),
@@ -96,6 +106,8 @@ export default function ConsultationsPage() {
           Enter the patient's consultation information below.
         </p>
 
+        <FormError message={error} />
+
         {message && (
           <div className="success-message">{message}</div>
         )}
@@ -116,6 +128,7 @@ export default function ConsultationsPage() {
               <option value="Amal Fernando">Amal Fernando - P003</option>
               <option value="Sanduni Perera">Sanduni Perera - P004</option>
             </select>
+            <FieldError message={fieldErrors.patient} />
           </div>
 
           <div className="form-group">
@@ -127,7 +140,9 @@ export default function ConsultationsPage() {
               onChange={handleChange}
               placeholder="Enter the reason for the patient's visit"
               required
+              maxLength={2000}
             />
+            <FieldError message={fieldErrors.reason} />
           </div>
 
           <div className="form-group">
@@ -139,7 +154,9 @@ export default function ConsultationsPage() {
               onChange={handleChange}
               placeholder="Enter diagnosis"
               required
+              maxLength={5000}
             />
+            <FieldError message={fieldErrors.diagnosis} />
           </div>
 
           <div className="form-group">
@@ -151,7 +168,9 @@ export default function ConsultationsPage() {
               onChange={handleChange}
               placeholder="Enter consultation notes"
               required
+              maxLength={10000}
             />
+            <FieldError message={fieldErrors.notes} />
           </div>
 
           <div className="form-divider" />
@@ -167,7 +186,9 @@ export default function ConsultationsPage() {
               onChange={handleChange}
               placeholder="Enter medication name"
               required
+              maxLength={500}
             />
+            <FieldError message={fieldErrors.medication} />
           </div>
 
           <div className="form-row">
@@ -180,7 +201,9 @@ export default function ConsultationsPage() {
                 onChange={handleChange}
                 placeholder="e.g. 500mg"
                 required
+                maxLength={200}
               />
+              <FieldError message={fieldErrors.dosage} />
             </div>
 
             <div className="form-group">
@@ -192,7 +215,9 @@ export default function ConsultationsPage() {
                 onChange={handleChange}
                 placeholder="e.g. Twice daily"
                 required
+                maxLength={200}
               />
+              <FieldError message={fieldErrors.frequency} />
             </div>
           </div>
 
@@ -205,7 +230,9 @@ export default function ConsultationsPage() {
               onChange={handleChange}
               placeholder="e.g. 5 days"
               required
+              maxLength={200}
             />
+            <FieldError message={fieldErrors.duration} />
           </div>
 
           <div className="form-group">
@@ -216,7 +243,9 @@ export default function ConsultationsPage() {
               value={form.instructions}
               onChange={handleChange}
               placeholder="Enter additional instructions"
+              maxLength={5000}
             />
+            <FieldError message={fieldErrors.instructions} />
           </div>
 
           <button type="submit" className="save-button">

@@ -2,30 +2,18 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { userApiError } from "../../../../lib/api";
+import { loginSchema, validateForm } from "../../../../lib/validation/schemas";
 
 function validateLoginForm({ email, password }) {
-  const errors = {};
-
-  if (!email.trim()) {
-    errors.email = "Email address is required.";
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-    errors.email = "Enter a valid email address (e.g., kasun.d@example.com).";
-  }
-
-  if (!password) {
-    errors.password = "Password is required.";
-  } else if (password.length < 8) {
-    errors.password = "Password must be at least 8 characters long.";
-  }
-
-  return errors;
+  return validateForm(loginSchema, { email, password });
 }
 
 export default function PatientLoginPage() {
   const router = useRouter();
 
-  const [email, setEmail] = useState("ashi@example.com");
-  const [password, setPassword] = useState("Password@123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
   const [fieldErrors, setFieldErrors] = useState({});
@@ -33,9 +21,6 @@ export default function PatientLoginPage() {
   // Hidden initially; only shows when email/password validation or login fails
   const [authError, setAuthError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-
-  const errorMessage =
-    "Invalid email or password. Please check your credentials or use the Demo Patient Login below.";
 
   const handleBlur = (field) => {
     setTouched((prev) => ({ ...prev, [field]: true }));
@@ -68,39 +53,36 @@ export default function PatientLoginPage() {
 
     // Show the top error banner if email/password format is invalid
     if (Object.keys(errors).length > 0) {
-      setAuthError(errorMessage);
+      setAuthError("Please correct the highlighted fields before signing in.");
       return;
     }
 
     setSubmitting(true);
     try {
-      // Replace with your real backend API endpoint if available:
-      // const res = await fetch("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
-      if (email === "ashi@example.com" && password === "Password@123") {
-        localStorage.setItem(
-          "patientUser",
-          JSON.stringify({ name: "Ashi Dissanayake", email })
-        );
-        router.push("/patient/dashboard");
-      } else {
-        // Show the top error banner if credentials don't match
-        setAuthError(errorMessage);
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), password })
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        const apiError = new Error(data.message || "Unable to sign in.");
+        apiError.status = response.status;
+        throw apiError;
       }
+
+      if (data.user?.role !== "CUSTOMER") {
+        setAuthError("This login is for patient accounts. Please use the staff login.");
+        return;
+      }
+
+      router.push("/patient/dashboard");
+    } catch (error) {
+      setAuthError(userApiError(error, "Unable to sign in. Please try again."));
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const handleDemoLogin = async () => {
-    setAuthError("");
-    setFieldErrors({});
-    setSubmitting(true);
-    localStorage.setItem(
-      "patientUser",
-      JSON.stringify({ name: "Ashi Dissanayake", email: "ashi@example.com" })
-    );
-    setSubmitting(false);
-    router.push("/patient/dashboard");
   };
 
   return (
@@ -275,7 +257,7 @@ export default function PatientLoginPage() {
                   value={email}
                   onBlur={() => handleBlur("email")}
                   onChange={(e) => handleEmailChange(e.target.value)}
-                  placeholder="ashi@example.com"
+                  placeholder="you@example.com"
                   aria-invalid={Boolean(touched.email && fieldErrors.email)}
                   className={`w-full px-4 py-3 rounded-xl border bg-white text-sm text-slate-800 focus:outline-none transition ${
                     touched.email && fieldErrors.email
@@ -340,18 +322,6 @@ export default function PatientLoginPage() {
               </button>
             </form>
 
-            {/* Demo Login Footer */}
-            <div className="mt-7 pt-5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-              <span className="text-slate-400">Testing the portal?</span>
-              <button
-                type="button"
-                onClick={handleDemoLogin}
-                disabled={submitting}
-                className="font-semibold text-teal-700 hover:underline text-left sm:text-right cursor-pointer"
-              >
-                One-Click Demo Patient Login (Ashi Dissanayake)
-              </button>
-            </div>
           </div>
         </div>
       </main>
