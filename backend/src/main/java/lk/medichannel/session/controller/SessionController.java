@@ -5,12 +5,15 @@ import lk.medichannel.session.dto.SessionRequest;
 import lk.medichannel.session.dto.SessionResponse;
 import lk.medichannel.session.entity.Session;
 import lk.medichannel.session.service.SessionService;
+import lk.medichannel.security.CurrentUser;
 
 import jakarta.validation.Valid;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -30,6 +33,7 @@ public class SessionController {
 
     // 1. Create a new session
     @PostMapping
+    @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<SessionResponse> createSession(
             @Valid @RequestBody SessionRequest request) {
 
@@ -62,6 +66,7 @@ public class SessionController {
 
     // 4. Update an existing session
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<SessionResponse> updateSession(
             @PathVariable Long id,
             @Valid @RequestBody SessionRequest request) {
@@ -73,6 +78,7 @@ public class SessionController {
 
     // 5. Open session
     @PatchMapping("/{id}/open")
+    @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<SessionResponse> openSession(
             @PathVariable Long id) {
 
@@ -83,16 +89,40 @@ public class SessionController {
 
     // 6. Close session
     @PatchMapping("/{id}/close")
+    @PreAuthorize("hasAnyRole('DOCTOR', 'MANAGER', 'ADMIN')")
     public ResponseEntity<SessionResponse> closeSession(
-            @PathVariable Long id) {
+            @PathVariable Long id,
+            @AuthenticationPrincipal CurrentUser actor) {
 
         return ResponseEntity.ok(
-                sessionService.closeSession(id)
+                sessionService.closeSession(id, actor)
         );
+    }
+
+    // Start a consultation session. Only the assigned doctor or management
+    // may move a session from OPEN to IN_PROGRESS.
+    @PatchMapping("/{id}/start")
+    @PreAuthorize("hasAnyRole('DOCTOR', 'MANAGER', 'ADMIN')")
+    public ResponseEntity<SessionResponse> startSession(
+            @PathVariable Long id,
+            @AuthenticationPrincipal CurrentUser actor) {
+
+        return ResponseEntity.ok(sessionService.startSession(id, actor));
+    }
+
+    // Advance the persisted queue counter for the assigned session.
+    @PatchMapping("/{id}/next")
+    @PreAuthorize("hasAnyRole('DOCTOR', 'MANAGER', 'ADMIN')")
+    public ResponseEntity<SessionResponse> callNextPatient(
+            @PathVariable Long id,
+            @AuthenticationPrincipal CurrentUser actor) {
+
+        return ResponseEntity.ok(sessionService.callNextPatient(id, actor));
     }
 
     // 7. Delay session
     @PatchMapping("/{id}/delay")
+    @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<SessionResponse> delaySession(
             @PathVariable Long id,
             @RequestParam Integer additionalDelayMinutes) {
@@ -107,6 +137,7 @@ public class SessionController {
 
     // 8. Cancel session
     @PatchMapping("/{id}/cancel")
+    @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<SessionResponse> cancelSession(
             @PathVariable Long id) {
 

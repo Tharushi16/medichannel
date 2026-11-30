@@ -1,30 +1,44 @@
 'use client';
 import { useState, useEffect } from 'react';
 
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || '';
+const QUEUE_WS_URL = process.env.NEXT_PUBLIC_QUEUE_WS_URL || '';
+
 export default function PatientAppointmentsPage() {
   const [appointments, setAppointments] = useState([]);
   const [liveQueue, setLiveQueue] = useState({});
 
   useEffect(() => {
     fetchAppointments();
-    // WebSocket subscription for live queue updates (RT-01)
-    const ws = new WebSocket('wss://api.medichannel.lk/ws-queue');
-    ws.onmessage = (event) => {
-      const update = JSON.parse(event.data);
-      setLiveQueue((prev) => ({ ...prev, [update.sessionId]: update.nowServing }));
-    };
-    return () => ws.close();
+    // Do not connect to a hardcoded production host. Until the backend
+    // WebSocket endpoint exists, an empty URL keeps this page API-only.
+    const ws = QUEUE_WS_URL ? new WebSocket(QUEUE_WS_URL) : null;
+    if (ws) {
+      ws.onmessage = (event) => {
+        const update = JSON.parse(event.data);
+        setLiveQueue((prev) => ({ ...prev, [update.sessionId]: update.nowServing }));
+      };
+    }
+    return () => ws?.close();
   }, []);
 
   const fetchAppointments = async () => {
-    const res = await fetch('/api/customer/appointments');
+    if (!API_BASE_URL) return;
+    const res = await fetch(`${API_BASE_URL}/appointments/mine`, {
+      credentials: 'include',
+      cache: 'no-store'
+    });
+    if (!res.ok) return;
     const data = await res.json();
     setAppointments(data);
   };
 
   const handleCancel = async (appointmentId) => {
     if (!confirm('Are you sure you want to cancel this appointment?')) return;
-    const res = await fetch(`/api/appointments/${appointmentId}/cancel`, { method: 'POST' });
+    const res = await fetch(`${API_BASE_URL}/appointments/${appointmentId}/cancel`, {
+      method: 'PATCH',
+      credentials: 'include'
+    });
     if (res.ok) fetchAppointments();
   };
 

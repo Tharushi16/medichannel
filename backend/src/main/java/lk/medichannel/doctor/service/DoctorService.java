@@ -3,6 +3,9 @@ package lk.medichannel.doctor.service;
 
 import lk.medichannel.doctor.entity.Doctor;
 import lk.medichannel.doctor.repository.DoctorRepository;
+import lk.medichannel.user.User;
+import lk.medichannel.user.UserRepository;
+import lk.medichannel.user.UserRole;
 
 import jakarta.persistence.EntityNotFoundException;
 
@@ -17,9 +20,13 @@ import java.util.Objects;
 public class DoctorService {
 
     private final DoctorRepository doctorRepository;
+    private final UserRepository userRepository;
 
-    public DoctorService(DoctorRepository doctorRepository) {
+    public DoctorService(
+            DoctorRepository doctorRepository,
+            UserRepository userRepository) {
         this.doctorRepository = doctorRepository;
+        this.userRepository = userRepository;
     }
 
     // Get all doctors
@@ -37,6 +44,8 @@ public class DoctorService {
 
     // Create doctor
     public Doctor createDoctor(Doctor doctor) {
+
+        validateDoctorAccount(doctor.getUserId());
 
         if (doctorRepository.existsByUserId(doctor.getUserId())) {
             throw new IllegalArgumentException(
@@ -58,6 +67,8 @@ public class DoctorService {
     public Doctor updateDoctor(Long id, Doctor updatedDoctor) {
 
         Doctor existingDoctor = getDoctorById(id);
+
+        validateDoctorAccount(updatedDoctor.getUserId());
 
         if (!Objects.equals(existingDoctor.getUserId(),
                 updatedDoctor.getUserId())
@@ -107,6 +118,17 @@ public class DoctorService {
         doctor.setActive(false);
 
         return doctorRepository.save(doctor);
+    }
+
+    private void validateDoctorAccount(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Doctor account not found with ID: " + userId));
+
+        if (user.getRole() != UserRole.DOCTOR || !user.isActive()) {
+            throw new IllegalArgumentException(
+                    "The linked account must be an active DOCTOR account.");
+        }
     }
 
     // Search doctors by SLMC number or qualifications
@@ -171,10 +193,4 @@ public class DoctorService {
         return doctorRepository.save(doctor);
     }
 
-    // Delete doctor
-    @Transactional
-    public void deleteDoctor(Long id) {
-        Doctor doctor = getDoctorById(id);
-        doctorRepository.delete(doctor);
-    }
 }

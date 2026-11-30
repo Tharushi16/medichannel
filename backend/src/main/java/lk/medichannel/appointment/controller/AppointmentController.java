@@ -7,9 +7,12 @@ import lk.medichannel.appointment.dto.AppointmentRequest;
 import lk.medichannel.appointment.dto.AppointmentResponse;
 import lk.medichannel.appointment.dto.AppointmentStatusUpdateRequest;
 import lk.medichannel.appointment.service.AppointmentService;
+import lk.medichannel.security.CurrentUser;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -32,12 +35,14 @@ public class AppointmentController {
     // ---------------------------------------------------------
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'MANAGER', 'ADMIN')")
     public ResponseEntity<AppointmentResponse> createAppointment(
-            @Valid @RequestBody AppointmentRequest request
+            @Valid @RequestBody AppointmentRequest request,
+            @AuthenticationPrincipal CurrentUser actor
     ) {
 
         AppointmentResponse response =
-                appointmentService.createAppointment(request);
+                appointmentService.createAppointment(request, actor);
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -50,10 +55,12 @@ public class AppointmentController {
     // ---------------------------------------------------------
 
     @GetMapping
-    public ResponseEntity<List<AppointmentResponse>> getAllAppointments() {
+    @PreAuthorize("hasAnyRole('DOCTOR', 'MANAGER', 'ADMIN')")
+    public ResponseEntity<List<AppointmentResponse>> getAllAppointments(
+            @AuthenticationPrincipal CurrentUser actor) {
 
         List<AppointmentResponse> appointments =
-                appointmentService.getAllAppointments();
+                appointmentService.getAllAppointments(actor);
 
         return ResponseEntity.ok(appointments);
     }
@@ -63,13 +70,23 @@ public class AppointmentController {
     // GET /api/appointments/{id}
     // ---------------------------------------------------------
 
+    @GetMapping("/mine")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ResponseEntity<List<AppointmentResponse>> getMyAppointments(
+            @AuthenticationPrincipal CurrentUser actor) {
+
+        return ResponseEntity.ok(
+                appointmentService.getMyAppointmentHistory(actor));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<AppointmentResponse> getAppointmentById(
-            @PathVariable Long id
+            @PathVariable Long id,
+            @AuthenticationPrincipal CurrentUser actor
     ) {
 
         AppointmentResponse response =
-                appointmentService.getAppointmentById(id);
+                appointmentService.getAppointmentById(id, actor);
 
         return ResponseEntity.ok(response);
     }
@@ -80,12 +97,14 @@ public class AppointmentController {
     // ---------------------------------------------------------
 
     @GetMapping("/session/{sessionId}")
+    @PreAuthorize("hasAnyRole('DOCTOR', 'MANAGER', 'ADMIN')")
     public ResponseEntity<List<AppointmentResponse>> getAppointmentsBySession(
-            @PathVariable Long sessionId
+            @PathVariable Long sessionId,
+            @AuthenticationPrincipal CurrentUser actor
     ) {
 
         List<AppointmentResponse> appointments =
-                appointmentService.getAppointmentsBySession(sessionId);
+                appointmentService.getAppointmentsBySession(sessionId, actor);
 
         return ResponseEntity.ok(appointments);
     }
@@ -98,11 +117,12 @@ public class AppointmentController {
     @GetMapping("/patient/{patientId}")
     public ResponseEntity<List<AppointmentResponse>>
     getPatientAppointmentHistory(
-            @PathVariable Long patientId
+            @PathVariable Long patientId,
+            @AuthenticationPrincipal CurrentUser actor
     ) {
 
         List<AppointmentResponse> appointments =
-                appointmentService.getPatientAppointmentHistory(patientId);
+                appointmentService.getPatientAppointmentHistory(patientId, actor);
 
         return ResponseEntity.ok(appointments);
     }
@@ -114,11 +134,12 @@ public class AppointmentController {
 
     @PatchMapping("/{id}/cancel")
     public ResponseEntity<AppointmentResponse> cancelAppointment(
-            @PathVariable Long id
+            @PathVariable Long id,
+            @AuthenticationPrincipal CurrentUser actor
     ) {
 
         AppointmentResponse response =
-                appointmentService.cancelAppointment(id);
+                appointmentService.cancelAppointment(id, actor);
 
         return ResponseEntity.ok(response);
     }
@@ -129,13 +150,15 @@ public class AppointmentController {
     // ---------------------------------------------------------
 
     @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAnyRole('DOCTOR', 'MANAGER', 'ADMIN')")
     public ResponseEntity<AppointmentResponse> updateAppointmentStatus(
             @PathVariable Long id,
-            @Valid @RequestBody AppointmentStatusUpdateRequest request
+            @Valid @RequestBody AppointmentStatusUpdateRequest request,
+            @AuthenticationPrincipal CurrentUser actor
     ) {
 
         AppointmentResponse response =
-                appointmentService.updateAppointmentStatus(id, request);
+                appointmentService.updateAppointmentStatus(id, request, actor);
 
         return ResponseEntity.ok(response);
     }

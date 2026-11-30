@@ -12,6 +12,14 @@ function validateRegistrationForm(values) {
     errors.fullName = "Enter at least 3 characters for your full name.";
   }
 
+  if (!/^(?:[0-9]{9}[vVxX]|[0-9]{12})$/.test(values.nic.trim())) {
+    errors.nic = "Enter a valid Sri Lankan NIC.";
+  }
+
+  if (!values.gender) {
+    errors.gender = "Select a gender.";
+  }
+
   if (!values.email.trim()) {
     errors.email = "Email address is required.";
   } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
@@ -20,8 +28,8 @@ function validateRegistrationForm(values) {
 
   if (!values.phoneNumber.trim()) {
     errors.phoneNumber = "Phone number is required.";
-  } else if (!/^\+?[0-9\s-]{9,15}$/.test(values.phoneNumber.trim())) {
-    errors.phoneNumber = "Enter a valid phone number (e.g., +94 77 123 4567).";
+  } else if (!/^07[0-9]{8}$/.test(values.phoneNumber.trim())) {
+    errors.phoneNumber = "Enter a phone number in 07XXXXXXXX format.";
   }
 
   if (!values.dateOfBirth) {
@@ -64,10 +72,11 @@ export default function PatientRegistrationPage() {
 
   const [formValues, setFormValues] = useState({
     fullName: "",
+    nic: "",
+    gender: "",
     email: "",
     phoneNumber: "",
     dateOfBirth: "",
-    bloodGroup: "O+",
     address: "",
     password: "",
     confirmPassword: "",
@@ -99,6 +108,8 @@ export default function PatientRegistrationPage() {
 
     const allTouched = {
       fullName: true,
+      nic: true,
+      gender: true,
       email: true,
       phoneNumber: true,
       dateOfBirth: true,
@@ -117,13 +128,29 @@ export default function PatientRegistrationPage() {
 
     setSubmitting(true);
     try {
-      // Replace with your real backend API call if available:
-      // const res = await fetch("/api/auth/register", { method: "POST", body: JSON.stringify(formValues) });
-      const { confirmPassword, password, ...patientProfile } = formValues;
-      localStorage.setItem("patientUser", JSON.stringify(patientProfile));
-      router.push("/patient/portal");
+      const response = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: formValues.fullName,
+          nic: formValues.nic,
+          gender: formValues.gender,
+          phone: formValues.phoneNumber,
+          dateOfBirth: formValues.dateOfBirth,
+          email: formValues.email,
+          address: formValues.address,
+          password: formValues.password
+        })
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.message || "Registration failed.");
+      }
+
+      router.push("/patient/dashboard");
     } catch (err) {
-      setServerError("Unable to complete registration. Please try again.");
+      setServerError(err.message || "Unable to complete registration. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -310,7 +337,35 @@ export default function PatientRegistrationPage() {
                 )}
               </div>
 
-              {/* EMAIL * & PHONE NUMBER * */}
+               {/* NIC * */}
+               <div>
+                 <label
+                   htmlFor="reg-nic"
+                   className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5"
+                 >
+                   NIC *
+                 </label>
+                 <input
+                   id="reg-nic"
+                   type="text"
+                   value={formValues.nic}
+                   onBlur={() => handleBlur("nic")}
+                   onChange={(e) => handleChange("nic", e.target.value)}
+                   placeholder="e.g., 901234567V"
+                   className={`w-full px-4 py-2.5 rounded-xl border bg-white text-sm text-slate-800 placeholder-slate-400 focus:outline-none transition ${
+                     touched.nic && fieldErrors.nic
+                       ? "border-rose-400 bg-rose-50/30 focus:border-rose-500"
+                       : "border-slate-200 focus:border-teal-600"
+                   }`}
+                 />
+                 {touched.nic && fieldErrors.nic && (
+                   <p className="mt-1 text-xs font-medium text-rose-600">
+                     • {fieldErrors.nic}
+                   </p>
+                 )}
+               </div>
+
+               {/* EMAIL * & PHONE NUMBER * */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label
@@ -352,7 +407,7 @@ export default function PatientRegistrationPage() {
                     value={formValues.phoneNumber}
                     onBlur={() => handleBlur("phoneNumber")}
                     onChange={(e) => handleChange("phoneNumber", e.target.value)}
-                    placeholder="+94 77 123 4567"
+                     placeholder="0712345678"
                     className={`w-full px-4 py-2.5 rounded-xl border bg-white text-sm text-slate-800 placeholder-slate-400 focus:outline-none transition ${
                       touched.phoneNumber && fieldErrors.phoneNumber
                         ? "border-rose-400 bg-rose-50/30 focus:border-rose-500"
@@ -367,7 +422,7 @@ export default function PatientRegistrationPage() {
                 </div>
               </div>
 
-              {/* DATE OF BIRTH * & BLOOD GROUP */}
+               {/* DATE OF BIRTH * & GENDER * */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label
@@ -397,26 +452,32 @@ export default function PatientRegistrationPage() {
 
                 <div>
                   <label
-                    htmlFor="reg-blood-group"
+                     htmlFor="reg-gender"
                     className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5"
                   >
-                    BLOOD GROUP
+                     GENDER *
                   </label>
                   <select
-                    id="reg-blood-group"
-                    value={formValues.bloodGroup}
-                    onChange={(e) => handleChange("bloodGroup", e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:border-teal-600 transition"
+                     id="reg-gender"
+                     value={formValues.gender}
+                     onBlur={() => handleBlur("gender")}
+                     onChange={(e) => handleChange("gender", e.target.value)}
+                     className={`w-full px-4 py-2.5 rounded-xl border bg-white text-sm text-slate-800 focus:outline-none focus:border-teal-600 transition ${
+                       touched.gender && fieldErrors.gender
+                         ? "border-rose-400 bg-rose-50/30"
+                         : "border-slate-200"
+                     }`}
                   >
-                    <option value="O+">O+</option>
-                    <option value="O-">O-</option>
-                    <option value="A+">A+</option>
-                    <option value="A-">A-</option>
-                    <option value="B+">B+</option>
-                    <option value="B-">B-</option>
-                    <option value="AB+">AB+</option>
-                    <option value="AB-">AB-</option>
+                     <option value="">Select gender</option>
+                     <option value="Male">Male</option>
+                     <option value="Female">Female</option>
+                     <option value="Other">Other</option>
                   </select>
+                   {touched.gender && fieldErrors.gender && (
+                     <p className="mt-1 text-xs font-medium text-rose-600">
+                       • {fieldErrors.gender}
+                     </p>
+                   )}
                 </div>
               </div>
 

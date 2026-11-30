@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
@@ -64,6 +65,7 @@ public class DoctorController {
 
     // Create doctor
     @PostMapping
+    @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<Doctor> createDoctor(
             @Valid @RequestBody Doctor doctor) {
 
@@ -75,6 +77,7 @@ public class DoctorController {
 
     // Update doctor
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<Doctor> updateDoctor(
             @PathVariable Long id,
             @Valid @RequestBody Doctor doctor) {
@@ -85,6 +88,7 @@ public class DoctorController {
 
     // Deactivate doctor
     @PatchMapping("/{id}/deactivate")
+    @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<Doctor> deactivateDoctor(
             @PathVariable Long id) {
 
@@ -103,6 +107,7 @@ public class DoctorController {
 
     // Update consultation fee
     @PutMapping("/{id}/fee")
+    @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<Doctor> updateDoctorFee(
             @PathVariable Long id,
             @RequestParam BigDecimal fee) {
@@ -122,6 +127,7 @@ public class DoctorController {
 
     // Update qualifications
     @PutMapping("/{id}/qualifications")
+    @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<Doctor> updateDoctorQualifications(
             @PathVariable Long id,
             @RequestParam String qualifications) {
@@ -131,13 +137,4 @@ public class DoctorController {
                         id, qualifications));
     }
 
-    // Delete doctor
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteDoctor(
-            @PathVariable Long id) {
-
-        doctorService.deleteDoctor(id);
-
-        return ResponseEntity.noContent().build();
-    }
 }

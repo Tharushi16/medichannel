@@ -108,7 +108,7 @@ function NotificationIcon({ variant }) {
   );
 }
 
-export function NotificationsPopover({
+function NotificationsPopover({
   items,
   onMarkAllRead,
   onSelectItem,

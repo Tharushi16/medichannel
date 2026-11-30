@@ -2,7 +2,11 @@
   "compilerOptions": {
     "target": "ES2017",
     "lib": ["dom", "dom.iterable", "esnext"],
-    "allowJs": false,
+    // The current frontend uses JavaScript/JSX pages. Allowing those files
+    // keeps Next's generated route types from failing while strict checking
+    // remains enabled for TypeScript files.
+    "allowJs": true,
+    "checkJs": false,
     "skipLibCheck": true,
     "strict": true,
     "noEmit": true,

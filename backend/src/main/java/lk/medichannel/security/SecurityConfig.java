@@ -52,6 +52,15 @@ public class SecurityConfig {
                           "/api/auth/login",
                           "/api/auth/logout"
                   ).permitAll()
+                  // Guest users must be able to discover doctors, specialisations,
+                  // and sessions before registering. Mutation endpoints remain
+                  // protected by controller role checks.
+                  .requestMatchers(
+                          HttpMethod.GET,
+                          "/api/doctors/**",
+                          "/api/specialisations/**",
+                          "/api/sessions/**"
+                  ).permitAll()
                   .requestMatchers(
                           HttpMethod.OPTIONS,
                           "/**"
