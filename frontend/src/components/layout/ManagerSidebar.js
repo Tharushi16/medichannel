@@ -4,57 +4,69 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import "./manager-sidebar.css";
+import LogoutButton from "./LogoutButton";
+import {
+  Briefcase,
+  BriefcaseMedical,
+  BuildingHospital,
+  CalendarStats,
+  Contact,
+  HomeAnalytics,
+  Invoice,
+  ReportAnalytics,
+  Speakerphone,
+} from "@deemlol/next-icons";
 
 const managerMenu = [
   {
     title: "Dashboard",
     path: "/manager/dashboard",
-    icon: "▦",
+    icon: HomeAnalytics,
   },
   {
     title: "Manage Doctors",
     path: "/manager/doctors",
-    icon: "👨‍⚕️",
+    icon: BriefcaseMedical,
   },
   {
     title: "Specialisations",
     path: "/manager/specialisations",
-    icon: "🩺",
+    icon: Briefcase,
   },
   {
     title: "Manage Rooms",
     path: "/manager/rooms",
-    icon: "🏥",
+    icon: BuildingHospital,
   },
   {
     title: "Manage Sessions",
     path: "/manager/sessions",
-    icon: "📅",
+    icon: CalendarStats,
   },
   {
     title: "Reception",
     path: "/manager/reception",
-    icon: "🛎️",
+    icon: Contact,
   },
   {
     title: "Payments",
     path: "/manager/payments",
-    icon: "💳",
+    icon: Invoice,
   },
   {
     title: "Walk-ins",
     path: "/manager/walk-in",
-    icon: "🚶",
+    icon: Contact,
   },
   {
     title: "Notices",
     path: "/manager/notices",
-    icon: "📢",
+    icon: Speakerphone,
   },
   {
     title: "Reports",
     path: "/manager/reports",
-    icon: "📊",
+    icon: ReportAnalytics,
   },
 ];
 
@@ -76,6 +88,7 @@ export default function ManagerSidebar() {
           const active =
             pathname === item.path ||
             pathname.startsWith(item.path + "/");
+          const Icon = item.icon;
 
           return (
             <Link
@@ -83,7 +96,9 @@ export default function ManagerSidebar() {
               href={item.path}
               className={`manager-nav-link ${active ? "active" : ""}`}
             >
-              <span className="manager-nav-icon">{item.icon}</span>
+              <span className="manager-nav-icon" aria-hidden="true">
+                <Icon size={19} strokeWidth={1.7} />
+              </span>
               <span>{item.title}</span>
             </Link>
           );
@@ -91,10 +106,7 @@ export default function ManagerSidebar() {
       </nav>
 
       <div className="manager-sidebar-footer">
-        <Link href="/login" className="manager-logout">
-          <span>↪</span>
-          Logout
-        </Link>
+        <LogoutButton className="manager-logout" />
         <p>© 2026 MediChannel</p>
       </div>
     </aside>

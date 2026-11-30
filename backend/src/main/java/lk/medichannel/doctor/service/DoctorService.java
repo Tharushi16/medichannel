@@ -2,7 +2,14 @@
 package lk.medichannel.doctor.service;
 
 import lk.medichannel.doctor.entity.Doctor;
+import lk.medichannel.doctor.dto.DoctorPublicResponse;
+import lk.medichannel.crypto.CryptoService;
+import lk.medichannel.specialisation.entity.Specialisation;
+import lk.medichannel.specialisation.repository.SpecialisationRepository;
 import lk.medichannel.doctor.repository.DoctorRepository;
+import lk.medichannel.user.User;
+import lk.medichannel.user.UserRepository;
+import lk.medichannel.user.UserRole;
 
 import jakarta.persistence.EntityNotFoundException;
 
@@ -17,9 +24,19 @@ import java.util.Objects;
 public class DoctorService {
 
     private final DoctorRepository doctorRepository;
+    private final UserRepository userRepository;
+    private final SpecialisationRepository specialisations;
+    private final CryptoService crypto;
 
-    public DoctorService(DoctorRepository doctorRepository) {
+    public DoctorService(
+            DoctorRepository doctorRepository,
+            UserRepository userRepository,
+            SpecialisationRepository specialisations,
+            CryptoService crypto) {
         this.doctorRepository = doctorRepository;
+        this.userRepository = userRepository;
+        this.specialisations = specialisations;
+        this.crypto = crypto;
     }
 
     // Get all doctors
@@ -37,6 +54,8 @@ public class DoctorService {
 
     // Create doctor
     public Doctor createDoctor(Doctor doctor) {
+
+        validateDoctorAccount(doctor.getUserId());
 
         if (doctorRepository.existsByUserId(doctor.getUserId())) {
             throw new IllegalArgumentException(
@@ -58,6 +77,8 @@ public class DoctorService {
     public Doctor updateDoctor(Long id, Doctor updatedDoctor) {
 
         Doctor existingDoctor = getDoctorById(id);
+
+        validateDoctorAccount(updatedDoctor.getUserId());
 
         if (!Objects.equals(existingDoctor.getUserId(),
                 updatedDoctor.getUserId())
@@ -99,6 +120,37 @@ public class DoctorService {
         return doctorRepository.findByActiveTrue();
     }
 
+    /** Returns only public doctor fields and resolves the encrypted display name server-side. */
+    @Transactional(readOnly = true)
+    public List<DoctorPublicResponse> getPublicDoctors() {
+        return doctorRepository.findByActiveTrue().stream()
+                .filter(doctor -> userRepository.findById(doctor.getUserId())
+                        .map(user -> user.isActive() && user.getRole() == UserRole.DOCTOR)
+                        .orElse(false))
+                .map(this::toPublicResponse)
+                .toList();
+    }
+
+    /** Joins the encrypted user name and specialisation into a safe public doctor DTO. */
+    private DoctorPublicResponse toPublicResponse(Doctor doctor) {
+        String name = userRepository.findById(doctor.getUserId())
+                .map(user -> crypto.decrypt(user.getFullNameEncrypted()))
+                .orElse("Doctor #" + doctor.getId());
+        String specialisationName = specialisations.findById(doctor.getSpecialisationId())
+                .map(Specialisation::getName)
+                .orElse("General practice");
+        return new DoctorPublicResponse(
+                doctor.getId(),
+                name,
+                doctor.getSpecialisationId(),
+                specialisationName,
+                doctor.getQualifications(),
+                doctor.getExperienceYears(),
+                doctor.getConsultationFee(),
+                doctor.getBio()
+        );
+    }
+
     // Deactivate doctor
     @Transactional
     public Doctor deactivateDoctor(Long id) {
@@ -107,6 +159,24 @@ public class DoctorService {
         doctor.setActive(false);
 
         return doctorRepository.save(doctor);
+    }
+
+    @Transactional
+    public Doctor setActive(Long id, boolean active) {
+        Doctor doctor = getDoctorById(id);
+        doctor.setActive(active);
+        return doctorRepository.save(doctor);
+    }
+
+    private void validateDoctorAccount(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Doctor account not found with ID: " + userId));
+
+        if (user.getRole() != UserRole.DOCTOR || !user.isActive()) {
+            throw new IllegalArgumentException(
+                    "The linked account must be an active DOCTOR account.");
+        }
     }
 
     // Search doctors by SLMC number or qualifications
@@ -118,6 +188,11 @@ public class DoctorService {
         }
 
         String searchKeyword = keyword.trim();
+
+        if (searchKeyword.length() > 100) {
+            throw new IllegalArgumentException(
+                    "Search keyword cannot exceed 100 characters");
+        }
 
         List<Doctor> doctors =
                 doctorRepository.findBySlmcNumberContainingIgnoreCase(
@@ -139,10 +214,7 @@ public class DoctorService {
     @Transactional
     public Doctor updateDoctorFee(Long id, BigDecimal fee) {
 
-        if (fee == null || fee.compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException(
-                    "Consultation fee cannot be negative or empty");
-        }
+        validateFee(fee);
 
         Doctor doctor = getDoctorById(id);
         doctor.setConsultationFee(fee);
@@ -165,16 +237,34 @@ public class DoctorService {
                     "Qualifications cannot be empty");
         }
 
+        if (qualifications.length() > 10000) {
+            throw new IllegalArgumentException(
+                    "Qualifications cannot exceed 10000 characters");
+        }
+
         Doctor doctor = getDoctorById(id);
         doctor.setQualifications(qualifications.trim());
 
         return doctorRepository.save(doctor);
     }
 
-    // Delete doctor
-    @Transactional
-    public void deleteDoctor(Long id) {
-        Doctor doctor = getDoctorById(id);
-        doctorRepository.delete(doctor);
+    private void validateFee(BigDecimal fee) {
+        if (fee == null || fee.signum() < 0) {
+            throw new IllegalArgumentException(
+                    "Consultation fee cannot be negative or empty");
+        }
+
+        BigDecimal normalized = fee.stripTrailingZeros();
+        int fractionDigits = Math.max(0, normalized.scale());
+        int integerDigits = Math.max(
+                0,
+                normalized.precision() - normalized.scale());
+
+        // Keep service calls consistent with the database NUMERIC(12,2) rule.
+        if (fractionDigits > 2 || integerDigits > 10) {
+            throw new IllegalArgumentException(
+                    "Consultation fee must contain at most 10 integer digits and 2 decimals");
+        }
     }
+
 }

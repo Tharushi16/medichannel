@@ -2,6 +2,8 @@
 package lk.medichannel.specialisation.entity;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
 @Entity
@@ -12,16 +14,19 @@ public class Specialisation {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @NotBlank(message = "Specialisation name is required")
+    @Size(max = 100, message = "Specialisation name cannot exceed 100 characters")
     @Column(name = "name", nullable = false, unique = true, length = 100)
     private String name;
 
+    @Size(max = 5000, message = "Specialisation description cannot exceed 5000 characters")
     @Column(name = "description")
     private String description;
 
     @Column(name = "is_active", nullable = false)
     private boolean isActive = true;
 
-    @Column(name = "created_at", insertable = false, updatable = false)
+    @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private OffsetDateTime createdAt;
 
     // Default Constructor

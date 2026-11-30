@@ -1,109 +1,102 @@
+/*<<<<<<< HEAD
+=======
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { apiFetch, userApiError } from "../../../../lib/api";
+>>>>>>> upstream/main*/
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { apiFetch, userApiError } from "../../../../lib/api";
 import "./dashboard.css";
 
-const sessions = [
-  {
-    time: "09:00 AM",
-    patient: "Kamal Perera",
-    number: "P001",
-    status: "Waiting"
-  },
-  {
-    time: "09:30 AM",
-    patient: "Nimali Silva",
-    number: "P002",
-    status: "In Progress"
-  },
-  {
-    time: "10:00 AM",
-    patient: "Amal Fernando",
-    number: "P003",
-    status: "Completed"
-  }
-];
+function today() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "UTC" }).format(new Date());
+}
+
+function labelStatus(status) {
+  return String(status || "").replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
 
 export default function DoctorDashboard() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    // Dashboard numbers are calculated by the backend for the selected Colombo date.
+    setLoading(true);
+    setError("");
+    try {
+      setData(await apiFetch(`/doctor/overview?date=${today()}`));
+    } catch (requestError) {
+      setError(userApiError(requestError, "Unable to load your Doctor dashboard."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const appointments = useMemo(
+    () => (data?.sessions || []).flatMap((session) =>
+      (session.appointments || []).map((appointment) => ({ ...appointment, session }))
+    ),
+    [data]
+  );
+
   return (
     <main className="doctor-dashboard">
       <header className="dashboard-header">
         <div>
           <p className="dashboard-label">MEDICHANNEL / DOCTOR</p>
           <h1>Doctor Dashboard</h1>
-          <p>Welcome back, Doctor. Here is your daily overview.</p>
+          <p>Welcome back{data?.profile?.fullName ? `, ${data.profile.fullName}` : ""}. Here is your daily overview.</p>
         </div>
-
         <div className="doctor-profile">
-          <div className="doctor-avatar">DR</div>
+          <div className="doctor-avatar">{data?.profile?.fullName?.slice(0, 2).toUpperCase() || "DR"}</div>
           <div>
-            <strong>Doctor</strong>
-            <span>Medical Specialist</span>
+            <strong>{data?.profile?.fullName || "Doctor"}</strong>
+            <span>Doctor account</span>
           </div>
         </div>
       </header>
 
-      <section className="summary-cards">
-        <div className="summary-card">
-          <span>Total Patients</span>
-          <h2>24</h2>
-          <p>Today's appointments</p>
-        </div>
+      {error && <div className="dashboard-error" role="alert">{error}<button type="button" onClick={load}>Retry</button></div>}
 
-        <div className="summary-card">
-          <span>Waiting Patients</span>
-          <h2>08</h2>
-          <p>Patients in queue</p>
-        </div>
-
-        <div className="summary-card">
-          <span>Completed Sessions</span>
-          <h2>12</h2>
-          <p>Completed today</p>
-        </div>
-
-        <div className="summary-card">
-          <span>Remaining Sessions</span>
-          <h2>04</h2>
-          <p>Sessions to attend</p>
-        </div>
+      <section className="summary-cards" aria-busy={loading}>
+        {[
+          ["Total Patients", data?.totalPatients ?? "—", "Today's appointments"],
+          ["Waiting Patients", data?.waitingPatients ?? "—", "Patients in queue"],
+          ["Completed Patients", data?.completedPatients ?? "—", "Completed today"],
+          ["Remaining Sessions", data?.remainingSessions ?? "—", "Sessions to attend"]
+        ].map(([title, value, hint]) => (
+          <div className="summary-card" key={title}><span>{title}</span><h2>{value}</h2><p>{hint}</p></div>
+        ))}
       </section>
 
       <section className="session-section">
         <div className="section-heading">
-          <div>
-            <h2>Today's Sessions</h2>
-            <p>Overview of your patient appointments</p>
-          </div>
-
-          <button className="view-button">View All Sessions</button>
+          <div><h2>Today&apos;s Sessions</h2><p>Appointments loaded from the hospital database</p></div>
+          <Link href="/doctor/sessions" className="view-button">View All Sessions</Link>
         </div>
-
         <div className="table-wrapper">
           <table className="session-table">
-            <thead>
-              <tr>
-                <th>Time</th>
-                <th>Patient Name</th>
-                <th>Patient ID</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-
+            <thead><tr><th>Time</th><th>Patient Name</th><th>Appointment No.</th><th>Status</th></tr></thead>
             <tbody>
-              {sessions.map((session) => (
-                <tr key={session.number}>
-                  <td>{session.time}</td>
-                  <td>{session.patient}</td>
-                  <td>{session.number}</td>
-                  <td>
-                    <span
-                      className={`status-badge ${session.status
-                        .toLowerCase()
-                        .replace(" ", "-")}`}
-                    >
-                      {session.status}
-                    </span>
-                  </td>
+              {loading && <tr><td colSpan="4">Loading today&apos;s appointments…</td></tr>}
+              {!loading && appointments.map((appointment) => (
+                <tr key={appointment.id}>
+                  <td>{appointment.session.startTime}</td>
+                  <td>{appointment.patientName}</td>
+                  <td>#{appointment.appointmentNumber}</td>
+                  <td><span className={`status-badge ${String(appointment.status).toLowerCase().replaceAll("_", "-")}`}>{labelStatus(appointment.status)}</span></td>
                 </tr>
               ))}
+              {!loading && !appointments.length && <tr><td colSpan="4">No appointments scheduled for today.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -111,13 +104,13 @@ export default function DoctorDashboard() {
 
       <section className="quick-actions">
         <h2>Quick Actions</h2>
-
         <div className="action-list">
-          <a href="/doctor/patients">View Patients</a>
-          <a href="/doctor/sessions">Manage Sessions</a>
+          <Link href="/doctor/patients">View Patients</Link>
+          <Link href="/doctor/sessions">Manage Sessions</Link>
+          <Link href="/doctor/consultations">Consultation Records</Link>
+          <Link href="/doctor/online-consultations">Online Consultations</Link>
         </div>
       </section>
     </main>
   );
 }
-

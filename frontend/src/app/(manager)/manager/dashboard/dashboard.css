@@ -88,6 +88,36 @@
   font-size: 14px;
 }
 
+.manager-dashboard-error {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 25px;
+  padding: 14px 16px;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  background: #fff1f2;
+  color: #be123c;
+  font-size: 14px;
+}
+
+.manager-dashboard-error button {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 8px 14px;
+  border: 1px solid #be123c;
+  border-radius: 7px;
+  background: #be123c;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.manager-dashboard-error button:hover {
+  background: #9f1239;
+}
+
 .manager-statistics {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -103,6 +133,14 @@
   border: 1px solid #e8eaf0;
   border-radius: 12px;
   background: white;
+  color: #1e293b;
+  text-decoration: none;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.manager-stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px #1e293b12;
 }
 
 .manager-stat-icon {
@@ -142,6 +180,14 @@
   margin: 0;
   color: #1e293b;
   font-size: 25px;
+}
+
+.manager-stat-link {
+  display: inline-block;
+  margin-top: 8px;
+  color: #1c3b55;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .manager-management-section {
@@ -197,7 +243,7 @@
   margin-bottom: 15px;
   border-radius: 10px;
   background: #f0ebfa;
-  font-size: 22px;
+  color: #7554c8;
 }
 
 .manager-management-card h3 {

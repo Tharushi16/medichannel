@@ -53,6 +53,10 @@ public final class AuthDtos {
             String address,
 
             @NotBlank
+            @Size(max = 64)
+            String timeZone,
+
+            @NotBlank
             @Size(min = 8, max = 72)
             @Pattern(
                     regexp = "^(?=.*[A-Za-z])(?=.*\\d)(?=.*[^A-Za-z0-9]).+$",
@@ -67,9 +71,11 @@ public final class AuthDtos {
 
             @NotBlank
             @Email
+            @Size(max = 254)
             String email,
 
             @NotBlank
+            @Size(max = 72)
             String password
 
     ) {
@@ -78,6 +84,7 @@ public final class AuthDtos {
     public record ChangePasswordRequest(
 
             @NotBlank
+            @Size(max = 72)
             String currentPassword,
 
             @NotBlank
@@ -93,11 +100,13 @@ public final class AuthDtos {
 
     public record UserResponse(
             Long id,
+            String fullName,
             String email,
             UserRole role,
             boolean active,
             boolean passwordChangeRequired,
-            Instant createdAt
+            Instant createdAt,
+            String timeZone
     ) {
     }
 
@@ -105,4 +114,6 @@ public final class AuthDtos {
             UserResponse user
     ) {
     }
+
+    public record WebSocketTokenResponse(String token) { }
 }

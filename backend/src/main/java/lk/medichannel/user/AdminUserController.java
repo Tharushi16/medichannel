@@ -9,6 +9,10 @@ import lk.medichannel.audit.AuditService;
 import lk.medichannel.auth.AuthDtos;
 import lk.medichannel.auth.AuthService;
 import lk.medichannel.crypto.CryptoService;
+import lk.medichannel.doctor.entity.Doctor;
+import lk.medichannel.doctor.repository.DoctorRepository;
+import lk.medichannel.specialisation.entity.Specialisation;
+import lk.medichannel.specialisation.repository.SpecialisationRepository;
 import lk.medichannel.security.CurrentUser;
 import lk.medichannel.audit.AuditLog;
 
@@ -19,10 +23,14 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.validation.annotation.Validated;
+
+import java.math.BigDecimal;
 
 @RestController
 @RequestMapping("/api/admin")
 @PreAuthorize("hasRole('ADMIN')")
+@Validated
 public class AdminUserController {
 
  private final UserRepository users;
@@ -31,6 +39,8 @@ public class AdminUserController {
  private final AuditService audit;
  private final AuthService auth;
  private final AuditLogRepository auditLogs;
+ private final DoctorRepository doctors;
+ private final SpecialisationRepository specialisations;
 
  public AdminUserController(
          UserRepository users,
@@ -38,7 +48,9 @@ public class AdminUserController {
          PasswordEncoder passwords,
          AuditService audit,
          AuthService auth,
-         AuditLogRepository auditLogs
+         AuditLogRepository auditLogs,
+         DoctorRepository doctors,
+         SpecialisationRepository specialisations
  ) {
   this.users = users;
   this.crypto = crypto;
@@ -46,6 +58,8 @@ public class AdminUserController {
   this.audit = audit;
   this.auth = auth;
   this.auditLogs = auditLogs;
+  this.doctors = doctors;
+  this.specialisations = specialisations;
  }
 
  public record CreateStaffRequest(
@@ -56,6 +70,7 @@ public class AdminUserController {
 
          @NotBlank
          @Email
+         @Size(max = 254)
          String email,
 
          @NotBlank
@@ -135,6 +150,24 @@ public class AdminUserController {
 
   users.saveAndFlush(user);
 
+  if (request.role() == UserRole.DOCTOR) {
+   Specialisation defaultSpecialisation = specialisations.findAll().stream()
+           .filter(Specialisation::isActive)
+           .findFirst()
+           .orElseThrow(() -> new IllegalStateException(
+                   "Create an active specialisation before creating a Doctor account."));
+
+   Doctor doctor = new Doctor();
+   doctor.setUserId(user.getId());
+   doctor.setSpecialisationId(defaultSpecialisation.getId());
+   doctor.setSlmcNumber("PENDING-" + user.getId());
+   doctor.setQualifications("Profile pending manager setup");
+   doctor.setExperienceYears(0);
+   doctor.setConsultationFee(BigDecimal.ZERO);
+   doctor.setBio("Doctor profile pending manager setup.");
+   doctors.saveAndFlush(doctor);
+  }
+
   audit.log(
           actor.id(),
           "STAFF_ACCOUNT_CREATED",
@@ -175,7 +208,7 @@ public class AdminUserController {
  @Transactional
  public AuthDtos.UserResponse active(
          @AuthenticationPrincipal CurrentUser actor,
-         @PathVariable Long id,
+         @jakarta.validation.constraints.Positive @PathVariable Long id,
          @RequestParam boolean value,
          HttpServletRequest http
  ) {
@@ -209,7 +242,7 @@ public class AdminUserController {
  @ResponseStatus(HttpStatus.NO_CONTENT)
  public void resetPassword(
          @AuthenticationPrincipal CurrentUser actor,
-         @PathVariable Long id,
+         @jakarta.validation.constraints.Positive @PathVariable Long id,
          @Valid @RequestBody ResetPasswordRequest request,
          HttpServletRequest http
  ) {
@@ -248,15 +281,20 @@ public class AdminUserController {
          @Min(0) int page,
 
          @RequestParam(defaultValue = "50")
-         @Min(1) @Max(100) int size
+         @Min(1) @Max(100) int size,
+
+         @RequestParam(required = false)
+         String search
  ) {
 
-  return auditLogs.findAll(
-          PageRequest.of(
-                  page,
-                  size,
-                  Sort.by("createdAt").descending()
-          )
+  Pageable pageable = PageRequest.of(
+          page,
+          size,
+          Sort.by("createdAt").descending()
   );
+
+  return search == null || search.isBlank()
+          ? auditLogs.findAll(pageable)
+          : auditLogs.search(search.trim(), pageable);
  }
 }

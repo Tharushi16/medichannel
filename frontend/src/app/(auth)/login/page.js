@@ -4,6 +4,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { userApiError } from "../../../lib/api";
+import { loginSchema, validateForm } from "../../../lib/validation/schemas";
 
 export default function LoginPage() {
     const router = useRouter();
@@ -17,6 +19,13 @@ export default function LoginPage() {
         e.preventDefault();
 
         setError("");
+
+        const validationErrors = validateForm(loginSchema, { email, password });
+        if (Object.keys(validationErrors).length > 0) {
+            setError(Object.values(validationErrors)[0]);
+            return;
+        }
+
         setLoading(true);
 
         try {
@@ -69,11 +78,7 @@ export default function LoginPage() {
                     return;
             }
         } catch (err) {
-            setError(
-                err instanceof Error
-                    ? err.message
-                    : "Unable to log in. Please try again."
-            );
+            setError(userApiError(err, "Unable to log in. Please try again."));
             setLoading(false);
         }
     }

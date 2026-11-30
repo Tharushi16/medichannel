@@ -1,1 +1,8 @@
-export default function RegisterPage() { return <main className="p-8"><h1 className="text-2xl font-bold">Patient registration</h1><p>TODO: CUSTOMER-only registration form.</p></main>; }
+import { redirect } from "next/navigation";
+
+export default function RegisterPage() {
+  // Keep the public /register link compatible with the role-specific route.
+  // There is only one CUSTOMER registration flow, so the two pages must not
+  // drift into separate implementations.
+  redirect("/patient/register");
+}

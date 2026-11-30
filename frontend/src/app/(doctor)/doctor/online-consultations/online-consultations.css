@@ -33,6 +33,171 @@
   margin-top: 8px;
 }
 
+/* The database-backed page uses these focused layout classes. Keeping them
+   here makes API errors and retry actions readable instead of plain text. */
+.online-label {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  margin: 0 0 8px;
+}
+
+.back-button {
+  padding: 12px 18px;
+  border-radius: 8px;
+  background: #1e4564;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.back-button:hover {
+  background: #16354d;
+}
+
+.online-layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.online-patient-list,
+.online-room {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.online-list-header {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.online-list-header h2,
+.online-room-header h2 {
+  margin: 0;
+  color: #172554;
+  font-size: 19px;
+}
+
+.online-list-header input {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  box-sizing: border-box;
+}
+
+.online-patient-list > button {
+  display: grid;
+  width: 100%;
+  gap: 5px;
+  margin: 8px 0;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
+  color: #334155;
+  text-align: left;
+  cursor: pointer;
+}
+
+.online-patient-list > button:hover,
+.online-patient-list > button.selected {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.online-patient-list > button span,
+.online-patient-list > button small,
+.online-room-header p {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.online-room-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.online-active-status {
+  padding: 8px 12px;
+  border-radius: 20px;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.online-empty {
+  padding: 42px 20px;
+  color: #64748b;
+  text-align: center;
+}
+
+.online-empty h2 {
+  color: #172554;
+}
+
+.online-form-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.online-error,
+.online-success {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  border-radius: 8px;
+}
+
+.online-error {
+  border: 1px solid #fecaca;
+  background: #fff1f2;
+  color: #be123c;
+}
+
+.online-success {
+  border: 1px solid #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.online-error button {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 8px 14px;
+  border: 1px solid #be123c;
+  border-radius: 7px;
+  background: #be123c;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.online-error button:hover {
+  background: #9f1239;
+}
+
+@media (max-width: 900px) {
+  .online-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
 .online-date {
   background: white;
   border: 1px solid #e2e8f0;

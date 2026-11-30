@@ -1,68 +1,40 @@
-'use client';
-import { useState, useEffect } from 'react';
+"use client";
 
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import PatientShell from "../../components/layout/PatientShell";
+import { apiFetch, userApiError } from "../../lib/api";
+import { decoratePatientAppointment, readableStatus } from "../../lib/patient";
+
+/** Keeps the legacy appointments route real by using the same patient-owned records as the portal. */
 export default function PatientAppointmentsPage() {
-  const [appointments, setAppointments] = useState([]);
-  const [liveQueue, setLiveQueue] = useState({});
+  const [rows, setRows] = useState([]);
+  const [error, setError] = useState("");
 
-  useEffect(() => {
-    fetchAppointments();
-    // WebSocket subscription for live queue updates (RT-01)
-    const ws = new WebSocket('wss://api.medichannel.lk/ws-queue');
-    ws.onmessage = (event) => {
-      const update = JSON.parse(event.data);
-      setLiveQueue((prev) => ({ ...prev, [update.sessionId]: update.nowServing }));
-    };
-    return () => ws.close();
-  }, []);
+  /** Refreshes the legacy route from the same persisted appointment source as the patient portal. */
+  async function loadAppointments() {
+    try {
+      const [appointments, sessions, doctors] = await Promise.all([apiFetch("/appointments/mine"), apiFetch("/sessions"), apiFetch("/doctors/public")]);
+      setRows(appointments.map((item) => decoratePatientAppointment(item, sessions, doctors)));
+    } catch (requestError) {
+      setError(userApiError(requestError, "Unable to load appointments."));
+    }
+  }
 
-  const fetchAppointments = async () => {
-    const res = await fetch('/api/customer/appointments');
-    const data = await res.json();
-    setAppointments(data);
-  };
+  useEffect(() => { loadAppointments(); }, []);
 
-  const handleCancel = async (appointmentId) => {
-    if (!confirm('Are you sure you want to cancel this appointment?')) return;
-    const res = await fetch(`/api/appointments/${appointmentId}/cancel`, { method: 'POST' });
-    if (res.ok) fetchAppointments();
-  };
+  /** Sends cancellation to the server and refreshes the persisted list. */
+  async function cancel(id) {
+    try {
+      await apiFetch(`/appointments/${id}/cancel`, { method: "PATCH" });
+      await loadAppointments();
+    } catch (requestError) {
+      setError(userApiError(requestError, "Unable to cancel this appointment."));
+    }
+  }
 
-  return (
-    <div className="container">
-      <h1>My Appointments & Live Queue</h1>
-      {appointments.map((apt) => {
-        const currentServing = liveQueue[apt.sessionId] || apt.nowServing || 1;
-        const patientsAhead = Math.max(0, apt.appointmentNumber - currentServing);
-
-        return (
-          <div key={apt.id} className="card">
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <div>
-                <h3>{apt.doctorName} ({apt.specialisation})</h3>
-                <p>Date: {apt.date} | Time: {apt.time}</p>
-                <span className={`badge ${apt.type === 'PHYSICAL' ? 'badge-physical' : 'badge-online'}`}>{apt.type}</span>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <h2 style={{ color: 'var(--primary)', margin: 0 }}>My No: #{apt.appointmentNumber}</h2>
-                <p style={{ margin: '0.2rem 0' }}>Now Serving: <strong>#{currentServing}</strong></p>
-                <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Patients ahead of you: <strong>{patientsAhead}</strong></p>
-              </div>
-            </div>
-            
-            <div style={{ marginTop: '1rem', display: 'flex', gap: '1rem' }}>
-              {apt.type === 'ONLINE' && apt.status === 'IN_CONSULTATION' && (
-                <a href={`/consultation/${apt.id}`}><button className="btn-primary">Join Online Chat Room</button></a>
-              )}
-              {apt.status === 'BOOKED' && (
-                <button onClick={() => handleCancel(apt.id)} style={{ background: 'var(--error)', color: 'white', border: 'none', padding: '0.5rem 1rem', borderRadius: '6px', cursor: 'pointer' }}>
-                  Cancel Appointment
-                </button>
-              )}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
+  return <PatientShell title="My appointments" subtitle="Your live appointment records and queue information.">
+    {error && <p className="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+    <div className="space-y-4">{rows.length === 0 ? <p className="rounded-2xl bg-white p-5 text-slate-600 shadow-sm">No appointments found.</p> : rows.map((item) => <article key={item.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-semibold">{item.doctor?.fullName || `Doctor #${item.session?.doctorId}`}</h2><p className="text-sm text-slate-500">{item.session?.sessionDate} · {item.session?.startTime} · #{item.appointmentNumber}</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold">{readableStatus(item.appointmentStatus)}</span></div><div className="mt-4 flex flex-wrap gap-2">{item.appointmentStatus === "BOOKED" && <button className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700" onClick={() => cancel(item.id)}>Cancel</button>}{item.session?.sessionType === "ONLINE" && <Link className="rounded-lg bg-teal-700 px-3 py-2 text-sm font-semibold text-white" href={`/patient/online_consult?appointmentId=${item.id}`}>Online consultation</Link>}</div></article>)}</div>
+  </PatientShell>;
 }

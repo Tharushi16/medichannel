@@ -17,6 +17,9 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
     // Retrieve active doctors
     List<Doctor> findByActiveTrue();
 
+    // Dashboard count used by the Manager overview without loading all rows.
+    long countByActiveTrue();
+
     // Retrieve doctors by active status
     List<Doctor> findByActive(boolean active);
 
@@ -34,6 +37,8 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
 
     // Check whether user is already registered as a doctor
     boolean existsByUserId(Long userId);
+
+    Optional<Doctor> findByUserId(Long userId);
 }
 
 
