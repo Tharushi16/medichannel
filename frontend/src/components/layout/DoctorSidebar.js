@@ -5,32 +5,39 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import "./doctor-sidebar.css";
 import LogoutButton from "./LogoutButton";
+import {
+  BriefcaseMedical,
+  CalendarStats,
+  ContactRound,
+  HomeAnalytics,
+  Monitor,
+} from "@deemlol/next-icons";
 
 const doctorMenu = [
   {
     title: "Dashboard",
     path: "/doctor/dashboard",
-    icon: "▦",
+    icon: HomeAnalytics,
   },
   {
     title: "My Sessions",
     path: "/doctor/sessions",
-    icon: "📅",
+    icon: CalendarStats,
   },
   {
     title: "Patient List",
     path: "/doctor/patients",
-    icon: "👥",
+    icon: ContactRound,
   },
   {
     title: "Consultations",
     path: "/doctor/consultations",
-    icon: "🩺",
+    icon: BriefcaseMedical,
   },
   {
     title: "Online Consultations",
     path: "/doctor/online-consultations",
-    icon: "💻",
+    icon: Monitor,
   },
 ];
 
@@ -52,6 +59,7 @@ export default function DoctorSidebar() {
           const active =
             pathname === item.path ||
             pathname.startsWith(item.path + "/");
+          const Icon = item.icon;
 
           return (
             <Link
@@ -59,7 +67,9 @@ export default function DoctorSidebar() {
               href={item.path}
               className={`doctor-nav-link ${active ? "active" : ""}`}
             >
-              <span className="doctor-nav-icon">{item.icon}</span>
+              <span className="doctor-nav-icon" aria-hidden="true">
+                <Icon size={19} strokeWidth={1.7} />
+              </span>
               <span>{item.title}</span>
             </Link>
           );

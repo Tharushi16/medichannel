@@ -47,4 +47,6 @@ public interface AppointmentRepository
             Long sessionId,
             List<AppointmentStatus> statuses
     );
+
+    List<Appointment> findBySessionIdOrderByAppointmentNumberAsc(Long sessionId);
 }

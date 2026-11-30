@@ -109,4 +109,6 @@ public final class AuthDtos {
             UserResponse user
     ) {
     }
+
+    public record WebSocketTokenResponse(String token) { }
 }

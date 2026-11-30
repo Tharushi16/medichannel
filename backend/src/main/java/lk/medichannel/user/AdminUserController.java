@@ -9,6 +9,10 @@ import lk.medichannel.audit.AuditService;
 import lk.medichannel.auth.AuthDtos;
 import lk.medichannel.auth.AuthService;
 import lk.medichannel.crypto.CryptoService;
+import lk.medichannel.doctor.entity.Doctor;
+import lk.medichannel.doctor.repository.DoctorRepository;
+import lk.medichannel.specialisation.entity.Specialisation;
+import lk.medichannel.specialisation.repository.SpecialisationRepository;
 import lk.medichannel.security.CurrentUser;
 import lk.medichannel.audit.AuditLog;
 
@@ -20,6 +24,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.validation.annotation.Validated;
+
+import java.math.BigDecimal;
 
 @RestController
 @RequestMapping("/api/admin")
@@ -33,6 +39,8 @@ public class AdminUserController {
  private final AuditService audit;
  private final AuthService auth;
  private final AuditLogRepository auditLogs;
+ private final DoctorRepository doctors;
+ private final SpecialisationRepository specialisations;
 
  public AdminUserController(
          UserRepository users,
@@ -40,7 +48,9 @@ public class AdminUserController {
          PasswordEncoder passwords,
          AuditService audit,
          AuthService auth,
-         AuditLogRepository auditLogs
+         AuditLogRepository auditLogs,
+         DoctorRepository doctors,
+         SpecialisationRepository specialisations
  ) {
   this.users = users;
   this.crypto = crypto;
@@ -48,6 +58,8 @@ public class AdminUserController {
   this.audit = audit;
   this.auth = auth;
   this.auditLogs = auditLogs;
+  this.doctors = doctors;
+  this.specialisations = specialisations;
  }
 
  public record CreateStaffRequest(
@@ -137,6 +149,24 @@ public class AdminUserController {
   user.setFailedLoginAttempts(0);
 
   users.saveAndFlush(user);
+
+  if (request.role() == UserRole.DOCTOR) {
+   Specialisation defaultSpecialisation = specialisations.findAll().stream()
+           .filter(Specialisation::isActive)
+           .findFirst()
+           .orElseThrow(() -> new IllegalStateException(
+                   "Create an active specialisation before creating a Doctor account."));
+
+   Doctor doctor = new Doctor();
+   doctor.setUserId(user.getId());
+   doctor.setSpecialisationId(defaultSpecialisation.getId());
+   doctor.setSlmcNumber("PENDING-" + user.getId());
+   doctor.setQualifications("Profile pending manager setup");
+   doctor.setExperienceYears(0);
+   doctor.setConsultationFee(BigDecimal.ZERO);
+   doctor.setBio("Doctor profile pending manager setup.");
+   doctors.saveAndFlush(doctor);
+  }
 
   audit.log(
           actor.id(),

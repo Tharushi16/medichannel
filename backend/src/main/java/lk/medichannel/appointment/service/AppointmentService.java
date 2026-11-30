@@ -29,6 +29,8 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class AppointmentService {
@@ -237,7 +239,19 @@ public class AppointmentService {
 
         requireRole(actor, UserRole.DOCTOR, UserRole.MANAGER, UserRole.ADMIN);
 
-        return appointmentRepository.findAll()
+        List<Appointment> source = appointmentRepository.findAll();
+        if (actor.role() == UserRole.DOCTOR) {
+            Doctor doctor = doctorRepository.findByUserId(actor.id())
+                    .orElseThrow(() -> new AccessDeniedException("Doctor profile not found."));
+            Set<Long> ownSessionIds = sessionRepository.findByDoctorId(doctor.getId()).stream()
+                    .map(Session::getId)
+                    .collect(Collectors.toSet());
+            source = source.stream()
+                    .filter(appointment -> ownSessionIds.contains(appointment.getSessionId()))
+                    .toList();
+        }
+
+        return source
                 .stream()
                 .map(this::convertToResponse)
                 .toList();

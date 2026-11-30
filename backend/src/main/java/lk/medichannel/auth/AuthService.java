@@ -362,6 +362,15 @@ public class AuthService {
           );
  }
 
+ public AuthDtos.WebSocketTokenResponse websocketToken(CurrentUser actor) {
+  User user = users.findById(actor.id())
+          .filter(User::isActive)
+          .orElseThrow(() -> new IllegalArgumentException("Account not found"));
+  // This short-lived channel token is used only for the browser WebSocket
+  // handshake; the normal session remains in the HTTP-only auth cookie.
+  return new AuthDtos.WebSocketTokenResponse(jwt.createWebSocketToken(user));
+ }
+
  // ==========================================
  // USER RESPONSE
  // ==========================================

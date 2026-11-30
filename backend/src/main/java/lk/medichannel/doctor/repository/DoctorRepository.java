@@ -34,6 +34,8 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
 
     // Check whether user is already registered as a doctor
     boolean existsByUserId(Long userId);
+
+    Optional<Doctor> findByUserId(Long userId);
 }
 
 

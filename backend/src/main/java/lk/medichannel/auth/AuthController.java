@@ -56,6 +56,13 @@ public class AuthController {
   return service.me(user);
  }
 
+ @GetMapping("/websocket-token")
+ public AuthDtos.WebSocketTokenResponse websocketToken(
+         @AuthenticationPrincipal CurrentUser user
+ ) {
+  return service.websocketToken(user);
+ }
+
  @PostMapping("/change-password")
  @ResponseStatus(HttpStatus.NO_CONTENT)
  public void change(

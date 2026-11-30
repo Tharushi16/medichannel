@@ -9,12 +9,15 @@ import lk.medichannel.session.dto.SessionRequest;
 import lk.medichannel.session.dto.SessionResponse;
 import lk.medichannel.session.entity.Session;
 import lk.medichannel.session.repository.SessionRepository;
+import lk.medichannel.appointment.entity.Appointment;
+import lk.medichannel.appointment.repository.AppointmentRepository;
 import lk.medichannel.security.CurrentUser;
 import lk.medichannel.user.UserRole;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -23,6 +26,7 @@ import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Comparator;
 import java.util.stream.Collectors;
 
 @Service
@@ -35,15 +39,21 @@ public class SessionService {
     private final SessionRepository sessionRepository;
     private final DoctorRepository doctorRepository;
     private final RoomRepository roomRepository;
+    private final AppointmentRepository appointmentRepository;
+    private final SimpMessagingTemplate messaging;
 
     public SessionService(
             SessionRepository sessionRepository,
             DoctorRepository doctorRepository,
-            RoomRepository roomRepository) {
+            RoomRepository roomRepository,
+            AppointmentRepository appointmentRepository,
+            SimpMessagingTemplate messaging) {
 
         this.sessionRepository = sessionRepository;
         this.doctorRepository = doctorRepository;
         this.roomRepository = roomRepository;
+        this.appointmentRepository = appointmentRepository;
+        this.messaging = messaging;
     }
 
     // Convert Session Entity into SessionResponse DTO
@@ -222,7 +232,7 @@ public class SessionService {
 
         session.setStatus(Session.SessionStatus.OPEN);
 
-        return convertToResponse(sessionRepository.save(session));
+        return publish(sessionRepository.save(session));
     }
 
     // 6. Close session
@@ -241,7 +251,7 @@ public class SessionService {
 
         session.setStatus(Session.SessionStatus.COMPLETED);
 
-        return convertToResponse(sessionRepository.save(session));
+        return publish(sessionRepository.save(session));
     }
 
     /**
@@ -259,7 +269,7 @@ public class SessionService {
         }
 
         session.setStatus(Session.SessionStatus.IN_PROGRESS);
-        return convertToResponse(sessionRepository.save(session));
+        return publish(sessionRepository.save(session));
     }
 
     /**
@@ -275,14 +285,24 @@ public class SessionService {
                     "The session must be in progress before calling patients.");
         }
 
-        int next = session.getNowServingNumber() + 1;
-        if (next >= session.getNextAppointmentNumber()) {
+        Appointment nextAppointment = appointmentRepository
+                .findBySessionIdOrderByAppointmentNumberAsc(session.getId())
+                .stream()
+                .filter(appointment -> appointment.getAppointmentNumber() > session.getNowServingNumber())
+                .filter(appointment -> appointment.getAppointmentStatus() == Appointment.AppointmentStatus.BOOKED
+                        || appointment.getAppointmentStatus() == Appointment.AppointmentStatus.ARRIVED)
+                .min(Comparator.comparing(Appointment::getAppointmentNumber))
+                .orElse(null);
+
+        if (nextAppointment == null) {
             throw new IllegalStateException(
                     "There are no more booked patients in this session.");
         }
 
-        session.setNowServingNumber(next);
-        return convertToResponse(sessionRepository.save(session));
+        // Select the next actual active appointment, rather than blindly
+        // incrementing the counter into a cancelled or no-show appointment.
+        session.setNowServingNumber(nextAppointment.getAppointmentNumber());
+        return publish(sessionRepository.save(session));
     }
 
     // 7. Delay session
@@ -312,7 +332,7 @@ public class SessionService {
         session.setDelayMinutes(
                 Math.addExact(currentDelay, additionalDelayMinutes));
 
-        return convertToResponse(sessionRepository.save(session));
+        return publish(sessionRepository.save(session));
     }
 
     // 8. Cancel session
@@ -332,7 +352,7 @@ public class SessionService {
 
         session.setStatus(Session.SessionStatus.CANCELLED);
 
-        return convertToResponse(sessionRepository.save(session));
+        return publish(sessionRepository.save(session));
     }
 
     // 9. Check doctor availability
@@ -449,6 +469,12 @@ public class SessionService {
                 .orElseThrow(() ->
                         new IllegalArgumentException(
                                 "Session not found with ID: " + id));
+    }
+
+    private SessionResponse publish(Session session) {
+        SessionResponse response = convertToResponse(session);
+        messaging.convertAndSend("/topic/sessions/" + session.getId(), response);
+        return response;
     }
 
     private void assertCanOperateSession(
