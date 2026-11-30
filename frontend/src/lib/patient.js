@@ -1,7 +1,8 @@
 /** Formats an API timestamp consistently in the hospital's local timezone. */
-export function formatPatientDate(value, options = {}) {
+export function formatPatientDate(value, options = {}, timeZone) {
   if (!value) return "—";
-  return new Intl.DateTimeFormat("en-LK", { timeZone: "Asia/Colombo", ...options }).format(new Date(value));
+  const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  return new Intl.DateTimeFormat("en-LK", { timeZone: timeZone || browserZone, ...options }).format(new Date(value));
 }
 
 /** Combines appointment, session, and public doctor records without exposing medical ciphertext. */

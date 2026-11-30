@@ -14,6 +14,7 @@ import lk.medichannel.consultation.service.ConsultationService;
 import lk.medichannel.doctor.dto.DoctorWorkspaceDtos;
 import lk.medichannel.doctor.service.DoctorWorkspaceService;
 import lk.medichannel.security.CurrentUser;
+import lk.medichannel.time.TimeZoneService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -33,25 +34,28 @@ public class DoctorWorkspaceController {
     private final AppointmentService appointmentService;
     private final ConsultationService consultationService;
     private final ChatService chatService;
+    private final TimeZoneService timeZones;
 
     public DoctorWorkspaceController(DoctorWorkspaceService workspace, AppointmentService appointmentService,
-                                     ConsultationService consultationService, ChatService chatService) {
+                                     ConsultationService consultationService, ChatService chatService,
+                                     TimeZoneService timeZones) {
         this.workspace = workspace;
         this.appointmentService = appointmentService;
         this.consultationService = consultationService;
         this.chatService = chatService;
+        this.timeZones = timeZones;
     }
 
     @GetMapping("/overview")
     public DoctorWorkspaceDtos.Overview overview(@AuthenticationPrincipal CurrentUser actor,
                                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return workspace.overview(actor, date == null ? LocalDate.now(java.time.ZoneId.of("Asia/Colombo")) : date);
+        return workspace.overview(actor, date == null ? LocalDate.now(timeZones.businessZone()) : date);
     }
 
     @GetMapping("/sessions")
     public List<DoctorWorkspaceDtos.SessionView> sessions(@AuthenticationPrincipal CurrentUser actor,
                                                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return workspace.sessions(actor, date == null ? LocalDate.now(java.time.ZoneId.of("Asia/Colombo")) : date);
+        return workspace.sessions(actor, date == null ? LocalDate.now(timeZones.businessZone()) : date);
     }
 
     @GetMapping("/patients")

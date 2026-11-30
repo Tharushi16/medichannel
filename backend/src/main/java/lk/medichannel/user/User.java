@@ -49,6 +49,9 @@ public class User {
     @Column(name = "password_change_required", nullable = false)
     private boolean passwordChangeRequired = false;
 
+    @Column(name = "time_zone", nullable = false, length = 64)
+    private String timeZone = "Asia/Colombo";
+
     @Column(name = "created_at",
             nullable = false,
             updatable = false)
@@ -149,6 +152,14 @@ public class User {
 
     public void setPasswordChangeRequired(boolean value) {
         this.passwordChangeRequired = value;
+    }
+
+    public String getTimeZone() {
+        return timeZone;
+    }
+
+    public void setTimeZone(String value) {
+        this.timeZone = value;
     }
 
     public Instant getCreatedAt() {

@@ -31,6 +31,7 @@ CREATE TABLE users (
                            CHECK (failed_login_attempts BETWEEN 0 AND 5),
                        locked_until TIMESTAMPTZ,
                        password_change_required BOOLEAN NOT NULL DEFAULT FALSE,
+                       time_zone VARCHAR(64) NOT NULL DEFAULT 'Asia/Colombo',
                        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
                        updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

@@ -1,22 +1,9 @@
 import { z } from "zod";
 
-function sriLankaNow() {
-  // Keep browser-side session checks aligned with the backend's Asia/Colombo
-  // business timezone even when a manager is travelling or using UTC.
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Colombo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23"
-  }).formatToParts(new Date()).reduce((values, part) => {
-    if (part.type !== "literal") values[part.type] = part.value;
-    return values;
-  }, {});
-
-  return new Date(`${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:00`);
+function localNow() {
+  // Client validation uses the user's local clock; the backend remains the
+  // final authority for hospital business-time rules.
+  return new Date();
 }
 
 const emailSchema = z
@@ -46,6 +33,7 @@ export const registrationSchema = z.object({
     return !Number.isNaN(selected.getTime()) && selected < new Date();
   }, "Date of birth must be in the past."),
   address: z.string().trim().min(5, "Enter a complete street address and city.").max(500, "Address cannot exceed 500 characters."),
+  timeZone: z.string().trim().min(1, "Select your timezone.").max(64, "Timezone cannot exceed 64 characters."),
   password: passwordSchema,
   confirmPassword: z.string().min(1, "Confirm your password.")
 }).refine((values) => values.password === values.confirmPassword, {
@@ -80,7 +68,7 @@ export const sessionFormSchema = z.object({
   specialisation: z.string().min(1, "Select a specialisation."),
   room: z.string().min(1, "Select a room.")
 }).superRefine((values, context) => {
-  const today = sriLankaNow();
+  const today = localNow();
   const selectedDate = new Date(`${values.date}T${values.startTime || "00:00"}`);
 
   if (Number.isNaN(selectedDate.getTime()) || selectedDate < today) {

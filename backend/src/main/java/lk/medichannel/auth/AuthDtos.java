@@ -53,6 +53,10 @@ public final class AuthDtos {
             String address,
 
             @NotBlank
+            @Size(max = 64)
+            String timeZone,
+
+            @NotBlank
             @Size(min = 8, max = 72)
             @Pattern(
                     regexp = "^(?=.*[A-Za-z])(?=.*\\d)(?=.*[^A-Za-z0-9]).+$",
@@ -101,7 +105,8 @@ public final class AuthDtos {
             UserRole role,
             boolean active,
             boolean passwordChangeRequired,
-            Instant createdAt
+            Instant createdAt,
+            String timeZone
     ) {
     }
 

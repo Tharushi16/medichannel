@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { apiFetch, userApiError } from "../../lib/api";
 import LogoutButton from "./LogoutButton";
 
@@ -15,6 +15,32 @@ const LINKS = [
   ["My profile", "/patient/profile"],
   ["Hospital notices", "/notices"]
 ];
+
+const PatientTimeZoneContext = createContext(null);
+
+/** Lets patient pages format persisted timestamps with the timezone saved on the account. */
+export function usePatientTimeZone() {
+  const contextZone = useContext(PatientTimeZoneContext);
+  const browserZone = typeof Intl === "undefined" ? "UTC" : Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const [timeZone, setTimeZone] = useState(contextZone || browserZone);
+
+  useEffect(() => {
+    if (contextZone) {
+      setTimeZone(contextZone);
+      return undefined;
+    }
+
+    // Page components call this hook above PatientShell in the render tree, so
+    // load the authenticated preference here as well as in the shell provider.
+    let active = true;
+    apiFetch("/auth/me").then((account) => {
+      if (active) setTimeZone(account.timeZone || browserZone);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [contextZone, browserZone]);
+
+  return timeZone;
+}
 
 /** Provides one consistent patient navigation and obtains the displayed name from the authenticated API. */
 export default function PatientShell({ children, title, subtitle }) {
@@ -41,6 +67,7 @@ export default function PatientShell({ children, title, subtitle }) {
           <LogoutButton className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-rose-200 hover:bg-rose-500/20" />
         </div>
       </aside>
+      <PatientTimeZoneContext.Provider value={user?.timeZone || "UTC"}>
       <main className="min-h-screen w-full p-5 md:ml-64 md:p-8">
         <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">MediChannel / Patient</p><h1 className="mt-2 text-3xl font-semibold text-slate-950">{title}</h1>{subtitle && <p className="mt-1 text-slate-500">{subtitle}</p>}</div>
@@ -48,6 +75,7 @@ export default function PatientShell({ children, title, subtitle }) {
         </header>
         {children}
       </main>
+      </PatientTimeZoneContext.Provider>
     </div>
   );
 }

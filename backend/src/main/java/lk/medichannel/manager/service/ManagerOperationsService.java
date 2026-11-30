@@ -19,6 +19,7 @@ import lk.medichannel.patient.PatientRepository;
 import lk.medichannel.session.entity.Session;
 import lk.medichannel.session.entity.Session.SessionType;
 import lk.medichannel.session.repository.SessionRepository;
+import lk.medichannel.time.TimeZoneService;
 import lk.medichannel.user.User;
 import lk.medichannel.user.UserRepository;
 import org.springframework.data.domain.Sort;
@@ -34,8 +35,6 @@ import java.util.Set;
 @Service
 public class ManagerOperationsService {
 
-    private static final ZoneId SRI_LANKA_ZONE = ZoneId.of("Asia/Colombo");
-
     private final PaymentRepository payments;
     private final NoticeRepository notices;
     private final FeedbackRepository feedback;
@@ -44,6 +43,7 @@ public class ManagerOperationsService {
     private final PatientRepository patients;
     private final UserRepository users;
     private final CryptoService crypto;
+    private final TimeZoneService timeZones;
 
     public ManagerOperationsService(
             PaymentRepository payments,
@@ -53,7 +53,8 @@ public class ManagerOperationsService {
             SessionRepository sessions,
             PatientRepository patients,
             UserRepository users,
-            CryptoService crypto
+            CryptoService crypto,
+            TimeZoneService timeZones
     ) {
         this.payments = payments;
         this.notices = notices;
@@ -63,6 +64,7 @@ public class ManagerOperationsService {
         this.patients = patients;
         this.users = users;
         this.crypto = crypto;
+        this.timeZones = timeZones;
     }
 
     public List<ManagerOperationDtos.PaymentResponse> listPayments() {
@@ -278,7 +280,7 @@ public class ManagerOperationsService {
         }
         Instant timestamp = notice.getPublishedAt() != null
                 ? notice.getPublishedAt() : notice.getCreatedAt();
-        return timestamp != null && inRange(timestamp.atZone(SRI_LANKA_ZONE).toLocalDate(), fromDate, toDate);
+        return timestamp != null && inRange(timestamp.atZone(timeZones.businessZone()).toLocalDate(), fromDate, toDate);
     }
 
     private void validatePaymentRequest(ManagerOperationDtos.PaymentRequest request) {
@@ -327,7 +329,7 @@ public class ManagerOperationsService {
     }
 
     private Instant atStart(LocalDate date) {
-        return date == null ? Instant.now() : date.atStartOfDay(SRI_LANKA_ZONE).toInstant();
+        return date == null ? Instant.now() : date.atStartOfDay(timeZones.businessZone()).toInstant();
     }
 
     private Appointment appointment(Long id) {

@@ -3,6 +3,7 @@ package lk.medichannel.patient;
 import lk.medichannel.crypto.CryptoService;
 import lk.medichannel.patient.dto.PatientDtos;
 import lk.medichannel.security.CurrentUser;
+import lk.medichannel.time.TimeZoneService;
 import lk.medichannel.user.User;
 import lk.medichannel.user.UserRepository;
 import org.springframework.security.access.AccessDeniedException;
@@ -20,11 +21,13 @@ public class PatientService {
     private final PatientRepository patients;
     private final UserRepository users;
     private final CryptoService crypto;
+    private final TimeZoneService timeZones;
 
-    public PatientService(PatientRepository patients, UserRepository users, CryptoService crypto) {
+    public PatientService(PatientRepository patients, UserRepository users, CryptoService crypto, TimeZoneService timeZones) {
         this.patients = patients;
         this.users = users;
         this.crypto = crypto;
+        this.timeZones = timeZones;
     }
 
     /** Returns decrypted profile values only after resolving the current user's patient record. */
@@ -61,10 +64,14 @@ public class PatientService {
             throw new IllegalArgumentException("Gender is not valid.");
         }
 
+        String timeZone = timeZones.validateUserZone(request.timeZone());
+
         patient.setPhoneEncrypted(crypto.encrypt(phone));
         patient.setAddressEncrypted(crypto.encrypt(address));
         patient.setGender(gender.isBlank() ? null : gender);
         patients.save(patient);
+        user.setTimeZone(timeZone);
+        users.save(user);
 
         return toResponse(patient, user);
     }
@@ -88,7 +95,8 @@ public class PatientService {
                 LocalDate.parse(decrypt(patient.getDateOfBirthEncrypted())),
                 patient.getGender(),
                 decrypt(patient.getPhoneEncrypted()),
-                decrypt(patient.getAddressEncrypted())
+                decrypt(patient.getAddressEncrypted()),
+                user.getTimeZone()
         );
     }
 

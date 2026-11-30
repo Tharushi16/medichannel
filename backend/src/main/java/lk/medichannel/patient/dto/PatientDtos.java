@@ -19,7 +19,8 @@ public final class PatientDtos {
             LocalDate dateOfBirth,
             String gender,
             String phone,
-            String address
+            String address,
+            String timeZone
     ) {
     }
 
@@ -30,7 +31,10 @@ public final class PatientDtos {
             @Size(max = 500, message = "Address cannot exceed 500 characters")
             String address,
             @Size(max = 20, message = "Gender cannot exceed 20 characters")
-            String gender
+            String gender,
+            @NotBlank(message = "Timezone is required")
+            @Size(max = 64, message = "Timezone cannot exceed 64 characters")
+            String timeZone
     ) {
     }
 }

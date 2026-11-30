@@ -27,6 +27,9 @@ public class SessionResponse {
 
     private Session.SessionStatus status;
 
+    /** Timezone in which the hospital stores and operates this local session schedule. */
+    private String timeZone;
+
     private Integer nextAppointmentNumber;
     private Integer nowServingNumber;
 
@@ -126,6 +129,14 @@ public class SessionResponse {
 
     public Session.SessionStatus getStatus() {
         return status;
+    }
+
+    public String getTimeZone() {
+        return timeZone;
+    }
+
+    public void setTimeZone(String value) {
+        this.timeZone = value;
     }
 
     public void setStatus(Session.SessionStatus status) {
