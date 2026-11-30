@@ -139,6 +139,21 @@ export const consultationSchema = z.object({
   instructions: z.string().max(5000, "Instructions cannot exceed 5,000 characters.").optional()
 });
 
+export const staffAccountSchema = z.object({
+  fullName: z.string().trim().min(1, "Staff name is required.").max(150, "Staff name cannot exceed 150 characters."),
+  email: emailSchema,
+  role: z.enum(["DOCTOR", "MANAGER"], { errorMap: () => ({ message: "Select Doctor or Manager." }) }),
+  temporaryPassword: passwordSchema
+});
+
+export const resetPasswordSchema = z.object({
+  temporaryPassword: passwordSchema,
+  confirmPassword: z.string().min(1, "Confirm the new password.")
+}).refine((values) => values.temporaryPassword === values.confirmPassword, {
+  path: ["confirmPassword"],
+  message: "Passwords do not match."
+});
+
 export function toFieldErrors(result) {
   if (result.success) return {};
 

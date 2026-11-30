@@ -1,5 +1,3 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
-
 export class ApiError extends Error {
   constructor(message, status = 0, details = {}) {
     super(message);
@@ -35,11 +33,9 @@ export function userApiError(error, fallback = "We could not complete that reque
 }
 
 export async function apiFetch(path, init = {}) {
-  if (!API_BASE_URL) {
-    throw new Error("NEXT_PUBLIC_API_BASE_URL is not configured");
-  }
-
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  // Use the same-origin proxy so the HTTP-only authentication cookie created
+  // by Next.js can be forwarded to Spring Boot without cross-port CORS issues.
+  const response = await fetch(`/api/backend${path}`, {
     ...init,
     credentials: "include",
     headers: {

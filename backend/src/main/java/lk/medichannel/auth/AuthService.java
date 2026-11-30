@@ -356,12 +356,23 @@ public class AuthService {
 
   return new AuthDtos.UserResponse(
           user.getId(),
-          crypto.decrypt(user.getEmailCiphertext()),
+          decryptForResponse(user.getFullNameEncrypted(), "Staff account " + user.getId()),
+          decryptForResponse(user.getEmailCiphertext(), "Email unavailable"),
           user.getRole(),
           user.isActive(),
           user.isPasswordChangeRequired(),
           user.getCreatedAt()
   );
+ }
+
+ private String decryptForResponse(String ciphertext, String fallback) {
+  try {
+   return crypto.decrypt(ciphertext);
+  } catch (IllegalArgumentException exception) {
+   // Development seed rows may contain documented placeholder ciphertext.
+   // Keep the admin list usable without exposing encrypted database values.
+   return fallback;
+  }
  }
 
  // ==========================================
