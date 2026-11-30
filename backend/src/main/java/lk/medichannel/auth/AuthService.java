@@ -283,7 +283,21 @@ public class AuthService {
  // USER LOGOUT
  // ==========================================
 
- public void logout(HttpServletResponse response) {
+ public void logout(
+         CurrentUser user,
+         HttpServletRequest request,
+         HttpServletResponse response
+ ) {
+
+  if (user != null) {
+   audit.log(
+           user.id(),
+           "LOGOUT_SUCCEEDED",
+           "USER",
+           user.id(),
+           request
+   );
+  }
 
   response.addHeader(
           "Set-Cookie",
@@ -346,6 +360,15 @@ public class AuthService {
           .orElseThrow(() ->
                   new IllegalArgumentException("Account not found")
           );
+ }
+
+ public AuthDtos.WebSocketTokenResponse websocketToken(CurrentUser actor) {
+  User user = users.findById(actor.id())
+          .filter(User::isActive)
+          .orElseThrow(() -> new IllegalArgumentException("Account not found"));
+  // This short-lived channel token is used only for the browser WebSocket
+  // handshake; the normal session remains in the HTTP-only auth cookie.
+  return new AuthDtos.WebSocketTokenResponse(jwt.createWebSocketToken(user));
  }
 
  // ==========================================

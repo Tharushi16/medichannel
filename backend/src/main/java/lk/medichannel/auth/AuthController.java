@@ -41,8 +41,12 @@ public class AuthController {
 
  @PostMapping("/logout")
  @ResponseStatus(HttpStatus.NO_CONTENT)
- public void logout(HttpServletResponse response) {
-  service.logout(response);
+ public void logout(
+         @AuthenticationPrincipal CurrentUser user,
+         HttpServletRequest request,
+         HttpServletResponse response
+ ) {
+  service.logout(user, request, response);
  }
 
  @GetMapping("/me")
@@ -50,6 +54,13 @@ public class AuthController {
          @AuthenticationPrincipal CurrentUser user
  ) {
   return service.me(user);
+ }
+
+ @GetMapping("/websocket-token")
+ public AuthDtos.WebSocketTokenResponse websocketToken(
+         @AuthenticationPrincipal CurrentUser user
+ ) {
+  return service.websocketToken(user);
  }
 
  @PostMapping("/change-password")

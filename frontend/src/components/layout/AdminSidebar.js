@@ -4,22 +4,24 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import "./admin-sidebar.css";
+import LogoutButton from "./LogoutButton";
+import { ContactRound as User, FileReport, HomeAnalytics } from "@deemlol/next-icons";
 
 const adminMenu = [
   {
     title: "Dashboard",
     path: "/admin/dashboard",
-    icon: "▦",
+    icon: HomeAnalytics,
   },
   {
     title: "User Management",
     path: "/admin/users",
-    icon: "👥",
+    icon: User,
   },
   {
     title: "Audit Logs",
     path: "/admin/audit-logs",
-    icon: "📋",
+    icon: FileReport,
   },
 ];
 
@@ -47,16 +49,19 @@ export default function AdminSidebar() {
       <div className="admin-menu-heading">MAIN MENU</div>
 
       <nav className="admin-navigation">
-        {adminMenu.map((item, index) => {
+        {adminMenu.map((item) => {
           const active = pathname === item.path;
+          const Icon = item.icon;
 
           return (
             <Link
-              key={index}
+              key={item.path}
               href={item.path}
               className={`admin-nav-link ${active ? "active" : ""}`}
             >
-              <span className="admin-nav-icon">{item.icon}</span>
+              <span className="admin-nav-icon" aria-hidden="true">
+                <Icon size={19} strokeWidth={1.7} />
+              </span>
               <span>{item.title}</span>
             </Link>
           );
@@ -64,10 +69,7 @@ export default function AdminSidebar() {
       </nav>
 
       <div className="admin-sidebar-footer">
-        <Link href="/login" className="admin-logout">
-          <span>↪</span>
-          Logout
-        </Link>
+        <LogoutButton className="admin-logout" />
         <p>© 2026 MediChannel</p>
       </div>
     </aside>

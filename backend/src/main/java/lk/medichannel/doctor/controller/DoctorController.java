@@ -103,6 +103,14 @@ public class DoctorController {
                 doctorService.deactivateDoctor(id));
     }
 
+    @PatchMapping("/{id}/active")
+    @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
+    public ResponseEntity<Doctor> setActive(
+            @Positive @PathVariable Long id,
+            @RequestParam boolean value) {
+        return ResponseEntity.ok(doctorService.setActive(id, value));
+    }
+
     // Get consultation fee
     @GetMapping("/{id}/fee")
     public ResponseEntity<BigDecimal> getDoctorFee(

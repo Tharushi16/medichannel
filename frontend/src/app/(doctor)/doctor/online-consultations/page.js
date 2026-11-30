@@ -1,414 +1,116 @@
-
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { apiFetch, userApiError } from "../../../../lib/api";
+import { connectRealtime } from "../../../../lib/realtime";
 import "./online-consultations.css";
 
-const initialPatients = [
-  {
-    id: 1,
-    appointmentId: "MC-2026-101",
-    name: "Nimal Perera",
-    age: 35,
-    gender: "Male",
-    date: "2026-11-23",
-    time: "09:30 AM",
-    type: "Online",
-    status: "Waiting",
-    reason: "Fever and headache",
-  },
-  {
-    id: 2,
-    appointmentId: "MC-2026-102",
-    name: "Kamal Silva",
-    age: 42,
-    gender: "Male",
-    date: "2026-11-23",
-    time: "10:00 AM",
-    type: "Online",
-    status: "Ongoing",
-    reason: "Blood pressure follow-up",
-  },
-  {
-    id: 3,
-    appointmentId: "MC-2026-103",
-    name: "Amali Fernando",
-    age: 28,
-    gender: "Female",
-    date: "2026-11-23",
-    time: "10:30 AM",
-    type: "Online",
-    status: "Completed",
-    reason: "Skin allergy consultation",
-  },
-];
-
 export default function OnlineConsultationsPage() {
-  const [patients, setPatients] = useState(initialPatients);
-  const [selectedPatient, setSelectedPatient] = useState(initialPatients[1]);
-  const [search, setSearch] = useState("");
-  const [notes, setNotes] = useState("");
+  const [patients, setPatients] = useState([]);
+  const [selected, setSelected] = useState(null);
+  const [consultation, setConsultation] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [message, setMessage] = useState("");
   const [diagnosis, setDiagnosis] = useState("");
+  const [notes, setNotes] = useState("");
   const [prescription, setPrescription] = useState("");
-  const [messages, setMessages] = useState([
-    {
-      sender: "Patient",
-      text: "Hello Doctor, I am ready for the consultation.",
-    },
-    {
-      sender: "Doctor",
-      text: "Hello! Please tell me about your symptoms.",
-    },
-  ]);
-  const [messageInput, setMessageInput] = useState("");
-  const [savedMessage, setSavedMessage] = useState("");
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
-  const updateStatus = (patientId, newStatus) => {
-    setPatients((current) =>
-      current.map((patient) =>
-        patient.id === patientId
-          ? { ...patient, status: newStatus }
-          : patient
-      )
-    );
+  const loadPatients = useCallback(async () => {
+    setLoading(true); setError("");
+    try {
+      const data = await apiFetch(`/doctor/patients${search.trim() ? `?search=${encodeURIComponent(search.trim())}` : ""}`);
+      setPatients(data.filter((patient) => patient.sessionType === "ONLINE"));
+    } catch (requestError) { setError(userApiError(requestError, "Unable to load online appointments.")); }
+    finally { setLoading(false); }
+  }, [search]);
 
-    setSelectedPatient((current) =>
-      current && current.id === patientId
-        ? { ...current, status: newStatus }
-        : current
-    );
-  };
+  useEffect(() => { const timer = setTimeout(loadPatients, 250); return () => clearTimeout(timer); }, [loadPatients]);
 
-  const selectPatient = (patient) => {
-    setSelectedPatient(patient);
-    setNotes("");
-    setDiagnosis("");
-    setPrescription("");
-    setMessages([]);
-    setSavedMessage("");
-  };
+  const loadConsultation = useCallback(async (patient) => {
+    setSelected(patient); setConsultation(null); setMessages([]); setError(""); setSuccess("");
+    setDiagnosis(""); setNotes(""); setPrescription("");
+    try {
+      const record = await apiFetch(`/doctor/appointments/${patient.appointmentId}/consultation`);
+      setConsultation(record); setDiagnosis(record.diagnosisSummary || ""); setNotes(record.consultationNotes || ""); setPrescription(record.prescription || "");
+      setMessages(await apiFetch(`/doctor/consultations/${record.id}/messages`));
+    } catch (requestError) {
+      if (requestError?.status !== 404) setError(userApiError(requestError, "Unable to load the consultation room."));
+    }
+  }, []);
 
-  const sendMessage = (e) => {
-    e.preventDefault();
+  useEffect(() => {
+    if (!consultation?.id) return undefined;
+    let close = () => {};
+    let timer;
+    connectRealtime()
+      .then((client) => {
+        close = client.subscribe(`/topic/consultations/${consultation.id}`, (incoming) => {
+          setMessages((current) => current.some((item) => item.id === incoming.id) ? current : [...current, incoming]);
+        });
+        return client;
+      })
+      .catch(() => {
+        // REST polling remains available when the local WebSocket endpoint is unavailable.
+        timer = setInterval(async () => {
+          try { setMessages(await apiFetch(`/doctor/consultations/${consultation.id}/messages`)); } catch { /* keep the current chat visible during a transient failure */ }
+        }, 3000);
+      });
+    return () => { close(); if (timer) clearInterval(timer); };
+  }, [consultation]);
 
-    if (!messageInput.trim()) return;
+  async function startConsultation() {
+    if (!selected) return;
+    setBusy(true); setError(""); setSuccess("");
+    try {
+      if (selected.status !== "IN_CONSULTATION") {
+        await apiFetch(`/doctor/appointments/${selected.appointmentId}/status`, { method: "PATCH", body: JSON.stringify({ appointmentStatus: "IN_CONSULTATION" }) });
+      }
+      const record = await apiFetch(`/doctor/appointments/${selected.appointmentId}/consultation/open`, { method: "POST" });
+      setConsultation(record); setSuccess("Online consultation room opened securely.");
+      await loadPatients();
+    } catch (requestError) { setError(userApiError(requestError, "Unable to start the online consultation.")); }
+    finally { setBusy(false); }
+  }
 
-    setMessages((current) => [
-      ...current,
-      { sender: "Doctor", text: messageInput.trim() },
-    ]);
+  async function sendMessage(event) {
+    event.preventDefault();
+    if (!consultation?.id || !message.trim()) return;
+    setBusy(true); setError("");
+    try { const sent = await apiFetch(`/doctor/consultations/${consultation.id}/messages`, { method: "POST", body: JSON.stringify({ message: message.trim() }) }); setMessages((current) => current.some((item) => item.id === sent.id) ? current : [...current, sent]); setMessage(""); }
+    catch (requestError) { setError(userApiError(requestError, "Unable to send the message.")); }
+    finally { setBusy(false); }
+  }
 
-    setMessageInput("");
-  };
-
-  const saveConsultation = (e) => {
-    e.preventDefault();
-
-    if (!selectedPatient) return;
-
-    setSavedMessage(
-      "Consultation details saved in this demo session."
-    );
-  };
-
-  const filteredPatients = patients.filter((patient) =>
-    `${patient.name} ${patient.appointmentId}`
-      .toLowerCase()
-      .includes(search.toLowerCase())
-  );
-
-  const waitingCount = patients.filter(
-    (p) => p.status === "Waiting"
-  ).length;
-
-  const ongoingCount = patients.filter(
-    (p) => p.status === "Ongoing"
-  ).length;
-
-  const completedCount = patients.filter(
-    (p) => p.status === "Completed"
-  ).length;
+  async function saveMedicalDetails(complete) {
+    if (!selected || !consultation?.id) return;
+    if (!diagnosis.trim() || !notes.trim() || !prescription.trim()) { setError("Diagnosis, consultation notes and prescription are required."); return; }
+    setBusy(true); setError(""); setSuccess("");
+    try {
+      const record = await apiFetch(`/doctor/appointments/${selected.appointmentId}/consultation`, { method: "PUT", body: JSON.stringify({ diagnosisSummary: diagnosis, advice: "Online consultation advice recorded in the consultation notes.", prescription, consultationNotes: notes, complete }) });
+      setConsultation(record); setSuccess(complete ? "Consultation completed and saved securely." : "Medical details saved securely.");
+      await loadPatients();
+    } catch (requestError) { setError(userApiError(requestError, "Unable to save medical details.")); }
+    finally { setBusy(false); }
+  }
 
   return (
     <main className="online-page">
-      <div className="online-header">
-        <div>
-          <p className="online-breadcrumb">DOCTOR / ONLINE CONSULTATIONS</p>
-          <h1>Online Consultations</h1>
-          <p className="online-subtitle">
-            Manage and conduct your online patient consultations.
-          </p>
-        </div>
-
-        <div className="online-date">
-          {new Date().toLocaleDateString("en-US", {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-          })}
-        </div>
-      </div>
-
-      <section className="online-stats">
-        <div className="online-stat-card">
-          <span>Total Patients</span>
-          <strong>{patients.length}</strong>
-        </div>
-
-        <div className="online-stat-card waiting-stat">
-          <span>Waiting</span>
-          <strong>{waitingCount}</strong>
-        </div>
-
-        <div className="online-stat-card ongoing-stat">
-          <span>Ongoing</span>
-          <strong>{ongoingCount}</strong>
-        </div>
-
-        <div className="online-stat-card completed-stat">
-          <span>Completed</span>
-          <strong>{completedCount}</strong>
-        </div>
+      <header className="online-header"><div><p className="online-label">MEDICHANNEL / DOCTOR</p><h1>Online Consultations</h1><p>Manage real online appointments and encrypted doctor-patient chat.</p></div><Link href="/doctor/dashboard" className="back-button">Back to Dashboard</Link></header>
+      {error && <div className="online-error" role="alert">{error}<button type="button" onClick={loadPatients}>Retry</button></div>}
+      {success && <div className="online-success" role="status">{success}</div>}
+      <section className="online-layout">
+        <aside className="online-patient-list"><div className="online-list-header"><h2>Online Appointments</h2><input type="search" placeholder="Search patients" value={search} onChange={(event) => setSearch(event.target.value)} /></div>{loading ? <p>Loading appointments…</p> : patients.length === 0 ? <p>No online appointments found.</p> : patients.map((patient) => <button type="button" key={patient.appointmentId} className={selected?.appointmentId === patient.appointmentId ? "selected" : ""} onClick={() => loadConsultation(patient)}><strong>#{patient.appointmentNumber} · {patient.name}</strong><span>{patient.sessionDate} {patient.appointmentTime}</span><small>{patient.status}</small></button>)}</aside>
+        <section className="online-room">{!selected ? <div className="online-empty"><h2>Select an online appointment</h2><p>Choose a patient to open the secure consultation room.</p></div> : <>
+          <div className="online-room-header"><div><h2>{selected.name}</h2><p>Appointment #{selected.appointmentNumber} · {selected.sessionDate} {selected.appointmentTime}</p></div>{!consultation && <button type="button" className="start-button" disabled={busy} onClick={startConsultation}>{busy ? "Opening…" : "Start Consultation"}</button>}{consultation && !consultation.completedAt && <span className="online-active-status">Room active</span>}</div>
+          {!consultation ? <div className="online-empty"><p>The room opens only after the appointment is moved to IN_CONSULTATION.</p></div> : <div className="consultation-grid"><div className="consultation-card"><h3>Private Chat</h3><div className="chat-messages">{messages.length === 0 ? <p className="chat-empty">No messages yet.</p> : messages.map((item) => <div key={item.id} className={`chat-message ${item.senderUserId ? "doctor-message" : ""}`}><small>User #{item.senderUserId}</small><p>{item.message || "Encrypted message unavailable"}</p></div>)}</div><form className="chat-form" onSubmit={sendMessage}><input required maxLength={1000} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Type a message..." disabled={Boolean(consultation.completedAt)} /><button type="submit" disabled={busy || Boolean(consultation.completedAt)}>Send</button></form></div><form className="consultation-card medical-form" onSubmit={(event) => { event.preventDefault(); saveMedicalDetails(false); }}><h3>Medical Notes</h3><label htmlFor="online-diagnosis">Diagnosis</label><textarea id="online-diagnosis" required maxLength={5000} value={diagnosis} onChange={(event) => setDiagnosis(event.target.value)} disabled={Boolean(consultation.completedAt)} /><label htmlFor="online-notes">Consultation Notes</label><textarea id="online-notes" required maxLength={20000} value={notes} onChange={(event) => setNotes(event.target.value)} disabled={Boolean(consultation.completedAt)} /><label htmlFor="online-prescription">Prescription</label><textarea id="online-prescription" required maxLength={10000} value={prescription} onChange={(event) => setPrescription(event.target.value)} disabled={Boolean(consultation.completedAt)} /><div className="online-form-actions"><button className="save-btn" type="submit" disabled={busy || Boolean(consultation.completedAt)}>Save Details</button><button className="end-btn" type="button" disabled={busy || Boolean(consultation.completedAt)} onClick={() => saveMedicalDetails(true)}>End Consultation</button></div></form></div>}
+        </>}</section>
       </section>
-
-      <section className="online-workspace">
-        <div className="online-patient-panel">
-          <div className="panel-heading">
-            <div>
-              <h2>Patient List</h2>
-              <p>Online appointments</p>
-            </div>
-            <span className="patient-count">{patients.length}</span>
-          </div>
-
-          <input
-            className="patient-search"
-            type="text"
-            placeholder="Search patient or appointment ID..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-
-          <div className="patient-list">
-            {filteredPatients.map((patient) => (
-              <button
-                type="button"
-                key={patient.id}
-                className={`patient-item ${
-                  selectedPatient?.id === patient.id ? "selected" : ""
-                }`}
-                onClick={() => selectPatient(patient)}
-              >
-                <div className="patient-item-top">
-                  <div className="patient-avatar">
-                    {patient.name.charAt(0)}
-                  </div>
-
-                  <div className="patient-item-info">
-                    <strong>{patient.name}</strong>
-                    <small>{patient.appointmentId}</small>
-                  </div>
-                </div>
-
-                <div className="patient-item-bottom">
-                  <span>{patient.time}</span>
-                  <span className={`status-badge ${patient.status.toLowerCase()}`}>
-                    {patient.status}
-                  </span>
-                </div>
-              </button>
-            ))}
-
-            {filteredPatients.length === 0 && (
-              <p className="empty-patients">No patients found.</p>
-            )}
-          </div>
-        </div>
-
-        <div className="online-main-panel">
-          {!selectedPatient ? (
-            <div className="no-patient">
-              <h2>Select a Patient</h2>
-              <p>Choose a patient from the list to view consultation details.</p>
-            </div>
-          ) : (
-            <>
-              <div className="selected-patient-header">
-                <div>
-                  <span className="section-label">PATIENT DETAILS</span>
-                  <h2>{selectedPatient.name}</h2>
-                  <p>
-                    {selectedPatient.appointmentId} · {selectedPatient.age} years ·{" "}
-                    {selectedPatient.gender}
-                  </p>
-                </div>
-
-                <span
-                  className={`status-badge large-status ${selectedPatient.status.toLowerCase()}`}
-                >
-                  {selectedPatient.status}
-                </span>
-              </div>
-
-              <div className="appointment-details">
-                <div>
-                  <span>Appointment Date</span>
-                  <strong>{selectedPatient.date}</strong>
-                </div>
-
-                <div>
-                  <span>Appointment Time</span>
-                  <strong>{selectedPatient.time}</strong>
-                </div>
-
-                <div>
-                  <span>Consultation Type</span>
-                  <strong>{selectedPatient.type}</strong>
-                </div>
-
-                <div>
-                  <span>Reason for Visit</span>
-                  <strong>{selectedPatient.reason}</strong>
-                </div>
-              </div>
-
-              <div className="consultation-actions">
-                {selectedPatient.status === "Waiting" && (
-                  <button
-                    className="start-btn"
-                    onClick={() =>
-                      updateStatus(selectedPatient.id, "Ongoing")
-                    }
-                  >
-                    Start Consultation
-                  </button>
-                )}
-
-                {selectedPatient.status === "Ongoing" && (
-                  <button
-                    className="end-btn"
-                    onClick={() =>
-                      updateStatus(selectedPatient.id, "Completed")
-                    }
-                  >
-                    End Consultation
-                  </button>
-                )}
-
-                {selectedPatient.status === "Completed" && (
-                  <span className="completed-message">
-                    Consultation completed
-                  </span>
-                )}
-              </div>
-
-              <div className="online-video-panel">
-                <div className="video-icon">▣</div>
-                <h3>Online Video Consultation</h3>
-                <p>
-                  Video calling is not connected yet. A video meeting
-                  service must be integrated to conduct live video calls.
-                </p>
-                <span className="video-pending">Video integration pending</span>
-              </div>
-
-              <div className="consultation-grid">
-                <div className="consultation-card">
-                  <h3>Patient Chat</h3>
-                  <p className="card-description">
-                    Communicate with the selected patient.
-                  </p>
-
-                  <div className="chat-messages">
-                    {messages.length === 0 && (
-                      <p className="chat-empty">
-                        No messages yet. Start the conversation.
-                      </p>
-                    )}
-
-                    {messages.map((message, index) => (
-                      <div
-                        key={index}
-                        className={`chat-message ${
-                          message.sender === "Doctor" ? "doctor-message" : ""
-                        }`}
-                      >
-                        <small>{message.sender}</small>
-                        <p>{message.text}</p>
-                      </div>
-                    ))}
-                  </div>
-
-                  <form className="chat-form" onSubmit={sendMessage}>
-                    <input
-                      type="text"
-                      placeholder="Type a message..."
-                      value={messageInput}
-                      onChange={(e) => setMessageInput(e.target.value)}
-                    />
-                    <button type="submit">Send</button>
-                  </form>
-                </div>
-
-                <form
-                  className="consultation-card medical-form"
-                  onSubmit={saveConsultation}
-                >
-                  <h3>Medical Notes</h3>
-                  <p className="card-description">
-                    Record consultation information.
-                  </p>
-
-                  <label>Diagnosis</label>
-                  <textarea
-                    placeholder="Enter diagnosis..."
-                    value={diagnosis}
-                    onChange={(e) => setDiagnosis(e.target.value)}
-                  />
-
-                  <label>Consultation Notes</label>
-                  <textarea
-                    placeholder="Enter medical notes..."
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                  />
-
-                  <label>Prescription</label>
-                  <textarea
-                    placeholder="Enter prescription details..."
-                    value={prescription}
-                    onChange={(e) => setPrescription(e.target.value)}
-                  />
-
-                  <button
-                    className="save-btn"
-                    type="submit"
-                    disabled={selectedPatient.status !== "Ongoing"}
-                  >
-                    Save Consultation
-                  </button>
-
-                  {selectedPatient.status !== "Ongoing" && (
-                    <small className="form-hint">
-                      Start the consultation before saving medical details.
-                    </small>
-                  )}
-
-                  {savedMessage && (
-                    <p className="save-message">{savedMessage}</p>
-                  )}
-                </form>
-              </div>
-            </>
-          )}
-        </div>
-      </section>
-
-      <p className="online-demo-note">
-        Demo version: Patient details, chat messages and consultation notes
-        are temporary sample data. Database and real-time video/chat
-        integration are still required.
-      </p>
     </main>
   );
 }
