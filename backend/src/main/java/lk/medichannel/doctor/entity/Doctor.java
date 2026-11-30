@@ -3,6 +3,7 @@ package lk.medichannel.doctor.entity;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -36,6 +37,7 @@ public class Doctor {
     private String slmcNumber;
 
     @NotBlank(message = "Qualifications are required")
+    @Size(max = 10000, message = "Qualifications cannot exceed 10000 characters")
     @Column(name = "qualifications", nullable = false, columnDefinition = "TEXT")
     private String qualifications;
 
@@ -46,9 +48,12 @@ public class Doctor {
 
     @NotNull(message = "Consultation fee is required")
     @DecimalMin(value = "0.00", message = "Fee cannot be negative")
+    @Digits(integer = 10, fraction = 2,
+            message = "Fee must contain at most 10 integer digits and 2 decimals")
     @Column(name = "consultation_fee", nullable = false, precision = 12, scale = 2)
     private BigDecimal consultationFee;
 
+    @Size(max = 10000, message = "Biography cannot exceed 10000 characters")
     @Column(name = "bio", columnDefinition = "TEXT")
     private String bio;
 

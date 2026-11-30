@@ -26,6 +26,8 @@ public class SpecialisationService {
             throw new IllegalArgumentException("Specialisation name is required");
         }
 
+        validateLengths(specialisation);
+
         if (specialisationRepository.existsByNameIgnoreCase(
                 specialisation.getName().trim())) {
             throw new IllegalArgumentException("Specialisation already exists");
@@ -49,6 +51,8 @@ public class SpecialisationService {
                 updatedSpecialisation.getName().isBlank()) {
             throw new IllegalArgumentException("Specialisation name is required");
         }
+
+        validateLengths(updatedSpecialisation);
 
         String newName = updatedSpecialisation.getName().trim();
 
@@ -89,5 +93,18 @@ public class SpecialisationService {
 
         return specialisationRepository
                 .findByNameContainingIgnoreCase(name.trim());
+    }
+
+    private void validateLengths(Specialisation specialisation) {
+        if (specialisation.getName().trim().length() > 100) {
+            throw new IllegalArgumentException(
+                    "Specialisation name cannot exceed 100 characters");
+        }
+
+        if (specialisation.getDescription() != null
+                && specialisation.getDescription().length() > 5000) {
+            throw new IllegalArgumentException(
+                    "Specialisation description cannot exceed 5000 characters");
+        }
     }
 }

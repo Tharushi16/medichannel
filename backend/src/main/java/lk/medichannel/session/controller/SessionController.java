@@ -8,12 +8,14 @@ import lk.medichannel.session.service.SessionService;
 import lk.medichannel.security.CurrentUser;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -23,6 +25,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/sessions")
+@Validated
 public class SessionController {
 
     private final SessionService sessionService;
@@ -57,7 +60,7 @@ public class SessionController {
     // 3. Retrieve session by ID
     @GetMapping("/{id}")
     public ResponseEntity<SessionResponse> getSessionById(
-            @PathVariable Long id) {
+            @Positive @PathVariable Long id) {
 
         return ResponseEntity.ok(
                 sessionService.getSessionById(id)
@@ -68,7 +71,7 @@ public class SessionController {
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<SessionResponse> updateSession(
-            @PathVariable Long id,
+            @Positive @PathVariable Long id,
             @Valid @RequestBody SessionRequest request) {
 
         return ResponseEntity.ok(
@@ -80,7 +83,7 @@ public class SessionController {
     @PatchMapping("/{id}/open")
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<SessionResponse> openSession(
-            @PathVariable Long id) {
+            @Positive @PathVariable Long id) {
 
         return ResponseEntity.ok(
                 sessionService.openSession(id)
@@ -91,7 +94,7 @@ public class SessionController {
     @PatchMapping("/{id}/close")
     @PreAuthorize("hasAnyRole('DOCTOR', 'MANAGER', 'ADMIN')")
     public ResponseEntity<SessionResponse> closeSession(
-            @PathVariable Long id,
+            @Positive @PathVariable Long id,
             @AuthenticationPrincipal CurrentUser actor) {
 
         return ResponseEntity.ok(
@@ -104,7 +107,7 @@ public class SessionController {
     @PatchMapping("/{id}/start")
     @PreAuthorize("hasAnyRole('DOCTOR', 'MANAGER', 'ADMIN')")
     public ResponseEntity<SessionResponse> startSession(
-            @PathVariable Long id,
+            @Positive @PathVariable Long id,
             @AuthenticationPrincipal CurrentUser actor) {
 
         return ResponseEntity.ok(sessionService.startSession(id, actor));
@@ -114,7 +117,7 @@ public class SessionController {
     @PatchMapping("/{id}/next")
     @PreAuthorize("hasAnyRole('DOCTOR', 'MANAGER', 'ADMIN')")
     public ResponseEntity<SessionResponse> callNextPatient(
-            @PathVariable Long id,
+            @Positive @PathVariable Long id,
             @AuthenticationPrincipal CurrentUser actor) {
 
         return ResponseEntity.ok(sessionService.callNextPatient(id, actor));
@@ -124,8 +127,8 @@ public class SessionController {
     @PatchMapping("/{id}/delay")
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<SessionResponse> delaySession(
-            @PathVariable Long id,
-            @RequestParam Integer additionalDelayMinutes) {
+            @Positive @PathVariable Long id,
+            @RequestParam @Positive Integer additionalDelayMinutes) {
 
         return ResponseEntity.ok(
                 sessionService.delaySession(
@@ -139,7 +142,7 @@ public class SessionController {
     @PatchMapping("/{id}/cancel")
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<SessionResponse> cancelSession(
-            @PathVariable Long id) {
+            @Positive @PathVariable Long id) {
 
         return ResponseEntity.ok(
                 sessionService.cancelSession(id)
@@ -150,9 +153,9 @@ public class SessionController {
     @GetMapping("/availability")
     public ResponseEntity<Map<String, Boolean>> checkAvailability(
 
-            @RequestParam Long doctorId,
+            @RequestParam @Positive Long doctorId,
 
-            @RequestParam(required = false) Long roomId,
+            @RequestParam(required = false) @Positive Long roomId,
 
             @RequestParam
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)

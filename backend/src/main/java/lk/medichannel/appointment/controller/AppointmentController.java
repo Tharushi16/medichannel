@@ -2,6 +2,7 @@
 package lk.medichannel.appointment.controller;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 
 import lk.medichannel.appointment.dto.AppointmentRequest;
 import lk.medichannel.appointment.dto.AppointmentResponse;
@@ -13,12 +14,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/appointments")
+@Validated
 public class AppointmentController {
 
     private final AppointmentService appointmentService;
@@ -81,7 +84,7 @@ public class AppointmentController {
 
     @GetMapping("/{id}")
     public ResponseEntity<AppointmentResponse> getAppointmentById(
-            @PathVariable Long id,
+            @Positive @PathVariable Long id,
             @AuthenticationPrincipal CurrentUser actor
     ) {
 
@@ -99,7 +102,7 @@ public class AppointmentController {
     @GetMapping("/session/{sessionId}")
     @PreAuthorize("hasAnyRole('DOCTOR', 'MANAGER', 'ADMIN')")
     public ResponseEntity<List<AppointmentResponse>> getAppointmentsBySession(
-            @PathVariable Long sessionId,
+            @Positive @PathVariable Long sessionId,
             @AuthenticationPrincipal CurrentUser actor
     ) {
 
@@ -117,7 +120,7 @@ public class AppointmentController {
     @GetMapping("/patient/{patientId}")
     public ResponseEntity<List<AppointmentResponse>>
     getPatientAppointmentHistory(
-            @PathVariable Long patientId,
+            @Positive @PathVariable Long patientId,
             @AuthenticationPrincipal CurrentUser actor
     ) {
 
@@ -134,7 +137,7 @@ public class AppointmentController {
 
     @PatchMapping("/{id}/cancel")
     public ResponseEntity<AppointmentResponse> cancelAppointment(
-            @PathVariable Long id,
+            @Positive @PathVariable Long id,
             @AuthenticationPrincipal CurrentUser actor
     ) {
 
@@ -152,7 +155,7 @@ public class AppointmentController {
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasAnyRole('DOCTOR', 'MANAGER', 'ADMIN')")
     public ResponseEntity<AppointmentResponse> updateAppointmentStatus(
-            @PathVariable Long id,
+            @Positive @PathVariable Long id,
             @Valid @RequestBody AppointmentStatusUpdateRequest request,
             @AuthenticationPrincipal CurrentUser actor
     ) {

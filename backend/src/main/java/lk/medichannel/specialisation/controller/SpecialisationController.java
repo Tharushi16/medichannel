@@ -3,15 +3,21 @@ package lk.medichannel.specialisation.controller;
 
 import lk.medichannel.specialisation.entity.Specialisation;
 import lk.medichannel.specialisation.service.SpecialisationService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/specialisations")
+@Validated
 public class SpecialisationController {
 
     private final SpecialisationService specialisationService;
@@ -26,7 +32,7 @@ public class SpecialisationController {
     @PostMapping
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<Specialisation> createSpecialisation(
-            @RequestBody Specialisation specialisation) {
+            @Valid @RequestBody Specialisation specialisation) {
 
         Specialisation createdSpecialisation =
                 specialisationService.createSpecialisation(specialisation);
@@ -41,8 +47,8 @@ public class SpecialisationController {
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<Specialisation> updateSpecialisation(
-            @PathVariable Long id,
-            @RequestBody Specialisation specialisation) {
+            @Positive @PathVariable Long id,
+            @Valid @RequestBody Specialisation specialisation) {
 
         Specialisation updatedSpecialisation =
                 specialisationService.updateSpecialisation(id, specialisation);
@@ -63,7 +69,7 @@ public class SpecialisationController {
     // 4. Retrieve Specialisation by ID
     @GetMapping("/{id}")
     public ResponseEntity<Specialisation> getSpecialisationById(
-            @PathVariable Long id) {
+            @Positive @PathVariable Long id) {
 
         Specialisation specialisation =
                 specialisationService.getSpecialisationById(id);
@@ -74,7 +80,7 @@ public class SpecialisationController {
     // 5. Search Specialisations by Name
     @GetMapping("/search")
     public ResponseEntity<List<Specialisation>> searchSpecialisations(
-            @RequestParam String name) {
+            @NotBlank @Size(max = 100) @RequestParam String name) {
 
         List<Specialisation> specialisations =
                 specialisationService.searchSpecialisations(name);
