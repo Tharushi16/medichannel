@@ -1,0 +1,95 @@
+package lk.medichannel.manager.dto;
+
+import lk.medichannel.manager.entity.Payment;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+
+public final class ManagerOperationDtos {
+
+    private ManagerOperationDtos() {
+    }
+
+    public record PaymentRequest(
+            Long appointmentId,
+            BigDecimal amount,
+            Payment.PaymentMethod paymentMethod,
+            Payment.PaymentStatus paymentStatus
+    ) {
+    }
+
+    public record PaymentResponse(
+            Long id,
+            Long appointmentId,
+            BigDecimal amount,
+            Payment.PaymentMethod paymentMethod,
+            Payment.PaymentStatus paymentStatus,
+            Instant paidAt,
+            Instant createdAt
+    ) {
+    }
+
+    public record NoticeRequest(
+            String title,
+            String content,
+            LocalDate publishedDate,
+            LocalDate expiresDate,
+            boolean active
+    ) {
+    }
+
+    public record NoticeResponse(
+            Long id,
+            String title,
+            String content,
+            Instant publishedAt,
+            Instant expiresAt,
+            boolean active,
+            Instant createdAt
+    ) {
+    }
+
+    public record FeedbackResponse(
+            Long id,
+            Long appointmentId,
+            Long patientId,
+            Integer rating,
+            String comment,
+            boolean approved,
+            boolean hidden,
+            Instant createdAt
+    ) {
+    }
+
+    public record PatientOption(Long id, String name, String phone) {
+    }
+
+    public record AppointmentRow(
+            Long id,
+            Long sessionId,
+            Long patientId,
+            String patientName,
+            Long doctorId,
+            Integer appointmentNumber,
+            LocalDate sessionDate,
+            LocalTime startTime,
+            String status
+    ) {
+    }
+
+    public record ReportSummary(
+            long totalAppointments,
+            long completedAppointments,
+            long cancelledAppointments,
+            long noShowAppointments,
+            long paidPayments,
+            long pendingPayments,
+            BigDecimal totalRevenue,
+            BigDecimal pendingRevenue,
+            long activeNotices,
+            BigDecimal averageRating
+    ) {
+    }
+}

@@ -1,352 +1,64 @@
-
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { apiFetch, userApiError } from "../../../../lib/api";
+import { FormError, FormSuccess } from "../../../../components/ui/FormMessages";
 import "./reception.css";
-import { receptionWalkInSchema, validateForm } from "../../../../lib/validation/schemas";
-import { FieldError, FormError, FormSuccess } from "../../../../components/ui/FormMessages";
 
-const initialAppointments = [
-  {
-    id: 1,
-    appointmentId: "APT001",
-    patient: "Kamal Perera",
-    phone: "0771234567",
-    doctor: "Dr. Nimal Perera",
-    time: "09:00 AM",
-    type: "Regular",
-    status: "Waiting"
-  },
-  {
-    id: 2,
-    appointmentId: "APT002",
-    patient: "Nimali Silva",
-    phone: "0712345678",
-    doctor: "Dr. Saman Silva",
-    time: "09:30 AM",
-    type: "Regular",
-    status: "Checked-in"
-  },
-  {
-    id: 3,
-    appointmentId: "APT003",
-    patient: "Amal Fernando",
-    phone: "0761234567",
-    doctor: "Dr. Amal Fernando",
-    time: "10:00 AM",
-    type: "Regular",
-    status: "In Consultation"
-  },
-  {
-    id: 4,
-    appointmentId: "APT004",
-    patient: "Sanduni Perera",
-    phone: "0751234567",
-    doctor: "Dr. Hasitha Lakshan",
-    time: "10:30 AM",
-    type: "Regular",
-    status: "Completed"
-  },
-  {
-    id: 5,
-    appointmentId: "APT005",
-    patient: "Tharindu Silva",
-    phone: "0721234567",
-    doctor: "Dr. Nimal Perera",
-    time: "11:00 AM",
-    type: "Walk-in",
-    status: "Waiting"
-  }
-];
+// Use the browser's local date so the queue stays correct around midnight in
+// non-UTC locations such as Sri Lanka.
+const today = () => {
+  const current = new Date();
+  const month = String(current.getMonth() + 1).padStart(2, "0");
+  const day = String(current.getDate()).padStart(2, "0");
+  return `${current.getFullYear()}-${month}-${day}`;
+};
 
 export default function ReceptionPage() {
-  const [appointments, setAppointments] = useState(initialAppointments);
+  const [walkInMode, setWalkInMode] = useState(false);
+  const [date] = useState(today);
+  const [appointments, setAppointments] = useState([]);
+  const [patients, setPatients] = useState([]);
+  const [sessions, setSessions] = useState([]);
+  const [patientId, setPatientId] = useState("");
+  const [sessionId, setSessionId] = useState("");
+  const [reason, setReason] = useState("Walk-in appointment");
   const [search, setSearch] = useState("");
-
-  const [patient, setPatient] = useState("");
-  const [phone, setPhone] = useState("");
-  const [doctor, setDoctor] = useState("");
-  const [time, setTime] = useState("");
-  const [fieldErrors, setFieldErrors] = useState({});
-  const [formError, setFormError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const waitingCount = appointments.filter(
-    item => item.status === "Waiting"
-  ).length;
+  async function loadData() {
+    setLoading(true); setError("");
+    try { const [appointmentRows, patientRows, sessionRows] = await Promise.all([apiFetch(`/manager/appointments?date=${date}`), apiFetch("/manager/patients"), apiFetch("/sessions")]); setAppointments(appointmentRows); setPatients(patientRows); // AppointmentService accepts bookings only for OPEN sessions; SCHEDULED sessions would always fail when selected.
+      setSessions(sessionRows.filter((item) => item.sessionDate === date && item.status === "OPEN")); }
+    catch (requestError) { setError(userApiError(requestError, "Unable to load reception data.")); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { setWalkInMode(window.location.pathname.endsWith("/walk-in")); loadData(); }, [date]);
 
-  const checkedInCount = appointments.filter(
-    item => item.status === "Checked-in"
-  ).length;
+  const patientName = (id) => patients.find((item) => item.id === id)?.name || `Patient #${id}`;
+  const filtered = useMemo(() => appointments.filter((item) => `${item.id} ${item.patientName} ${item.status} ${item.doctorId}`.toLowerCase().includes(search.toLowerCase())), [appointments, search]);
 
-  const consultationCount = appointments.filter(
-    item => item.status === "In Consultation"
-  ).length;
-
-  const completedCount = appointments.filter(
-    item => item.status === "Completed"
-  ).length;
-
-  function handleCheckIn(id) {
-    setAppointments(current =>
-      current.map(item =>
-        item.id === id
-          ? { ...item, status: "Checked-in" }
-          : item
-      )
-    );
+  async function registerWalkIn(event) {
+    event.preventDefault(); setError(""); setSuccess("");
+    if (!patientId || !sessionId || !reason.trim()) { setError("Patient, session and reason are required."); return; }
+    try { await apiFetch("/appointments", { method: "POST", body: JSON.stringify({ patientId: Number(patientId), sessionId: Number(sessionId), reasonForVisit: reason.trim() }) }); setPatientId(""); setSessionId(""); setReason("Walk-in appointment"); setSuccess("Walk-in appointment registered successfully."); await loadData(); }
+    catch (requestError) { setError(userApiError(requestError, "Unable to register the walk-in appointment.")); }
   }
 
-  function updateStatus(id, newStatus) {
-    setAppointments(current =>
-      current.map(item =>
-        item.id === id
-          ? { ...item, status: newStatus }
-          : item
-      )
-    );
+  async function updateStatus(id, appointmentStatus) {
+    try { const updated = await apiFetch(`/manager/appointments/${id}/status`, { method: "PATCH", body: JSON.stringify({ appointmentStatus }) }); setAppointments((current) => current.map((item) => item.id === id ? { ...item, status: updated.appointmentStatus } : item)); }
+    catch (requestError) { setError(userApiError(requestError, "Unable to update appointment status.")); }
   }
 
-  function handleWalkInSubmit(event) {
-    event.preventDefault();
+  const waiting = appointments.filter((item) => item.status === "BOOKED").length;
+  const arrived = appointments.filter((item) => item.status === "ARRIVED").length;
+  const consultation = appointments.filter((item) => item.status === "IN_CONSULTATION").length;
+  const completed = appointments.filter((item) => item.status === "COMPLETED").length;
 
-    const nextErrors = validateForm(receptionWalkInSchema, {
-      patient, phone, doctor, time
-    });
-    setFieldErrors(nextErrors);
-    setFormError("");
-    setSuccess("");
-    if (Object.keys(nextErrors).length > 0) return;
-
-    const newAppointment = {
-      id: Date.now(),
-      appointmentId: `WALK${String(appointments.length + 1).padStart(3, "0")}`,
-      patient: patient.trim(),
-      phone: phone.trim(),
-      doctor,
-      time,
-      type: "Walk-in",
-      status: "Waiting"
-    };
-
-    setAppointments(current => [...current, newAppointment]);
-
-    setPatient("");
-    setPhone("");
-    setDoctor("");
-    setTime("");
-
-    setFieldErrors({});
-    setSuccess("Walk-in patient added to the local list. Connect this form to the appointment API before using it for production records.");
-  }
-
-  const filteredAppointments = appointments.filter(item =>
-    `${item.patient} ${item.appointmentId} ${item.phone} ${item.doctor} ${item.status}`
-      .toLowerCase()
-      .includes(search.toLowerCase())
-  );
-
-  return (
-    <main className="reception-page">
-      <header className="reception-header">
-        <div>
-          <p className="reception-brand">MEDICHANNEL / MANAGER</p>
-          <h1>Reception & Check-in</h1>
-          <p>Manage patient arrivals and daily appointments.</p>
-        </div>
-
-        <a href="/manager/dashboard" className="reception-back">
-          Back to Dashboard
-        </a>
-      </header>
-
-      <section className="reception-stats">
-        <div className="reception-stat-card">
-          <span>Total Appointments</span>
-          <strong>{appointments.length}</strong>
-        </div>
-
-        <div className="reception-stat-card">
-          <span>Waiting</span>
-          <strong>{waitingCount}</strong>
-        </div>
-
-        <div className="reception-stat-card">
-          <span>Checked-in</span>
-          <strong>{checkedInCount}</strong>
-        </div>
-
-        <div className="reception-stat-card">
-          <span>In Consultation</span>
-          <strong>{consultationCount}</strong>
-        </div>
-
-        <div className="reception-stat-card">
-          <span>Completed</span>
-          <strong>{completedCount}</strong>
-        </div>
-      </section>
-
-      <section className="reception-panel">
-        <h2>Register Walk-in Patient</h2>
-        <FormError message={formError} />
-        <FormSuccess message={success} />
-        <p className="reception-description">
-          Register a patient who arrives without a prior appointment.
-        </p>
-
-        <form className="reception-form" onSubmit={handleWalkInSubmit}>
-          <div className="reception-field">
-            <label htmlFor="walkin-patient">Patient Name</label>
-            <input
-              id="walkin-patient"
-              value={patient}
-              onChange={event => setPatient(event.target.value)}
-              placeholder="Enter patient name"
-              maxLength={150}
-              required
-            />
-            <FieldError message={fieldErrors.patient} />
-          </div>
-
-          <div className="reception-field">
-            <label htmlFor="walkin-phone">Phone Number</label>
-            <input
-              id="walkin-phone"
-              type="tel"
-              value={phone}
-              onChange={event => setPhone(event.target.value)}
-              placeholder="Enter phone number"
-              maxLength={10}
-              required
-            />
-            <FieldError message={fieldErrors.phone} />
-          </div>
-
-          <div className="reception-field">
-            <label htmlFor="walkin-doctor">Select Doctor</label>
-            <select
-              id="walkin-doctor"
-              value={doctor}
-              onChange={event => setDoctor(event.target.value)}
-              required
-            >
-              <option value="">Select Doctor</option>
-              <option>Dr. Nimal Perera</option>
-              <option>Dr. Saman Silva</option>
-              <option>Dr. Amal Fernando</option>
-              <option>Dr. Hasitha Lakshan</option>
-            </select>
-            <FieldError message={fieldErrors.doctor} />
-          </div>
-
-          <div className="reception-field">
-            <label htmlFor="walkin-time">Arrival Time</label>
-            <input
-              id="walkin-time"
-              type="time"
-              value={time}
-              onChange={event => setTime(event.target.value)}
-              required
-            />
-            <FieldError message={fieldErrors.time} />
-          </div>
-
-          <div className="reception-form-actions">
-            <button type="submit" className="reception-primary-button">
-              Register Walk-in Patient
-            </button>
-          </div>
-        </form>
-      </section>
-
-      <section className="reception-panel">
-        <div className="reception-list-heading">
-          <div>
-            <h2>Today's Appointments</h2>
-            <p>View patient appointments and manage check-in status.</p>
-          </div>
-
-          <input
-            className="reception-search"
-            value={search}
-            onChange={event => setSearch(event.target.value)}
-            placeholder="Search patient, ID or doctor..."
-          />
-        </div>
-
-        <div className="reception-table-wrapper">
-          <table className="reception-table">
-            <thead>
-              <tr>
-                <th>Appointment ID</th>
-                <th>Patient</th>
-                <th>Phone</th>
-                <th>Doctor</th>
-                <th>Time</th>
-                <th>Type</th>
-                <th>Status</th>
-                <th>Check-in</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {filteredAppointments.length > 0 ? (
-                filteredAppointments.map(item => (
-                  <tr key={item.id}>
-                    <td><strong>{item.appointmentId}</strong></td>
-                    <td>{item.patient}</td>
-                    <td>{item.phone}</td>
-                    <td>{item.doctor}</td>
-                    <td>{item.time}</td>
-                    <td>
-                      <span className={`reception-type ${item.type.toLowerCase()}`}>
-                        {item.type}
-                      </span>
-                    </td>
-                    <td>
-                      <span className={`reception-status ${item.status.toLowerCase().replaceAll(" ", "-")}`}>
-                        {item.status}
-                      </span>
-                    </td>
-                    <td>
-                      {item.status === "Waiting" ? (
-                        <button
-                          className="reception-checkin-button"
-                          onClick={() => handleCheckIn(item.id)}
-                        >
-                          Check-in
-                        </button>
-                      ) : (
-                        <select
-                          className="reception-status-select"
-                          value={item.status}
-                          onChange={event =>
-                            updateStatus(item.id, event.target.value)
-                          }
-                          aria-label={`Update status for ${item.patient}`}
-                        >
-                          <option>Waiting</option>
-                          <option>Checked-in</option>
-                          <option>In Consultation</option>
-                          <option>Completed</option>
-                          <option>No-show</option>
-                        </select>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="8" className="reception-empty">
-                    No appointments found.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </main>
-  );
+  const title = walkInMode ? "Walk-in Appointments" : "Reception & Check-in";
+  const description = walkInMode ? "Register real walk-in appointments for existing patients and today's sessions." : "Manage real patient arrivals and today's appointments.";
+  return <main className="reception-page"><header className="reception-header"><div><p className="reception-brand">MEDICHANNEL / MANAGER</p><h1>{title}</h1><p>{description}</p></div><Link href="/manager/dashboard" className="reception-back">Back to Dashboard</Link></header><section className="reception-stats"><div className="reception-stat-card"><span>Total Appointments</span><strong>{appointments.length}</strong></div><div className="reception-stat-card"><span>Waiting</span><strong>{waiting}</strong></div><div className="reception-stat-card"><span>Checked-in</span><strong>{arrived}</strong></div><div className="reception-stat-card"><span>In Consultation</span><strong>{consultation}</strong></div><div className="reception-stat-card"><span>Completed</span><strong>{completed}</strong></div></section><section className="reception-panel"><h2>Register Walk-in Appointment</h2><FormError message={error} /><FormSuccess message={success} /><form className="reception-form" onSubmit={registerWalkIn}><div className="reception-field"><label>Existing Patient</label><select value={patientId} onChange={(event) => setPatientId(event.target.value)} required><option value="">Select patient</option>{patients.map((patient) => <option key={patient.id} value={patient.id}>{patient.name} (#{patient.id})</option>)}</select></div><div className="reception-field"><label>Today&apos;s Session</label><select value={sessionId} onChange={(event) => setSessionId(event.target.value)} required><option value="">Select session</option>{sessions.map((session) => <option key={session.id} value={session.id}>Session #{session.id} · Doctor #{session.doctorId} · {session.startTime}</option>)}</select></div><div className="reception-field"><label>Reason for Visit</label><input value={reason} onChange={(event) => setReason(event.target.value)} maxLength={2000} required /></div><div className="reception-form-actions"><button type="submit" className="reception-primary-button">Register Appointment</button></div></form></section><section className="reception-panel"><div className="reception-list-heading"><div><h2>Today&apos;s Appointments</h2><p>{date} · Loaded from PostgreSQL.</p></div><input className="reception-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search patient, ID or doctor..." /></div><div className="reception-table-wrapper"><table className="reception-table"><thead><tr><th>Appointment</th><th>Patient</th><th>Doctor</th><th>Session</th><th>Time</th><th>Status</th><th>Update</th></tr></thead><tbody>{loading ? <tr><td colSpan="7" className="reception-empty">Loading appointments...</td></tr> : filtered.map((item) => <tr key={item.id}><td>#{item.id} · No. {item.appointmentNumber}</td><td>{item.patientName || patientName(item.patientId)}</td><td>Doctor #{item.doctorId}</td><td>#{item.sessionId}</td><td>{item.startTime}</td><td>{item.status}</td><td><select className="reception-status-select" value={item.status} onChange={(event) => updateStatus(item.id, event.target.value)}><option value="BOOKED">Waiting</option><option value="ARRIVED">Checked-in</option><option value="IN_CONSULTATION">In Consultation</option><option value="COMPLETED">Completed</option><option value="NO_SHOW">No-show</option></select></td></tr>)}{!loading && filtered.length === 0 && <tr><td colSpan="7" className="reception-empty">No appointments found.</td></tr>}</tbody></table></div></section></main>;
 }

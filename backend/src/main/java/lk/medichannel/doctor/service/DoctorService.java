@@ -120,6 +120,13 @@ public class DoctorService {
         return doctorRepository.save(doctor);
     }
 
+    @Transactional
+    public Doctor setActive(Long id, boolean active) {
+        Doctor doctor = getDoctorById(id);
+        doctor.setActive(active);
+        return doctorRepository.save(doctor);
+    }
+
     private void validateDoctorAccount(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException(
