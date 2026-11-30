@@ -9,8 +9,11 @@ import lk.medichannel.session.dto.SessionRequest;
 import lk.medichannel.session.dto.SessionResponse;
 import lk.medichannel.session.entity.Session;
 import lk.medichannel.session.repository.SessionRepository;
+import lk.medichannel.security.CurrentUser;
+import lk.medichannel.user.UserRole;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
@@ -105,6 +108,7 @@ public class SessionService {
     }
 
     // 3. Create session
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     public SessionResponse createSession(SessionRequest request) {
 
         validateSessionDetails(request);
@@ -143,6 +147,7 @@ public class SessionService {
     }
 
     // 4. Update session
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     public SessionResponse updateSession(
             Long id,
             SessionRequest request) {
@@ -216,9 +221,11 @@ public class SessionService {
     }
 
     // 6. Close session
-    public SessionResponse closeSession(Long id) {
+    public SessionResponse closeSession(Long id, CurrentUser actor) {
 
         Session session = getSessionEntity(id);
+
+        assertCanOperateSession(session, actor, true);
 
         if (session.getStatus() != Session.SessionStatus.OPEN &&
                 session.getStatus() != Session.SessionStatus.IN_PROGRESS) {
@@ -229,6 +236,47 @@ public class SessionService {
 
         session.setStatus(Session.SessionStatus.COMPLETED);
 
+        return convertToResponse(sessionRepository.save(session));
+    }
+
+    /**
+     * Marks an open session as being actively served by its doctor.
+     * Keeping this transition on the server prevents the queue UI from
+     * inventing a consultation state in the browser.
+     */
+    public SessionResponse startSession(Long id, CurrentUser actor) {
+        Session session = getSessionEntity(id);
+        assertCanOperateSession(session, actor, true);
+
+        if (session.getStatus() != Session.SessionStatus.OPEN) {
+            throw new IllegalStateException(
+                    "Only open sessions can be started.");
+        }
+
+        session.setStatus(Session.SessionStatus.IN_PROGRESS);
+        return convertToResponse(sessionRepository.save(session));
+    }
+
+    /**
+     * Advances the persisted queue counter by one. The method is deliberately
+     * transactional so every browser receives the same source-of-truth value.
+     */
+    public SessionResponse callNextPatient(Long id, CurrentUser actor) {
+        Session session = getSessionEntity(id);
+        assertCanOperateSession(session, actor, true);
+
+        if (session.getStatus() != Session.SessionStatus.IN_PROGRESS) {
+            throw new IllegalStateException(
+                    "The session must be in progress before calling patients.");
+        }
+
+        int next = session.getNowServingNumber() + 1;
+        if (next >= session.getNextAppointmentNumber()) {
+            throw new IllegalStateException(
+                    "There are no more booked patients in this session.");
+        }
+
+        session.setNowServingNumber(next);
         return convertToResponse(sessionRepository.save(session));
     }
 
@@ -394,6 +442,33 @@ public class SessionService {
                 .orElseThrow(() ->
                         new IllegalArgumentException(
                                 "Session not found with ID: " + id));
+    }
+
+    private void assertCanOperateSession(
+            Session session,
+            CurrentUser actor,
+            boolean allowDoctor) {
+
+        if (actor == null) {
+            throw new IllegalStateException("Authenticated user is required.");
+        }
+
+        if (actor.role() == UserRole.ADMIN || actor.role() == UserRole.MANAGER) {
+            return;
+        }
+
+        if (allowDoctor && actor.role() == UserRole.DOCTOR) {
+            Doctor doctor = doctorRepository.findById(session.getDoctorId())
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Doctor not found for this session."));
+
+            if (actor.id().equals(doctor.getUserId())) {
+                return;
+            }
+        }
+
+        throw new org.springframework.security.access.AccessDeniedException(
+                "You are not allowed to operate this session.");
     }
 
     // Validate doctor

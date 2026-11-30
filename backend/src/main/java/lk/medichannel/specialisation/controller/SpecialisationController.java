@@ -5,13 +5,13 @@ import lk.medichannel.specialisation.entity.Specialisation;
 import lk.medichannel.specialisation.service.SpecialisationService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/specialisations")
-@CrossOrigin(origins = "*")
 public class SpecialisationController {
 
     private final SpecialisationService specialisationService;
@@ -24,6 +24,7 @@ public class SpecialisationController {
 
     // 1. Create Specialisation
     @PostMapping
+    @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<Specialisation> createSpecialisation(
             @RequestBody Specialisation specialisation) {
 
@@ -38,6 +39,7 @@ public class SpecialisationController {
 
     // 2. Update Specialisation
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<Specialisation> updateSpecialisation(
             @PathVariable Long id,
             @RequestBody Specialisation specialisation) {

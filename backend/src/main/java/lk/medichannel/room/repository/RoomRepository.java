@@ -15,5 +15,7 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
     List<Room> findByActive(boolean active);
 
     boolean existsByRoomName(String roomName);
+
+    boolean existsByRoomNameIgnoreCase(String roomName);
 }
 

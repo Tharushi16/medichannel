@@ -3,6 +3,7 @@ package lk.medichannel.specialisation.service;
 
 import lk.medichannel.specialisation.entity.Specialisation;
 import lk.medichannel.specialisation.repository.SpecialisationRepository;
+import jakarta.persistence.EntityNotFoundException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -22,12 +23,12 @@ public class SpecialisationService {
 
         if (specialisation.getName() == null ||
                 specialisation.getName().isBlank()) {
-            throw new RuntimeException("Specialisation name is required");
+            throw new IllegalArgumentException("Specialisation name is required");
         }
 
         if (specialisationRepository.existsByNameIgnoreCase(
                 specialisation.getName().trim())) {
-            throw new RuntimeException("Specialisation already exists");
+            throw new IllegalArgumentException("Specialisation already exists");
         }
 
         specialisation.setName(specialisation.getName().trim());
@@ -42,18 +43,18 @@ public class SpecialisationService {
         Specialisation existingSpecialisation =
                 specialisationRepository.findById(id)
                         .orElseThrow(() ->
-                                new RuntimeException("Specialisation not found with ID: " + id));
+                                 new EntityNotFoundException("Specialisation not found with ID: " + id));
 
         if (updatedSpecialisation.getName() == null ||
                 updatedSpecialisation.getName().isBlank()) {
-            throw new RuntimeException("Specialisation name is required");
+            throw new IllegalArgumentException("Specialisation name is required");
         }
 
         String newName = updatedSpecialisation.getName().trim();
 
         if (specialisationRepository
                 .existsByNameIgnoreCaseAndIdNot(newName, id)) {
-            throw new RuntimeException("Specialisation name already exists");
+             throw new IllegalArgumentException("Specialisation name already exists");
         }
 
         existingSpecialisation.setName(newName);
@@ -76,14 +77,14 @@ public class SpecialisationService {
 
         return specialisationRepository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Specialisation not found with ID: " + id));
+                                 new EntityNotFoundException("Specialisation not found with ID: " + id));
     }
 
     // 5. Search Specialisations by Name
     public List<Specialisation> searchSpecialisations(String name) {
 
         if (name == null || name.isBlank()) {
-            throw new RuntimeException("Search name is required");
+            throw new IllegalArgumentException("Search name is required");
         }
 
         return specialisationRepository
