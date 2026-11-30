@@ -59,7 +59,8 @@ public class SecurityConfig {
                           HttpMethod.GET,
                           "/api/doctors/**",
                           "/api/specialisations/**",
-                          "/api/sessions/**"
+                          "/api/sessions/**",
+                          "/api/notices"
                   ).permitAll()
                   .requestMatchers(
                           HttpMethod.OPTIONS,

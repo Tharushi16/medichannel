@@ -2,6 +2,10 @@
 package lk.medichannel.doctor.service;
 
 import lk.medichannel.doctor.entity.Doctor;
+import lk.medichannel.doctor.dto.DoctorPublicResponse;
+import lk.medichannel.crypto.CryptoService;
+import lk.medichannel.specialisation.entity.Specialisation;
+import lk.medichannel.specialisation.repository.SpecialisationRepository;
 import lk.medichannel.doctor.repository.DoctorRepository;
 import lk.medichannel.user.User;
 import lk.medichannel.user.UserRepository;
@@ -21,12 +25,18 @@ public class DoctorService {
 
     private final DoctorRepository doctorRepository;
     private final UserRepository userRepository;
+    private final SpecialisationRepository specialisations;
+    private final CryptoService crypto;
 
     public DoctorService(
             DoctorRepository doctorRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            SpecialisationRepository specialisations,
+            CryptoService crypto) {
         this.doctorRepository = doctorRepository;
         this.userRepository = userRepository;
+        this.specialisations = specialisations;
+        this.crypto = crypto;
     }
 
     // Get all doctors
@@ -108,6 +118,37 @@ public class DoctorService {
     // Get active doctors
     public List<Doctor> getActiveDoctors() {
         return doctorRepository.findByActiveTrue();
+    }
+
+    /** Returns only public doctor fields and resolves the encrypted display name server-side. */
+    @Transactional(readOnly = true)
+    public List<DoctorPublicResponse> getPublicDoctors() {
+        return doctorRepository.findByActiveTrue().stream()
+                .filter(doctor -> userRepository.findById(doctor.getUserId())
+                        .map(user -> user.isActive() && user.getRole() == UserRole.DOCTOR)
+                        .orElse(false))
+                .map(this::toPublicResponse)
+                .toList();
+    }
+
+    /** Joins the encrypted user name and specialisation into a safe public doctor DTO. */
+    private DoctorPublicResponse toPublicResponse(Doctor doctor) {
+        String name = userRepository.findById(doctor.getUserId())
+                .map(user -> crypto.decrypt(user.getFullNameEncrypted()))
+                .orElse("Doctor #" + doctor.getId());
+        String specialisationName = specialisations.findById(doctor.getSpecialisationId())
+                .map(Specialisation::getName)
+                .orElse("General practice");
+        return new DoctorPublicResponse(
+                doctor.getId(),
+                name,
+                doctor.getSpecialisationId(),
+                specialisationName,
+                doctor.getQualifications(),
+                doctor.getExperienceYears(),
+                doctor.getConsultationFee(),
+                doctor.getBio()
+        );
     }
 
     // Deactivate doctor

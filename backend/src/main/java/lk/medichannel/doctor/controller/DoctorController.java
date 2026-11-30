@@ -3,6 +3,7 @@
 package lk.medichannel.doctor.controller;
 
 import lk.medichannel.doctor.entity.Doctor;
+import lk.medichannel.doctor.dto.DoctorPublicResponse;
 import lk.medichannel.doctor.service.DoctorService;
 
 import jakarta.validation.Valid;
@@ -60,6 +61,12 @@ public class DoctorController {
     @GetMapping("/active")
     public ResponseEntity<List<Doctor>> getActiveDoctors() {
         return ResponseEntity.ok(doctorService.getActiveDoctors());
+    }
+
+    /** Public patient-facing doctor search data without encrypted database fields. */
+    @GetMapping("/public")
+    public ResponseEntity<List<DoctorPublicResponse>> getPublicDoctors() {
+        return ResponseEntity.ok(doctorService.getPublicDoctors());
     }
 
     // Get doctor by ID
