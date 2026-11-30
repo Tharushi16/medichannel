@@ -11,8 +11,13 @@ import lk.medichannel.session.repository.SessionRepository;
 
 import lk.medichannel.queue.dto.QueueResponse;
 
+import lk.medichannel.websocket.controller.QueueWebSocketController;
+import lk.medichannel.websocket.dto.QueueUpdateMessage;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Instant;
 import java.util.List;
@@ -22,13 +27,16 @@ public class QueueService {
 
     private final AppointmentRepository appointmentRepository;
     private final SessionRepository sessionRepository;
+    private final QueueWebSocketController queueWebSocketController;
 
     public QueueService(
             AppointmentRepository appointmentRepository,
-            SessionRepository sessionRepository
+            SessionRepository sessionRepository,
+            QueueWebSocketController queueWebSocketController
     ) {
         this.appointmentRepository = appointmentRepository;
         this.sessionRepository = sessionRepository;
+        this.queueWebSocketController = queueWebSocketController;
     }
 
     // Call next arrived patient
@@ -95,7 +103,16 @@ public class QueueService {
         appointmentRepository.save(nextPatient);
         sessionRepository.save(session);
 
-        return toResponse(nextPatient, session);
+        QueueResponse response = toResponse(nextPatient, session);
+
+        // Broadcast NOW_SERVING event
+        publishQueueUpdate(
+                "NOW_SERVING",
+                nextPatient,
+                session
+        );
+
+        return response;
     }
 
     // Mark patient as arrived
@@ -126,7 +143,16 @@ public class QueueService {
 
         appointmentRepository.save(appointment);
 
-        return toResponse(appointment, session);
+        QueueResponse response = toResponse(appointment, session);
+
+        // Broadcast PATIENT_ARRIVED event
+        publishQueueUpdate(
+                "PATIENT_ARRIVED",
+                appointment,
+                session
+        );
+
+        return response;
     }
 
     // Complete current consultation
@@ -155,7 +181,16 @@ public class QueueService {
 
         appointmentRepository.save(appointment);
 
-        return toResponse(appointment, session);
+        QueueResponse response = toResponse(appointment, session);
+
+        // Broadcast CONSULTATION_COMPLETED event
+        publishQueueUpdate(
+                "CONSULTATION_COMPLETED",
+                appointment,
+                session
+        );
+
+        return response;
     }
 
     // Mark patient as no-show
@@ -184,7 +219,57 @@ public class QueueService {
 
         appointmentRepository.save(appointment);
 
-        return toResponse(appointment, session);
+        QueueResponse response = toResponse(appointment, session);
+
+        // Broadcast PATIENT_NO_SHOW event
+        publishQueueUpdate(
+                "PATIENT_NO_SHOW",
+                appointment,
+                session
+        );
+
+        return response;
+    }
+
+    // Publish queue update after database transaction commits
+    private void publishQueueUpdate(
+            String eventType,
+            Appointment appointment,
+            Session session
+    ) {
+
+        QueueUpdateMessage message = new QueueUpdateMessage(
+                eventType,
+                appointment.getId(),
+                session.getId(),
+                appointment.getPatientId(),
+                appointment.getAppointmentNumber(),
+                appointment.getAppointmentStatus(),
+                session.getNowServingNumber(),
+                appointment.getArrivedAt(),
+                appointment.getEstimatedAt(),
+                Instant.now()
+        );
+
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+
+                        @Override
+                        public void afterCommit() {
+
+                            queueWebSocketController.broadcastQueueUpdate(
+                                    message
+                            );
+                        }
+                    }
+            );
+
+        } else {
+
+            queueWebSocketController.broadcastQueueUpdate(message);
+        }
     }
 
     // Retrieve current queue
@@ -239,4 +324,3 @@ public class QueueService {
         );
     }
 }
-
