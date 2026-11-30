@@ -1,22 +1,57 @@
 import { NextResponse } from "next/server";
 
-const protectedPrefixes = ["/admin", "/manager", "/doctor", "/patient"];
+const roleRoutes = [
+  { prefix: "/admin", roles: ["ADMIN"] },
+  { prefix: "/manager", roles: ["MANAGER"] },
+  { prefix: "/doctor", roles: ["DOCTOR"] },
+  { prefix: "/patient", roles: ["CUSTOMER"] }
+];
 
-export function middleware(request) {
+function routeRule(pathname) {
+  return roleRoutes.find(({ prefix }) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
+
+function redirectToLogin(request, reason) {
+  const loginUrl = new URL("/login", request.url);
+  loginUrl.searchParams.set("reason", reason);
+  loginUrl.searchParams.set("next", request.nextUrl.pathname);
+  return NextResponse.redirect(loginUrl);
+}
+
+export async function middleware(request) {
   const pathname = request.nextUrl.pathname;
-  const isProtected = protectedPrefixes.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
-  );
+  const rule = routeRule(pathname);
 
-  if (!isProtected) return NextResponse.next();
+  if (!rule) return NextResponse.next();
 
   const cookieName = process.env.AUTH_COOKIE_NAME || "medichannel_token";
   const token = request.cookies.get(cookieName)?.value;
 
-  if (!token) {
-    const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("reason", "session-expired");
-    return NextResponse.redirect(loginUrl);
+  if (!token) return redirectToLogin(request, "session-expired");
+
+  // The browser cookie is only a session credential. Ask the backend for the
+  // authenticated role instead of trusting a client-controlled role value.
+  const backendUrl = process.env.BACKEND_API_URL;
+  if (!backendUrl) return redirectToLogin(request, "auth-service-unavailable");
+
+  try {
+    const authResponse = await fetch(`${backendUrl}/api/auth/me`, {
+      headers: { Cookie: `${cookieName}=${token}` },
+      cache: "no-store"
+    });
+
+    if (authResponse.status === 401 || authResponse.status === 403) {
+      return redirectToLogin(request, "session-expired");
+    }
+
+    if (!authResponse.ok) return redirectToLogin(request, "auth-service-unavailable");
+
+    const user = await authResponse.json();
+    if (!rule.roles.includes(user.role)) {
+      return NextResponse.redirect(new URL("/forbidden", request.url));
+    }
+  } catch {
+    return redirectToLogin(request, "auth-service-unavailable");
   }
 
   const response = NextResponse.next();
