@@ -2,69 +2,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { registrationSchema, validateForm } from "../../../../lib/validation/schemas";
 
 function validateRegistrationForm(values) {
-  const errors = {};
-
-  if (!values.fullName.trim()) {
-    errors.fullName = "Full name is required.";
-  } else if (values.fullName.trim().length < 3) {
-    errors.fullName = "Enter at least 3 characters for your full name.";
-  }
-
-  if (!/^(?:[0-9]{9}[vVxX]|[0-9]{12})$/.test(values.nic.trim())) {
-    errors.nic = "Enter a valid Sri Lankan NIC.";
-  }
-
-  if (!values.gender) {
-    errors.gender = "Select a gender.";
-  }
-
-  if (!values.email.trim()) {
-    errors.email = "Email address is required.";
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
-    errors.email = "Enter a valid email address.";
-  }
-
-  if (!values.phoneNumber.trim()) {
-    errors.phoneNumber = "Phone number is required.";
-  } else if (!/^07[0-9]{8}$/.test(values.phoneNumber.trim())) {
-    errors.phoneNumber = "Enter a phone number in 07XXXXXXXX format.";
-  }
-
-  if (!values.dateOfBirth) {
-    errors.dateOfBirth = "Date of birth is required.";
-  } else {
-    const [year, month, day] = values.dateOfBirth.split("-").map(Number);
-    const dobDate = new Date(year, month - 1, day);
-    const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    if (Number.isNaN(dobDate.getTime()) || dobDate >= todayStart) {
-      errors.dateOfBirth = "Date of birth must be in the past.";
-    }
-  }
-
-  if (!values.address.trim()) {
-    errors.address = "Residential address is required.";
-  } else if (values.address.trim().length < 5) {
-    errors.address = "Please enter a complete street address and city.";
-  }
-
-  if (!values.password) {
-    errors.password = "Password is required.";
-  } else if (values.password.length < 8) {
-    errors.password = "Password must be at least 8 characters.";
-  } else if (!/(?=.*[A-Za-z])(?=.*\d)/.test(values.password)) {
-    errors.password = "Include at least one letter and one number.";
-  }
-
-  if (!values.confirmPassword) {
-    errors.confirmPassword = "Confirm your password.";
-  } else if (values.confirmPassword !== values.password) {
-    errors.confirmPassword = "Passwords do not match.";
-  }
-
-  return errors;
+  return validateForm(registrationSchema, values);
 }
 
 export default function PatientRegistrationPage() {

@@ -1,6 +1,8 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
+import { feedbackSchema, validateForm } from "../../../../lib/validation/schemas";
+import { FieldError, FormError } from "../../../../components/ui/FormMessages";
 
 const COMPLETED_VISITS = [
   {
@@ -227,6 +229,8 @@ export default function FeedbackAndAlertsPage() {
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
   const [feedbackList, setFeedbackList] = useState(INITIAL_FEEDBACKS);
+  const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [alerts, setAlerts] = useState(INITIAL_ALERTS);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const notifRef = useRef(null);
@@ -245,7 +249,10 @@ export default function FeedbackAndAlertsPage() {
 
   const handleSubmitFeedback = (e) => {
     e.preventDefault();
-    if (!comment.trim()) return;
+    const nextErrors = validateForm(feedbackSchema, { rating, comment });
+    setFieldErrors(nextErrors);
+    setError("");
+    if (Object.keys(nextErrors).length > 0) return;
 
     const visitObj =
       COMPLETED_VISITS.find((v) => v.id === selectedVisit) || COMPLETED_VISITS[0];
@@ -524,6 +531,7 @@ export default function FeedbackAndAlertsPage() {
                 <p className="text-xs sm:text-sm text-slate-300 mt-1">
                   Share feedback on your doctor and hospital experience (1–5 stars).
                 </p>
+                <FormError message={error} />
 
                 {/* Select Completed Visit */}
                 <div className="mt-5">
@@ -576,9 +584,11 @@ export default function FeedbackAndAlertsPage() {
                     rows={3}
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
+                    maxLength={2000}
                     placeholder="Tell us about consultation clarity, waiting time, and care quality..."
                     className="w-full px-4 py-3 rounded-xl border border-teal-500/30 bg-[#07191c] text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-teal-400 transition"
                   />
+                  <FieldError message={fieldErrors.comment} />
                 </div>
 
                 <button

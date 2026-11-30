@@ -3,6 +3,8 @@
 
 import { useState } from "react";
 import "./reception.css";
+import { receptionWalkInSchema, validateForm } from "../../../../lib/validation/schemas";
+import { FieldError, FormError, FormSuccess } from "../../../../components/ui/FormMessages";
 
 const initialAppointments = [
   {
@@ -65,6 +67,9 @@ export default function ReceptionPage() {
   const [phone, setPhone] = useState("");
   const [doctor, setDoctor] = useState("");
   const [time, setTime] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const waitingCount = appointments.filter(
     item => item.status === "Waiting"
@@ -105,10 +110,13 @@ export default function ReceptionPage() {
   function handleWalkInSubmit(event) {
     event.preventDefault();
 
-    if (!patient.trim() || !phone.trim() || !doctor || !time) {
-      alert("Please complete all fields.");
-      return;
-    }
+    const nextErrors = validateForm(receptionWalkInSchema, {
+      patient, phone, doctor, time
+    });
+    setFieldErrors(nextErrors);
+    setFormError("");
+    setSuccess("");
+    if (Object.keys(nextErrors).length > 0) return;
 
     const newAppointment = {
       id: Date.now(),
@@ -128,7 +136,8 @@ export default function ReceptionPage() {
     setDoctor("");
     setTime("");
 
-    alert("Walk-in patient added successfully.");
+    setFieldErrors({});
+    setSuccess("Walk-in patient added to the local list. Connect this form to the appointment API before using it for production records.");
   }
 
   const filteredAppointments = appointments.filter(item =>
@@ -180,6 +189,8 @@ export default function ReceptionPage() {
 
       <section className="reception-panel">
         <h2>Register Walk-in Patient</h2>
+        <FormError message={formError} />
+        <FormSuccess message={success} />
         <p className="reception-description">
           Register a patient who arrives without a prior appointment.
         </p>
@@ -192,8 +203,10 @@ export default function ReceptionPage() {
               value={patient}
               onChange={event => setPatient(event.target.value)}
               placeholder="Enter patient name"
+              maxLength={150}
               required
             />
+            <FieldError message={fieldErrors.patient} />
           </div>
 
           <div className="reception-field">
@@ -204,8 +217,10 @@ export default function ReceptionPage() {
               value={phone}
               onChange={event => setPhone(event.target.value)}
               placeholder="Enter phone number"
+              maxLength={10}
               required
             />
+            <FieldError message={fieldErrors.phone} />
           </div>
 
           <div className="reception-field">
@@ -222,6 +237,7 @@ export default function ReceptionPage() {
               <option>Dr. Amal Fernando</option>
               <option>Dr. Hasitha Lakshan</option>
             </select>
+            <FieldError message={fieldErrors.doctor} />
           </div>
 
           <div className="reception-field">
@@ -233,6 +249,7 @@ export default function ReceptionPage() {
               onChange={event => setTime(event.target.value)}
               required
             />
+            <FieldError message={fieldErrors.time} />
           </div>
 
           <div className="reception-form-actions">

@@ -3,6 +3,8 @@
 
 import { useState } from "react";
 import "./sessions.css";
+import { sessionFormSchema, validateForm } from "../../../../lib/validation/schemas";
+import { FieldError, FormError, FormSuccess } from "../../../../components/ui/FormMessages";
 
 const initialSessions = [
   {
@@ -60,6 +62,9 @@ export default function ManagerSessionsPage() {
 
   const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const scheduledCount = sessions.filter(
     item => item.status === "Scheduled"
@@ -87,15 +92,13 @@ export default function ManagerSessionsPage() {
   function handleSubmit(event) {
     event.preventDefault();
 
-    if (!doctor || !specialisation || !room || !date || !startTime || !endTime) {
-      alert("Please fill in all required fields.");
-      return;
-    }
-
-    if (endTime <= startTime) {
-      alert("End time must be later than start time.");
-      return;
-    }
+    const nextErrors = validateForm(sessionFormSchema, {
+      doctor, specialisation, room, date, startTime, endTime
+    });
+    setFieldErrors(nextErrors);
+    setFormError("");
+    setSuccess("");
+    if (Object.keys(nextErrors).length > 0) return;
 
     const roomConflict = sessions.some(item =>
       item.id !== editingId &&
@@ -107,7 +110,7 @@ export default function ManagerSessionsPage() {
     );
 
     if (roomConflict) {
-      alert("This room already has a session during the selected time.");
+      setFormError("This room already has a session during the selected time.");
       return;
     }
 
@@ -134,6 +137,8 @@ export default function ManagerSessionsPage() {
       ]);
     }
 
+    setFieldErrors({});
+    setSuccess("Session saved to the local list. Connect this form to the session API before using it for production records.");
     clearForm();
   }
 
@@ -216,6 +221,8 @@ export default function ManagerSessionsPage() {
 
       <section className="manager-session-panel">
         <h2>{editingId ? "Edit Doctor Session" : "Create New Session"}</h2>
+        <FormError message={formError} />
+        <FormSuccess message={success} />
 
         <form className="manager-session-form" onSubmit={handleSubmit}>
           <div className="manager-session-field">
@@ -232,6 +239,7 @@ export default function ManagerSessionsPage() {
               <option>Dr. Amal Fernando</option>
               <option>Dr. Hasitha Lakshan</option>
             </select>
+            <FieldError message={fieldErrors.doctor} />
           </div>
 
           <div className="manager-session-field">
@@ -248,6 +256,7 @@ export default function ManagerSessionsPage() {
               <option>Dermatology</option>
               <option>Neurology</option>
             </select>
+            <FieldError message={fieldErrors.specialisation} />
           </div>
 
           <div className="manager-session-field">
@@ -264,6 +273,7 @@ export default function ManagerSessionsPage() {
               <option>R-201</option>
               <option>R-202</option>
             </select>
+            <FieldError message={fieldErrors.room} />
           </div>
 
           <div className="manager-session-field">
@@ -275,6 +285,7 @@ export default function ManagerSessionsPage() {
               onChange={event => setDate(event.target.value)}
               required
             />
+            <FieldError message={fieldErrors.date} />
           </div>
 
           <div className="manager-session-field">
@@ -286,6 +297,7 @@ export default function ManagerSessionsPage() {
               onChange={event => setStartTime(event.target.value)}
               required
             />
+            <FieldError message={fieldErrors.startTime} />
           </div>
 
           <div className="manager-session-field">
@@ -297,6 +309,7 @@ export default function ManagerSessionsPage() {
               onChange={event => setEndTime(event.target.value)}
               required
             />
+            <FieldError message={fieldErrors.endTime} />
           </div>
 
           <div className="manager-session-field">

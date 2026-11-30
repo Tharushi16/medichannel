@@ -96,6 +96,7 @@ public final class AuthDtos {
 
     public record UserResponse(
             Long id,
+            String fullName,
             String email,
             UserRole role,
             boolean active,

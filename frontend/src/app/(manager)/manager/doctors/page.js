@@ -3,6 +3,8 @@
 
 import { useState } from "react";
 import "./doctors.css";
+import { doctorFormSchema, validateForm } from "../../../../lib/validation/schemas";
+import { FieldError, FormError, FormSuccess } from "../../../../components/ui/FormMessages";
 
 const initialDoctors = [
   {
@@ -42,6 +44,9 @@ export default function DoctorsPage() {
     phone: "",
     specialization: ""
   });
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const filteredDoctors = doctors.filter((doctor) =>
     `${doctor.name} ${doctor.email} ${doctor.specialization}`
@@ -59,6 +64,12 @@ export default function DoctorsPage() {
   function addDoctor(event) {
     event.preventDefault();
 
+    const nextErrors = validateForm(doctorFormSchema, form);
+    setFieldErrors(nextErrors);
+    setFormError("");
+    setSuccess("");
+    if (Object.keys(nextErrors).length > 0) return;
+
     const newDoctor = {
       id: Date.now(),
       ...form,
@@ -73,6 +84,8 @@ export default function DoctorsPage() {
       phone: "",
       specialization: ""
     });
+    setFieldErrors({});
+    setSuccess("Doctor added to the local list. Connect this form to the doctor API before using it for production records.");
 
     setShowForm(false);
   }
@@ -140,6 +153,8 @@ export default function DoctorsPage() {
         {showForm && (
           <form className="add-doctor-form" onSubmit={addDoctor}>
             <h3>Add New Doctor</h3>
+            <FormError message={formError} />
+            <FormSuccess message={success} />
 
             <div className="doctor-form-grid">
               <div>
@@ -149,8 +164,10 @@ export default function DoctorsPage() {
                   value={form.name}
                   onChange={handleChange}
                   placeholder="Enter doctor name"
+                  maxLength={150}
                   required
                 />
+                <FieldError message={fieldErrors.name} />
               </div>
 
               <div>
@@ -161,8 +178,10 @@ export default function DoctorsPage() {
                   value={form.email}
                   onChange={handleChange}
                   placeholder="Enter email"
+                  maxLength={254}
                   required
                 />
+                <FieldError message={fieldErrors.email} />
               </div>
 
               <div>
@@ -172,8 +191,10 @@ export default function DoctorsPage() {
                   value={form.phone}
                   onChange={handleChange}
                   placeholder="Enter phone number"
+                  maxLength={10}
                   required
                 />
+                <FieldError message={fieldErrors.phone} />
               </div>
 
               <div>
@@ -191,6 +212,7 @@ export default function DoctorsPage() {
                   <option value="Neurology">Neurology</option>
                   <option value="General Medicine">General Medicine</option>
                 </select>
+                <FieldError message={fieldErrors.specialization} />
               </div>
             </div>
 
