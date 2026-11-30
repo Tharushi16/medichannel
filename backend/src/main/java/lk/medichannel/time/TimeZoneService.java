@@ -12,7 +12,7 @@ public class TimeZoneService {
 
     private final ZoneId businessZone;
 
-    public TimeZoneService(@Value("${app.business-time-zone:Asia/Colombo}") String businessTimeZone) {
+    public TimeZoneService(@Value("${app.business-time-zone:UTC}") String businessTimeZone) {
         this.businessZone = parse(businessTimeZone, "Configured business timezone is invalid.");
     }
 

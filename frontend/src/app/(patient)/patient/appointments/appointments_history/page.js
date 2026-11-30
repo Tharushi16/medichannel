@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import PatientShell, { usePatientTimeZone } from "../../../../../components/layout/PatientShell";
 import { apiFetch, userApiError } from "../../../../../lib/api";
-import { decoratePatientAppointment, readableStatus, formatPatientDate } from "../../../../../lib/patient";
+import { decoratePatientAppointment, readableStatus, formatPatientDate, formatSessionRange } from "../../../../../lib/patient";
 
 const FILTERS = ["ALL", "UPCOMING", "COMPLETED", "CANCELLED"];
 
@@ -76,7 +76,7 @@ export default function AppointmentsHistoryPage() {
       {!loading && visibleRows.length === 0 && <p className="rounded-lg bg-slate-50 p-4 text-slate-600">No appointments found for this filter.</p>}
       <div className="space-y-4">{visibleRows.map((item) => <article key={item.id} className="rounded-xl border border-slate-200 p-4">
         <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-semibold">{item.doctor?.fullName || `Doctor #${item.session?.doctorId || "—"}`}</h2><p className="text-sm text-slate-500">{item.doctor?.specialisationName || ""} · Appointment #{item.appointmentNumber}</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold">{readableStatus(item.appointmentStatus)}</span></div>
-        <p className="mt-3 text-sm text-slate-600">{item.session ? `${item.session.sessionDate} · ${item.session.startTime}–${item.session.endTime} · ${item.session.sessionType}` : "Session details unavailable"}</p>
+        <p className="mt-3 text-sm text-slate-600">{item.session ? `${formatSessionRange(item.session, timeZone)} · ${item.session.sessionType}` : "Session details unavailable"}</p>
         <p className="mt-1 text-sm text-slate-500">Estimated time: {formatPatientDate(item.estimatedAt, { dateStyle: "medium", timeStyle: "short" }, timeZone)} · Payment: {readableStatus(item.paymentStatus)}</p>
         <div className="mt-4 flex flex-wrap gap-2">{item.appointmentStatus === "BOOKED" && <button type="button" onClick={() => cancelAppointment(item.id)} disabled={busyId === item.id} className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 disabled:opacity-50">{busyId === item.id ? "Cancelling..." : "Cancel appointment"}</button>}{item.appointmentStatus === "COMPLETED" && <button type="button" onClick={() => openSummary(item.id)} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-white">View consultation summary</button>}{item.session?.sessionType === "ONLINE" && ["BOOKED", "ARRIVED", "IN_CONSULTATION"].includes(item.appointmentStatus) && <Link href={`/patient/online_consult?appointmentId=${item.id}`} className="rounded-lg bg-teal-700 px-3 py-2 text-sm font-semibold text-white">Open online consultation</Link>}</div>
       </article>)}</div>

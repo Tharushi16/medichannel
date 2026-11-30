@@ -1,8 +1,19 @@
-/** Formats an API timestamp consistently in the hospital's local timezone. */
+/** Formats a canonical UTC API timestamp in the logged-in user's timezone. */
 export function formatPatientDate(value, options = {}, timeZone) {
   if (!value) return "—";
   const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   return new Intl.DateTimeFormat("en-LK", { timeZone: timeZone || browserZone, ...options }).format(new Date(value));
+}
+
+/** Formats a session slot from its canonical UTC instants for patient display. */
+export function formatSessionRange(session, timeZone) {
+  if (!session) return "—";
+  if (session.startAt) {
+    const start = formatPatientDate(session.startAt, { dateStyle: "medium", timeStyle: "short" }, timeZone);
+    const end = session.endAt ? formatPatientDate(session.endAt, { timeStyle: "short" }, timeZone) : "—";
+    return `${start}–${end}`;
+  }
+  return `${session.sessionDate || "—"} · ${session.startTime || "—"}–${session.endTime || "—"}`;
 }
 
 /** Combines appointment, session, and public doctor records without exposing medical ciphertext. */

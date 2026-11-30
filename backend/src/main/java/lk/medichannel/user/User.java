@@ -50,7 +50,7 @@ public class User {
     private boolean passwordChangeRequired = false;
 
     @Column(name = "time_zone", nullable = false, length = 64)
-    private String timeZone = "Asia/Colombo";
+    private String timeZone = "UTC";
 
     @Column(name = "created_at",
             nullable = false,

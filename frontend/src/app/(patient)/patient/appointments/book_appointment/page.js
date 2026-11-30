@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import PatientShell from "../../../../../components/layout/PatientShell";
+import PatientShell, { usePatientTimeZone } from "../../../../../components/layout/PatientShell";
 import { apiFetch, userApiError } from "../../../../../lib/api";
+import { formatSessionRange } from "../../../../../lib/patient";
 
 /** Loads the real public catalogue and the authenticated patient before showing bookable sessions. */
 export default function BookAppointmentPage() {
@@ -19,6 +20,7 @@ export default function BookAppointmentPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const timeZone = usePatientTimeZone();
 
   useEffect(() => {
     // All options come from PostgreSQL-backed endpoints, so a new doctor or
@@ -95,7 +97,7 @@ export default function BookAppointmentPage() {
         {!loading && bookableSessions.length === 0 && <p className="rounded-lg bg-slate-50 p-4 text-slate-600">No sessions match the selected filters.</p>}
         {bookableSessions.map((session) => {
           const doctor = doctors.find((item) => item.id === session.doctorId);
-          return <label key={session.id} className={`block cursor-pointer rounded-xl border p-4 ${String(session.id) === selectedSession ? "border-teal-600 bg-teal-50" : "border-slate-200"}`}><input className="mr-3" type="radio" name="session" value={session.id} checked={String(session.id) === selectedSession} onChange={(event) => setSelectedSession(event.target.value)} /><span className="font-semibold">{doctor?.fullName || `Doctor #${session.doctorId}`}</span><span className="ml-2 text-sm text-slate-500">{doctor?.specialisationName || ""}</span><div className="mt-1 text-sm text-slate-600">{session.sessionDate} · {session.startTime}–{session.endTime} · {session.sessionType} · LKR {session.consultationFee}</div><div className="text-xs text-slate-500">Hospital timezone: {session.timeZone || "configured business timezone"} · {session.status} · {Math.max(0, session.maxPatients - (session.nextAppointmentNumber - 1))} places remaining</div></label>;
+          return <label key={session.id} className={`block cursor-pointer rounded-xl border p-4 ${String(session.id) === selectedSession ? "border-teal-600 bg-teal-50" : "border-slate-200"}`}><input className="mr-3" type="radio" name="session" value={session.id} checked={String(session.id) === selectedSession} onChange={(event) => setSelectedSession(event.target.value)} /><span className="font-semibold">{doctor?.fullName || `Doctor #${session.doctorId}`}</span><span className="ml-2 text-sm text-slate-500">{doctor?.specialisationName || ""}</span><div className="mt-1 text-sm text-slate-600">{formatSessionRange(session, timeZone)} · {session.sessionType} · LKR {session.consultationFee}</div><div className="text-xs text-slate-500">Stored in UTC · displayed in your timezone · {session.status} · {Math.max(0, session.maxPatients - (session.nextAppointmentNumber - 1))} places remaining</div></label>;
         })}
       </div>
       <form className="mt-6" onSubmit={submitBooking}>

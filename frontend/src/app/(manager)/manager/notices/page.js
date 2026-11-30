@@ -26,9 +26,9 @@ export default function NoticesPage() {
     finally { setLoading(false); }
   }
   useEffect(() => { loadData(); }, []);
-  // Notice dates are persisted at Asia/Colombo midnight; format them in the
-  // same timezone instead of slicing a UTC ISO string into the prior date.
-  const dateOnly = (value) => value ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Colombo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value)) : "";
+  // Notice dates are persisted at UTC midnight; keep date-only editing in UTC
+  // instead of slicing a timestamp into a different calendar date.
+  const dateOnly = (value) => value ? new Intl.DateTimeFormat("en-CA", { timeZone: "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value)) : "";
   const filtered = useMemo(() => notices.filter((notice) => `${notice.title} ${notice.content}`.toLowerCase().includes(search.toLowerCase())), [notices, search]);
 
   async function saveNotice(event) {

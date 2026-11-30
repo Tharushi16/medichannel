@@ -6,7 +6,7 @@ import { apiFetch, userApiError } from "../../../../lib/api";
 import "./dashboard.css";
 
 function today() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Colombo" }).format(new Date());
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "UTC" }).format(new Date());
 }
 
 function labelStatus(status) {

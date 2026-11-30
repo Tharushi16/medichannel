@@ -9,14 +9,14 @@ const TIME_ZONES = ["Asia/Colombo", "Asia/Kolkata", "Asia/Dubai", "Asia/Singapor
 /** Loads the encrypted profile through the patient-owned endpoint and keeps identity fields read-only. */
 export default function PatientProfilePage() {
   const [profile, setProfile] = useState(null);
-  const [form, setForm] = useState({ phone: "", address: "", gender: "", timeZone: "Asia/Colombo" });
+  const [form, setForm] = useState({ phone: "", address: "", gender: "", timeZone: "UTC" });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
-    apiFetch("/patients/me").then((data) => { setProfile(data); setForm({ phone: data.phone || "", address: data.address || "", gender: data.gender || "", timeZone: data.timeZone || "Asia/Colombo" }); }).catch((requestError) => setError(userApiError(requestError, "Unable to load your profile."))).finally(() => setLoading(false));
+    apiFetch("/patients/me").then((data) => { setProfile(data); setForm({ phone: data.phone || "", address: data.address || "", gender: data.gender || "", timeZone: data.timeZone || "UTC" }); }).catch((requestError) => setError(userApiError(requestError, "Unable to load your profile."))).finally(() => setLoading(false));
   }, []);
 
   /** Saves only contact details; NIC, date of birth, email, and name remain immutable identity data. */

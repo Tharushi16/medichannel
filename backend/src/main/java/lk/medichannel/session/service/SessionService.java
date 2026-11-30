@@ -22,6 +22,7 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.HashMap;
@@ -68,6 +69,10 @@ public class SessionService {
         response.setSessionDate(session.getSessionDate());
         response.setStartTime(session.getStartTime());
         response.setEndTime(session.getEndTime());
+        response.setStartAt(LocalDateTime.of(session.getSessionDate(), session.getStartTime())
+                .atZone(timeZones.businessZone()).toInstant());
+        response.setEndAt(LocalDateTime.of(session.getSessionDate(), session.getEndTime())
+                .atZone(timeZones.businessZone()).toInstant());
         response.setSessionType(session.getSessionType());
         response.setMaxPatients(session.getMaxPatients());
         response.setMinutesPerPatient(session.getMinutesPerPatient());

@@ -18,6 +18,10 @@ public class SessionResponse {
     private LocalTime startTime;
     private LocalTime endTime;
 
+    /** Canonical UTC instants used by clients to render the slot in the logged-in user's timezone. */
+    private Instant startAt;
+    private Instant endAt;
+
     private Session.SessionType sessionType;
     private Integer maxPatients;
     private Integer minutesPerPatient;
@@ -85,6 +89,22 @@ public class SessionResponse {
 
     public void setEndTime(LocalTime endTime) {
         this.endTime = endTime;
+    }
+
+    public Instant getStartAt() {
+        return startAt;
+    }
+
+    public void setStartAt(Instant startAt) {
+        this.startAt = startAt;
+    }
+
+    public Instant getEndAt() {
+        return endAt;
+    }
+
+    public void setEndAt(Instant endAt) {
+        this.endAt = endAt;
     }
 
     public Session.SessionType getSessionType() {

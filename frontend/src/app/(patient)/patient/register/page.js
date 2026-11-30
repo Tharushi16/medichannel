@@ -25,7 +25,7 @@ export default function PatientRegistrationPage() {
     phoneNumber: "",
     dateOfBirth: "",
     address: "",
-    timeZone: "Asia/Colombo",
+    timeZone: "UTC",
     password: "",
     confirmPassword: "",
   });
