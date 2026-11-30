@@ -131,9 +131,15 @@
   align-items: center;
   gap: 12px;
   padding: 12px;
+  width: 100%;
+  border: 0;
+  background: transparent;
   color: #fecaca;
   text-decoration: none;
   border-radius: 8px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .doctor-logout:hover {

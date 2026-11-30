@@ -283,7 +283,21 @@ public class AuthService {
  // USER LOGOUT
  // ==========================================
 
- public void logout(HttpServletResponse response) {
+ public void logout(
+         CurrentUser user,
+         HttpServletRequest request,
+         HttpServletResponse response
+ ) {
+
+  if (user != null) {
+   audit.log(
+           user.id(),
+           "LOGOUT_SUCCEEDED",
+           "USER",
+           user.id(),
+           request
+   );
+  }
 
   response.addHeader(
           "Set-Cookie",

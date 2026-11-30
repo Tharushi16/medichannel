@@ -251,15 +251,20 @@ public class AdminUserController {
          @Min(0) int page,
 
          @RequestParam(defaultValue = "50")
-         @Min(1) @Max(100) int size
+         @Min(1) @Max(100) int size,
+
+         @RequestParam(required = false)
+         String search
  ) {
 
-  return auditLogs.findAll(
-          PageRequest.of(
-                  page,
-                  size,
-                  Sort.by("createdAt").descending()
-          )
+  Pageable pageable = PageRequest.of(
+          page,
+          size,
+          Sort.by("createdAt").descending()
   );
+
+  return search == null || search.isBlank()
+          ? auditLogs.findAll(pageable)
+          : auditLogs.search(search.trim(), pageable);
  }
 }

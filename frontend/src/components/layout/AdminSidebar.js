@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import "./admin-sidebar.css";
+import LogoutButton from "./LogoutButton";
 
 const adminMenu = [
   {
@@ -64,10 +65,7 @@ export default function AdminSidebar() {
       </nav>
 
       <div className="admin-sidebar-footer">
-        <Link href="/login" className="admin-logout">
-          <span>↪</span>
-          Logout
-        </Link>
+        <LogoutButton className="admin-logout" />
         <p>© 2026 MediChannel</p>
       </div>
     </aside>
