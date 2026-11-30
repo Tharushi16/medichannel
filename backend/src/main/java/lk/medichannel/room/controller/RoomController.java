@@ -1,17 +1,20 @@
 package lk.medichannel.room.controller;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import lk.medichannel.room.entity.Room;
 import lk.medichannel.room.repository.RoomRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/rooms")
+@Validated
 public class RoomController {
 
     private final RoomRepository rooms;
@@ -47,7 +50,7 @@ public class RoomController {
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public Room update(
-            @PathVariable Long id,
+            @Positive @PathVariable Long id,
             @Valid @RequestBody Room request) {
 
         Room room = rooms.findById(id)
@@ -68,7 +71,7 @@ public class RoomController {
     @PatchMapping("/{id}/active")
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public Room setActive(
-            @PathVariable Long id,
+            @Positive @PathVariable Long id,
             @RequestParam boolean value) {
 
         Room room = rooms.findById(id)

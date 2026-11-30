@@ -6,10 +6,16 @@ import lk.medichannel.doctor.entity.Doctor;
 import lk.medichannel.doctor.service.DoctorService;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
@@ -17,6 +23,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/doctors")
+@Validated
 public class DoctorController {
 
     private final DoctorService doctorService;
@@ -34,7 +41,7 @@ public class DoctorController {
     // Search doctors
     @GetMapping("/search")
     public ResponseEntity<List<Doctor>> searchDoctors(
-            @RequestParam String keyword) {
+            @RequestParam @NotBlank @Size(max = 100) String keyword) {
 
         return ResponseEntity.ok(
                 doctorService.searchDoctors(keyword));
@@ -43,7 +50,7 @@ public class DoctorController {
     // Get doctors by specialisation
     @GetMapping("/specialisation/{specialisationId}")
     public ResponseEntity<List<Doctor>> getDoctorsBySpecialisation(
-            @PathVariable Long specialisationId) {
+            @Positive @PathVariable Long specialisationId) {
 
         return ResponseEntity.ok(
                 doctorService.getDoctorsBySpecialisation(specialisationId));
@@ -58,7 +65,7 @@ public class DoctorController {
     // Get doctor by ID
     @GetMapping("/{id}")
     public ResponseEntity<Doctor> getDoctorById(
-            @PathVariable Long id) {
+            @Positive @PathVariable Long id) {
 
         return ResponseEntity.ok(doctorService.getDoctorById(id));
     }
@@ -79,7 +86,7 @@ public class DoctorController {
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<Doctor> updateDoctor(
-            @PathVariable Long id,
+            @Positive @PathVariable Long id,
             @Valid @RequestBody Doctor doctor) {
 
         return ResponseEntity.ok(
@@ -90,7 +97,7 @@ public class DoctorController {
     @PatchMapping("/{id}/deactivate")
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<Doctor> deactivateDoctor(
-            @PathVariable Long id) {
+            @Positive @PathVariable Long id) {
 
         return ResponseEntity.ok(
                 doctorService.deactivateDoctor(id));
@@ -99,7 +106,7 @@ public class DoctorController {
     // Get consultation fee
     @GetMapping("/{id}/fee")
     public ResponseEntity<BigDecimal> getDoctorFee(
-            @PathVariable Long id) {
+            @Positive @PathVariable Long id) {
 
         return ResponseEntity.ok(
                 doctorService.getDoctorFee(id));
@@ -109,8 +116,11 @@ public class DoctorController {
     @PutMapping("/{id}/fee")
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<Doctor> updateDoctorFee(
-            @PathVariable Long id,
-            @RequestParam BigDecimal fee) {
+            @Positive @PathVariable Long id,
+            @RequestParam
+            @DecimalMin(value = "0.00")
+            @Digits(integer = 10, fraction = 2)
+            BigDecimal fee) {
 
         return ResponseEntity.ok(
                 doctorService.updateDoctorFee(id, fee));
@@ -119,7 +129,7 @@ public class DoctorController {
     // Get qualifications
     @GetMapping("/{id}/qualifications")
     public ResponseEntity<String> getDoctorQualifications(
-            @PathVariable Long id) {
+            @Positive @PathVariable Long id) {
 
         return ResponseEntity.ok(
                 doctorService.getDoctorQualifications(id));
@@ -129,8 +139,9 @@ public class DoctorController {
     @PutMapping("/{id}/qualifications")
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<Doctor> updateDoctorQualifications(
-            @PathVariable Long id,
-            @RequestParam String qualifications) {
+            @Positive @PathVariable Long id,
+            @RequestParam @NotBlank @Size(max = 10000)
+            String qualifications) {
 
         return ResponseEntity.ok(
                 doctorService.updateDoctorQualifications(

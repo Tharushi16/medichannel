@@ -16,8 +16,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +28,9 @@ import java.util.stream.Collectors;
 @Service
 @Transactional
 public class SessionService {
+
+    private static final ZoneId SRI_LANKA_ZONE =
+            ZoneId.of("Asia/Colombo");
 
     private final SessionRepository sessionRepository;
     private final DoctorRepository doctorRepository;
@@ -394,11 +399,13 @@ public class SessionService {
         validateTime(startTime, endTime);
 
         if (sessionDate == null ||
-                sessionDate.isBefore(LocalDate.now())) {
+                sessionDate.isBefore(LocalDate.now(SRI_LANKA_ZONE))) {
 
             throw new IllegalArgumentException(
                     "Session date must be today or a future date.");
         }
+
+        validateFutureStart(sessionDate, startTime);
 
         validateDoctor(doctorId);
         validateRoom(sessionType, roomId);
@@ -537,7 +544,7 @@ public class SessionService {
         }
 
         if (request.getSessionDate() == null ||
-                request.getSessionDate().isBefore(LocalDate.now())) {
+                request.getSessionDate().isBefore(LocalDate.now(SRI_LANKA_ZONE))) {
 
             throw new IllegalArgumentException(
                     "Session date must be today or a future date.");
@@ -546,6 +553,8 @@ public class SessionService {
         validateTime(
                 request.getStartTime(),
                 request.getEndTime());
+
+        validateFutureStart(request.getSessionDate(), request.getStartTime());
 
         if (request.getMaxPatients() == null ||
                 request.getMaxPatients() < 1 ||
@@ -563,12 +572,7 @@ public class SessionService {
                     "Minutes per patient must be between 5 and 30.");
         }
 
-        if (request.getConsultationFee() == null ||
-                request.getConsultationFee().signum() < 0) {
-
-            throw new IllegalArgumentException(
-                    "Consultation fee cannot be negative.");
-        }
+        validateConsultationFee(request.getConsultationFee());
     }
 
     // Validate session time
@@ -584,6 +588,36 @@ public class SessionService {
         if (!endTime.isAfter(startTime)) {
             throw new IllegalArgumentException(
                     "End time must be after start time.");
+        }
+    }
+
+    private void validateFutureStart(
+            LocalDate sessionDate,
+            LocalTime startTime) {
+
+        if (sessionDate.equals(LocalDate.now(SRI_LANKA_ZONE))
+                && !startTime.isAfter(LocalTime.now(SRI_LANKA_ZONE))) {
+            throw new IllegalArgumentException(
+                    "A session starting today must have a future start time.");
+        }
+    }
+
+    private void validateConsultationFee(BigDecimal fee) {
+        if (fee == null || fee.signum() < 0) {
+            throw new IllegalArgumentException(
+                    "Consultation fee cannot be negative or empty.");
+        }
+
+        BigDecimal normalized = fee.stripTrailingZeros();
+        int fractionDigits = Math.max(0, normalized.scale());
+        int integerDigits = Math.max(
+                0,
+                normalized.precision() - normalized.scale());
+
+        // Match PostgreSQL NUMERIC(12,2) before the request reaches the DB.
+        if (fractionDigits > 2 || integerDigits > 10) {
+            throw new IllegalArgumentException(
+                    "Consultation fee must contain at most 10 integer digits and 2 decimals.");
         }
     }
 }

@@ -397,6 +397,25 @@ public class AppointmentService {
         Appointment.AppointmentStatus newStatus =
                 request.getAppointmentStatus();
 
+        Session session = sessionRepository.findById(appointment.getSessionId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Session not found for appointment."));
+
+        // Appointment status is dependent on the session lifecycle. Checking
+        // both rows here prevents an appointment becoming IN_CONSULTATION
+        // while its session is still OPEN or already closed.
+        if (session.getStatus() == SessionStatus.COMPLETED
+                || session.getStatus() == SessionStatus.CANCELLED) {
+            throw new IllegalStateException(
+                    "Appointments cannot change after the session is closed.");
+        }
+
+        if (newStatus == Appointment.AppointmentStatus.IN_CONSULTATION
+                && session.getStatus() != SessionStatus.IN_PROGRESS) {
+            throw new IllegalStateException(
+                    "The session must be in progress before consultation starts.");
+        }
+
         if (!isValidStatusTransition(currentStatus, newStatus)) {
             throw new IllegalStateException(
                     "Invalid appointment status transition: "

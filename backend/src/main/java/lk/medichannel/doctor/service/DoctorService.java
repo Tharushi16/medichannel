@@ -141,6 +141,11 @@ public class DoctorService {
 
         String searchKeyword = keyword.trim();
 
+        if (searchKeyword.length() > 100) {
+            throw new IllegalArgumentException(
+                    "Search keyword cannot exceed 100 characters");
+        }
+
         List<Doctor> doctors =
                 doctorRepository.findBySlmcNumberContainingIgnoreCase(
                         searchKeyword);
@@ -161,10 +166,7 @@ public class DoctorService {
     @Transactional
     public Doctor updateDoctorFee(Long id, BigDecimal fee) {
 
-        if (fee == null || fee.compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException(
-                    "Consultation fee cannot be negative or empty");
-        }
+        validateFee(fee);
 
         Doctor doctor = getDoctorById(id);
         doctor.setConsultationFee(fee);
@@ -187,10 +189,34 @@ public class DoctorService {
                     "Qualifications cannot be empty");
         }
 
+        if (qualifications.length() > 10000) {
+            throw new IllegalArgumentException(
+                    "Qualifications cannot exceed 10000 characters");
+        }
+
         Doctor doctor = getDoctorById(id);
         doctor.setQualifications(qualifications.trim());
 
         return doctorRepository.save(doctor);
+    }
+
+    private void validateFee(BigDecimal fee) {
+        if (fee == null || fee.signum() < 0) {
+            throw new IllegalArgumentException(
+                    "Consultation fee cannot be negative or empty");
+        }
+
+        BigDecimal normalized = fee.stripTrailingZeros();
+        int fractionDigits = Math.max(0, normalized.scale());
+        int integerDigits = Math.max(
+                0,
+                normalized.precision() - normalized.scale());
+
+        // Keep service calls consistent with the database NUMERIC(12,2) rule.
+        if (fractionDigits > 2 || integerDigits > 10) {
+            throw new IllegalArgumentException(
+                    "Consultation fee must contain at most 10 integer digits and 2 decimals");
+        }
     }
 
 }

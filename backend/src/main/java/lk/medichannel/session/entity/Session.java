@@ -3,6 +3,7 @@ package lk.medichannel.session.entity;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -39,6 +40,7 @@ public class Session {
     @Column(name = "doctor_id", nullable = false)
     private Long doctorId;
 
+    @Positive(message = "Room ID must be positive")
     @Column(name = "room_id")
     private Long roomId;
 
@@ -77,6 +79,8 @@ public class Session {
 
     @NotNull(message = "Consultation fee is required")
     @DecimalMin(value = "0.00", message = "Consultation fee cannot be negative")
+    @Digits(integer = 10, fraction = 2,
+            message = "Fee must contain at most 10 integer digits and 2 decimals")
     @Column(name = "consultation_fee", nullable = false,
             precision = 12, scale = 2)
     private BigDecimal consultationFee;

@@ -1,5 +1,6 @@
 package lk.medichannel.common;
 
+import jakarta.validation.ConstraintViolationException;
 import jakarta.persistence.EntityNotFoundException;
 import lk.medichannel.auth.AuthenticationFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -7,8 +8,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.Map;
 
@@ -58,6 +63,27 @@ public class ApiExceptionHandler {
                 .orElse("Validation failed.");
 
         return response(HttpStatus.BAD_REQUEST, message);
+    }
+
+    @ExceptionHandler({
+            ConstraintViolationException.class,
+            HandlerMethodValidationException.class
+    })
+    public ResponseEntity<Map<String, String>> constraintViolation() {
+        // Covers @Positive/@Size validation on path variables and query params,
+        // including Spring MVC's method-validation exception type.
+        return response(HttpStatus.BAD_REQUEST, "One or more request parameters are invalid.");
+    }
+
+    @ExceptionHandler({
+            MethodArgumentTypeMismatchException.class,
+            HttpMessageNotReadableException.class,
+            MissingServletRequestParameterException.class
+    })
+    public ResponseEntity<Map<String, String>> malformedRequest() {
+        // Keep parser details out of the API response; they may contain internal
+        // type names or raw request values.
+        return response(HttpStatus.BAD_REQUEST, "The request format or parameter value is invalid.");
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

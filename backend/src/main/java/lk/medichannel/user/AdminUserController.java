@@ -19,10 +19,12 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.validation.annotation.Validated;
 
 @RestController
 @RequestMapping("/api/admin")
 @PreAuthorize("hasRole('ADMIN')")
+@Validated
 public class AdminUserController {
 
  private final UserRepository users;
@@ -56,6 +58,7 @@ public class AdminUserController {
 
          @NotBlank
          @Email
+         @Size(max = 254)
          String email,
 
          @NotBlank
@@ -175,7 +178,7 @@ public class AdminUserController {
  @Transactional
  public AuthDtos.UserResponse active(
          @AuthenticationPrincipal CurrentUser actor,
-         @PathVariable Long id,
+         @jakarta.validation.constraints.Positive @PathVariable Long id,
          @RequestParam boolean value,
          HttpServletRequest http
  ) {
@@ -209,7 +212,7 @@ public class AdminUserController {
  @ResponseStatus(HttpStatus.NO_CONTENT)
  public void resetPassword(
          @AuthenticationPrincipal CurrentUser actor,
-         @PathVariable Long id,
+         @jakarta.validation.constraints.Positive @PathVariable Long id,
          @Valid @RequestBody ResetPasswordRequest request,
          HttpServletRequest http
  ) {

@@ -4,6 +4,7 @@ package lk.medichannel.session.dto;
 import lk.medichannel.session.entity.Session;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -19,6 +20,7 @@ public class SessionRequest {
     @Positive(message = "Doctor ID must be positive")
     private Long doctorId;
 
+    @Positive(message = "Room ID must be positive")
     private Long roomId;
 
     @NotNull(message = "Session date is required")
@@ -45,6 +47,8 @@ public class SessionRequest {
 
     @NotNull(message = "Consultation fee is required")
     @DecimalMin(value = "0.00", message = "Consultation fee cannot be negative")
+    @Digits(integer = 10, fraction = 2,
+            message = "Fee must contain at most 10 integer digits and 2 decimals")
     private BigDecimal consultationFee;
 
     public SessionRequest() {
