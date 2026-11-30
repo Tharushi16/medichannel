@@ -88,8 +88,19 @@ public final class ManagerOperationDtos {
             long pendingPayments,
             BigDecimal totalRevenue,
             BigDecimal pendingRevenue,
+            long cashPayments,
+            long cardPayments,
+            BigDecimal cashRevenue,
+            BigDecimal cardRevenue,
             long activeNotices,
-            BigDecimal averageRating
+            BigDecimal averageRating,
+            LocalDate fromDate,
+            LocalDate toDate,
+            Long doctorId,
+            String appointmentStatus,
+            String paymentMethod,
+            String paymentStatus,
+            String sessionType
     ) {
     }
 }

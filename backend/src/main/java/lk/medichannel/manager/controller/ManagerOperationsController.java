@@ -7,6 +7,10 @@ import lk.medichannel.appointment.service.AppointmentService;
 import lk.medichannel.manager.dto.ManagerOperationDtos;
 import lk.medichannel.security.CurrentUser;
 import lk.medichannel.manager.service.ManagerOperationsService;
+import lk.medichannel.appointment.entity.Appointment.AppointmentStatus;
+import lk.medichannel.manager.entity.Payment.PaymentMethod;
+import lk.medichannel.manager.entity.Payment.PaymentStatus;
+import lk.medichannel.session.entity.Session.SessionType;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -101,5 +105,14 @@ public class ManagerOperationsController {
     }
 
     @GetMapping("/reports")
-    public ManagerOperationDtos.ReportSummary reports() { return operations.report(); }
+    public ManagerOperationDtos.ReportSummary reports(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @Positive Long doctorId,
+            @RequestParam(required = false) AppointmentStatus appointmentStatus,
+            @RequestParam(required = false) PaymentMethod paymentMethod,
+            @RequestParam(required = false) PaymentStatus paymentStatus,
+            @RequestParam(required = false) SessionType sessionType) {
+        return operations.report(from, to, doctorId, appointmentStatus, paymentMethod, paymentStatus, sessionType);
+    }
 }

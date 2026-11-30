@@ -133,6 +133,14 @@
   border: 1px solid #e8eaf0;
   border-radius: 12px;
   background: white;
+  color: #1e293b;
+  text-decoration: none;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.manager-stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px #1e293b12;
 }
 
 .manager-stat-icon {
@@ -172,6 +180,14 @@
   margin: 0;
   color: #1e293b;
   font-size: 25px;
+}
+
+.manager-stat-link {
+  display: inline-block;
+  margin-top: 8px;
+  color: #1c3b55;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .manager-management-section {

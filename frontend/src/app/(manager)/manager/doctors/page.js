@@ -20,6 +20,7 @@ export default function DoctorsPage() {
   const [doctors, setDoctors] = useState([]);
   const [specialisations, setSpecialisations] = useState([]);
   const [form, setForm] = useState(emptyForm);
+  const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -71,8 +72,8 @@ export default function DoctorsPage() {
 
     setSaving(true);
     try {
-      await apiFetch("/doctors", {
-        method: "POST",
+      const saved = await apiFetch(editingId ? `/doctors/${editingId}` : "/doctors", {
+        method: editingId ? "PUT" : "POST",
         body: JSON.stringify({
           userId: Number(form.userId),
           specialisationId: Number(form.specialisationId),
@@ -83,10 +84,13 @@ export default function DoctorsPage() {
           bio: form.bio.trim(),
         }),
       });
+      setDoctors((current) => editingId
+        ? current.map((item) => item.id === saved.id ? saved : item)
+        : [saved, ...current]);
       setForm(emptyForm);
+      setEditingId(null);
       setShowForm(false);
-      setSuccess("Doctor profile created successfully.");
-      await loadData();
+      setSuccess(`Doctor profile ${editingId ? "updated" : "created"} successfully.`);
     } catch (requestError) {
       setError(userApiError(requestError, "Unable to create the Doctor profile."));
     } finally {
@@ -106,6 +110,23 @@ export default function DoctorsPage() {
     }
   }
 
+  function editDoctor(doctor) {
+    setEditingId(doctor.id);
+    setForm({
+      userId: String(doctor.userId),
+      specialisationId: String(doctor.specialisationId),
+      slmcNumber: doctor.slmcNumber || "",
+      qualifications: doctor.qualifications || "",
+      experienceYears: String(doctor.experienceYears ?? 0),
+      consultationFee: String(doctor.consultationFee ?? 0),
+      bio: doctor.bio || "",
+    });
+    setShowForm(true);
+    setError("");
+    setSuccess("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   const activeCount = doctors.filter((doctor) => doctor.active).length;
 
   return (
@@ -122,11 +143,11 @@ export default function DoctorsPage() {
       </section>
 
       <section className="doctor-management-card">
-        <div className="doctor-list-header"><div><h2>Doctors List</h2><p>Profiles are loaded from PostgreSQL.</p></div><button className="add-doctor-button" onClick={() => setShowForm((value) => !value)}>{showForm ? "Close Form" : "+ Add Doctor Profile"}</button></div>
+        <div className="doctor-list-header"><div><h2>Doctors List</h2><p>Profiles are loaded from PostgreSQL.</p></div><button className="add-doctor-button" onClick={() => { setEditingId(null); setForm(emptyForm); setShowForm((value) => !value); }}>{showForm ? "Close Form" : "+ Add Doctor Profile"}</button></div>
         <FormError message={error} /><FormSuccess message={success} />
 
         {showForm && <form className="add-doctor-form" onSubmit={saveDoctor}>
-          <h3>Add Doctor Profile</h3>
+          <h3>{editingId ? "Edit Doctor Profile" : "Add Doctor Profile"}</h3>
           <div className="doctor-form-grid">
             <div><label>User ID *</label><input name="userId" type="number" min="1" value={form.userId} onChange={updateField} required /><FieldError message={fieldErrors.userId} /></div>
             <div><label>Specialisation *</label><select name="specialisationId" value={form.specialisationId} onChange={updateField} required><option value="">Select specialisation</option>{specialisations.filter((item) => item.active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
@@ -136,12 +157,12 @@ export default function DoctorsPage() {
             <div><label>Qualifications *</label><textarea name="qualifications" value={form.qualifications} onChange={updateField} maxLength={10000} required /></div>
             <div><label>Bio</label><textarea name="bio" value={form.bio} onChange={updateField} maxLength={10000} /></div>
           </div>
-          <button type="submit" className="save-doctor-button" disabled={saving}>{saving ? "Saving..." : "Save Doctor"}</button>
+          <button type="submit" className="save-doctor-button" disabled={saving}>{saving ? "Saving..." : editingId ? "Update Doctor" : "Save Doctor"}</button>
         </form>}
 
         <input className="doctor-search" type="search" placeholder="Search by ID, SLMC, qualification or specialisation..." value={search} onChange={(event) => setSearch(event.target.value)} />
         <div className="doctor-table-wrapper"><table className="doctor-table"><thead><tr><th>ID</th><th>SLMC</th><th>Specialisation</th><th>Qualifications</th><th>Fee</th><th>Status</th><th>Action</th></tr></thead><tbody>
-          {loading ? <tr><td colSpan="7" className="no-doctors">Loading doctors...</td></tr> : filteredDoctors.map((doctor) => <tr key={doctor.id}><td>#{doctor.id}</td><td>{doctor.slmcNumber}</td><td>{specialisationName(doctor.specialisationId)}</td><td>{doctor.qualifications}</td><td>Rs. {Number(doctor.consultationFee || 0).toLocaleString("en-LK")}</td><td><span className={`doctor-status ${doctor.active ? "active" : "inactive"}`}>{doctor.active ? "Active" : "Inactive"}</span></td><td><button className="status-action-button" onClick={() => toggleActive(doctor)}>{doctor.active ? "Deactivate" : "Activate"}</button></td></tr>)}
+          {loading ? <tr><td colSpan="7" className="no-doctors">Loading doctors...</td></tr> : filteredDoctors.map((doctor) => <tr key={doctor.id}><td>#{doctor.id}</td><td>{doctor.slmcNumber}</td><td>{specialisationName(doctor.specialisationId)}</td><td>{doctor.qualifications}</td><td>Rs. {Number(doctor.consultationFee || 0).toLocaleString("en-LK")}</td><td><span className={`doctor-status ${doctor.active ? "active" : "inactive"}`}>{doctor.active ? "Active" : "Inactive"}</span></td><td><div className="doctor-actions"><button className="edit-doctor-button" onClick={() => editDoctor(doctor)}>Edit</button><button className="status-action-button" onClick={() => toggleActive(doctor)}>{doctor.active ? "Deactivate" : "Activate"}</button></div></td></tr>)}
           {!loading && filteredDoctors.length === 0 && <tr><td colSpan="7" className="no-doctors">No doctors found.</td></tr>}
         </tbody></table></div>
       </section>

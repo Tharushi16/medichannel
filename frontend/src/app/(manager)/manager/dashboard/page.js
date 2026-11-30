@@ -83,6 +83,7 @@ const initialOverview = {
 
 export default function ManagerDashboard() {
   const [overview, setOverview] = useState(initialOverview);
+  const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -93,8 +94,14 @@ export default function ManagerDashboard() {
     try {
       // Dashboard numbers must come from the authenticated Manager API rather
       // than fixed values that become incorrect after database changes.
-      const result = await apiFetch("/manager/overview");
+      const [result, currentUser] = await Promise.all([
+        apiFetch("/manager/overview"),
+        fetch("/api/auth/me", { credentials: "include", cache: "no-store" })
+          .then((response) => response.ok ? response.json() : null)
+          .catch(() => null),
+      ]);
       setOverview(result);
+      setUser(currentUser);
     } catch (requestError) {
       setError(userApiError(requestError, "Unable to load the Manager dashboard."));
     } finally {
@@ -107,11 +114,15 @@ export default function ManagerDashboard() {
   }, []);
 
   const statistics = [
-    { label: "Total Doctors", value: overview.totalDoctors, icon: BriefcaseMedical, color: "purple" },
-    { label: "Active Doctors", value: overview.activeDoctors, icon: ContactRound, color: "green" },
-    { label: "Total Patients", value: overview.totalPatients, icon: ContactRound, color: "blue" },
-    { label: "Today's Appointments", value: overview.todaysAppointments, icon: CalendarStats, color: "orange" },
+    { label: "Total Doctors", value: overview.totalDoctors, icon: BriefcaseMedical, color: "purple", link: "/manager/doctors" },
+    { label: "Active Doctors", value: overview.activeDoctors, icon: ContactRound, color: "green", link: "/manager/doctors" },
+    { label: "Total Patients", value: overview.totalPatients, icon: ContactRound, color: "blue", link: "/manager/reception" },
+    { label: "Today's Appointments", value: overview.todaysAppointments, icon: CalendarStats, color: "orange", link: "/manager/reception" },
   ];
+  const managerName = user?.fullName?.trim() || "Manager";
+  const firstName = managerName.split(/\s+/)[0];
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
   return (
     <main className="manager-dashboard">
@@ -123,18 +134,18 @@ export default function ManagerDashboard() {
         </div>
 
         <div className="manager-profile">
-          <div className="manager-avatar">M</div>
+          <div className="manager-avatar">{managerName.slice(0, 1).toUpperCase()}</div>
           <div>
-            <strong>Hospital Manager</strong>
+            <strong>{managerName}</strong>
             <span>Manager Account</span>
           </div>
         </div>
       </header>
 
       <section className="manager-welcome">
-        <h2>Welcome back, Manager!</h2>
+        <h2>{greeting}, {firstName}!</h2>
         <p>
-          Here is an overview of the hospital management system.
+          Here&apos;s your live hospital overview. Use the shortcuts below to keep today&apos;s operations moving smoothly.
         </p>
       </section>
 
@@ -152,15 +163,16 @@ export default function ManagerDashboard() {
           const Icon = item.icon;
 
           return (
-            <div className="manager-stat-card" key={item.label}>
+            <Link href={item.link} className="manager-stat-card" key={item.label} aria-label={`View ${item.label}`}>
               <div className={`manager-stat-icon ${item.color}`} aria-hidden="true">
                 <Icon size={24} strokeWidth={1.7} />
               </div>
               <div>
                 <p>{item.label}</p>
                 <h2>{loading ? "—" : item.value}</h2>
+                <span className="manager-stat-link">View details →</span>
               </div>
-            </div>
+            </Link>
           );
         })}
       </section>

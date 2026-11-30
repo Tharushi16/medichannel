@@ -2,18 +2,22 @@ package lk.medichannel.manager.service;
 
 import jakarta.persistence.EntityNotFoundException;
 import lk.medichannel.appointment.entity.Appointment;
+import lk.medichannel.appointment.entity.Appointment.AppointmentStatus;
 import lk.medichannel.appointment.repository.AppointmentRepository;
 import lk.medichannel.crypto.CryptoService;
 import lk.medichannel.manager.dto.ManagerOperationDtos;
 import lk.medichannel.manager.entity.Feedback;
 import lk.medichannel.manager.entity.Notice;
 import lk.medichannel.manager.entity.Payment;
+import lk.medichannel.manager.entity.Payment.PaymentMethod;
+import lk.medichannel.manager.entity.Payment.PaymentStatus;
 import lk.medichannel.manager.repository.FeedbackRepository;
 import lk.medichannel.manager.repository.NoticeRepository;
 import lk.medichannel.manager.repository.PaymentRepository;
 import lk.medichannel.patient.Patient;
 import lk.medichannel.patient.PatientRepository;
 import lk.medichannel.session.entity.Session;
+import lk.medichannel.session.entity.Session.SessionType;
 import lk.medichannel.session.repository.SessionRepository;
 import lk.medichannel.user.User;
 import lk.medichannel.user.UserRepository;
@@ -23,7 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.*;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class ManagerOperationsService {
@@ -170,23 +176,109 @@ public class ManagerOperationsService {
                 .toList();
     }
 
-    public ManagerOperationDtos.ReportSummary report() {
-        List<Appointment> appointmentRows = appointments.findAll();
-        List<Payment> paymentRows = payments.findAll();
-        List<Feedback> feedbackRows = feedback.findAll();
+    /**
+     * Builds the Manager report from persisted appointments, sessions,
+     * payments, notices, and feedback. The filters are applied here rather
+     * than in React so exports and future clients receive the same numbers.
+     */
+    public ManagerOperationDtos.ReportSummary report(
+            LocalDate fromDate,
+            LocalDate toDate,
+            Long doctorId,
+            AppointmentStatus appointmentStatus,
+            PaymentMethod paymentMethod,
+            PaymentStatus paymentStatus,
+            SessionType sessionType
+    ) {
+        if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
+            throw new IllegalArgumentException("The report start date cannot be after the end date.");
+        }
+
+        Set<Long> filteredSessionIds = new HashSet<>();
+        sessions.findAll().stream()
+                .filter(session -> inRange(session.getSessionDate(), fromDate, toDate))
+                .filter(session -> doctorId == null || doctorId.equals(session.getDoctorId()))
+                .filter(session -> sessionType == null || sessionType == session.getSessionType())
+                .map(Session::getId)
+                .forEach(filteredSessionIds::add);
+
+        List<Appointment> appointmentRows = appointments.findAll().stream()
+                .filter(appointment -> filteredSessionIds.contains(appointment.getSessionId()))
+                .filter(appointment -> appointmentStatus == null
+                        || appointmentStatus == appointment.getAppointmentStatus())
+                .toList();
+        Set<Long> filteredAppointmentIds = appointmentRows.stream()
+                .map(Appointment::getId)
+                .collect(java.util.stream.Collectors.toSet());
+
+        List<Payment> paymentRows = payments.findAll().stream()
+                .filter(payment -> filteredAppointmentIds.contains(payment.getAppointmentId()))
+                .filter(payment -> paymentStatus == null || paymentStatus == payment.getPaymentStatus())
+                .filter(payment -> paymentMethod == null || paymentMethod == payment.getPaymentMethod())
+                .toList();
+        List<Feedback> feedbackRows = feedback.findAll().stream()
+                .filter(item -> filteredAppointmentIds.contains(item.getAppointmentId()))
+                .toList();
 
         return new ManagerOperationDtos.ReportSummary(
                 appointmentRows.size(),
-                appointmentRows.stream().filter(a -> a.getAppointmentStatus() == Appointment.AppointmentStatus.COMPLETED).count(),
-                appointmentRows.stream().filter(a -> a.getAppointmentStatus() == Appointment.AppointmentStatus.CANCELLED).count(),
-                appointmentRows.stream().filter(a -> a.getAppointmentStatus() == Appointment.AppointmentStatus.NO_SHOW).count(),
-                paymentRows.stream().filter(p -> p.getPaymentStatus() == Payment.PaymentStatus.PAID).count(),
-                paymentRows.stream().filter(p -> p.getPaymentStatus() == Payment.PaymentStatus.PENDING).count(),
-                sumPayments(paymentRows, Payment.PaymentStatus.PAID),
-                sumPayments(paymentRows, Payment.PaymentStatus.PENDING),
-                notices.findAll().stream().filter(Notice::isActive).count(),
-                feedbackRows.isEmpty() ? BigDecimal.ZERO : BigDecimal.valueOf(feedbackRows.stream().mapToInt(Feedback::getRating).average().orElse(0))
+                countAppointments(appointmentRows, AppointmentStatus.COMPLETED),
+                countAppointments(appointmentRows, AppointmentStatus.CANCELLED),
+                countAppointments(appointmentRows, AppointmentStatus.NO_SHOW),
+                countPayments(paymentRows, PaymentStatus.PAID),
+                countPayments(paymentRows, PaymentStatus.PENDING),
+                sumPayments(paymentRows, PaymentStatus.PAID),
+                sumPayments(paymentRows, PaymentStatus.PENDING),
+                countPaymentsByMethod(paymentRows, PaymentMethod.CASH),
+                countPaymentsByMethod(paymentRows, PaymentMethod.CARD),
+                sumPaymentsByMethod(paymentRows, PaymentMethod.CASH),
+                sumPaymentsByMethod(paymentRows, PaymentMethod.CARD),
+                notices.findAll().stream()
+                        .filter(Notice::isActive)
+                        .filter(notice -> noticeInRange(notice, fromDate, toDate))
+                        .count(),
+                feedbackRows.isEmpty() ? BigDecimal.ZERO : BigDecimal.valueOf(
+                        feedbackRows.stream().mapToInt(Feedback::getRating).average().orElse(0)),
+                fromDate,
+                toDate,
+                doctorId,
+                appointmentStatus == null ? null : appointmentStatus.name(),
+                paymentMethod == null ? null : paymentMethod.name(),
+                paymentStatus == null ? null : paymentStatus.name(),
+                sessionType == null ? null : sessionType.name()
         );
+    }
+
+    private long countAppointments(List<Appointment> rows, AppointmentStatus status) {
+        return rows.stream().filter(item -> item.getAppointmentStatus() == status).count();
+    }
+
+    private long countPayments(List<Payment> rows, PaymentStatus status) {
+        return rows.stream().filter(item -> item.getPaymentStatus() == status).count();
+    }
+
+    private long countPaymentsByMethod(List<Payment> rows, PaymentMethod method) {
+        return rows.stream().filter(item -> item.getPaymentMethod() == method).count();
+    }
+
+    private BigDecimal sumPaymentsByMethod(List<Payment> rows, PaymentMethod method) {
+        return rows.stream().filter(item -> item.getPaymentMethod() == method)
+                .map(Payment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private boolean inRange(LocalDate value, LocalDate fromDate, LocalDate toDate) {
+        return value != null
+                && (fromDate == null || !value.isBefore(fromDate))
+                && (toDate == null || !value.isAfter(toDate));
+    }
+
+    private boolean noticeInRange(Notice notice, LocalDate fromDate, LocalDate toDate) {
+        if (fromDate == null && toDate == null) {
+            return true;
+        }
+        Instant timestamp = notice.getPublishedAt() != null
+                ? notice.getPublishedAt() : notice.getCreatedAt();
+        return timestamp != null && inRange(timestamp.atZone(SRI_LANKA_ZONE).toLocalDate(), fromDate, toDate);
     }
 
     private void validatePaymentRequest(ManagerOperationDtos.PaymentRequest request) {
