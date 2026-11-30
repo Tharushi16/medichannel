@@ -5,7 +5,10 @@ import lk.medichannel.session.entity.Session;
 import lk.medichannel.session.entity.Session.SessionStatus;
 import lk.medichannel.session.entity.Session.SessionType;
 
+import jakarta.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -13,39 +16,39 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
-
+import java.util.Optional;
 
 @Repository
 public interface SessionRepository extends JpaRepository<Session, Long> {
 
-    // Retrieve all sessions belonging to a doctor
     List<Session> findByDoctorId(Long doctorId);
 
-    // Retrieve sessions by date
     List<Session> findBySessionDate(LocalDate sessionDate);
 
-    // Retrieve sessions by status
     List<Session> findByStatus(SessionStatus status);
 
-    // Retrieve sessions by session type
     List<Session> findBySessionType(SessionType sessionType);
 
-    // Retrieve sessions belonging to a doctor on a specific date
     List<Session> findByDoctorIdAndSessionDate(
             Long doctorId,
             LocalDate sessionDate
     );
 
-    // Retrieve sessions belonging to a room on a specific date
     List<Session> findByRoomIdAndSessionDate(
             Long roomId,
             LocalDate sessionDate
     );
 
-    // Retrieve sessions by doctor and status
     List<Session> findByDoctorIdAndStatus(
             Long doctorId,
             SessionStatus status
+    );
+
+    // Lock session while processing queue operations
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM Session s WHERE s.id = :sessionId")
+    Optional<Session> findByIdForUpdate(
+            @Param("sessionId") Long sessionId
     );
 
     // Check doctor session overlap
@@ -88,7 +91,7 @@ public interface SessionRepository extends JpaRepository<Session, Long> {
             @Param("excludeSessionId") Long excludeSessionId
     );
 
-    // Retrieve available sessions for a doctor on a given date
+    // Retrieve available sessions for a doctor
     @Query("""
         SELECT s FROM Session s
         WHERE s.doctorId = :doctorId
@@ -102,22 +105,16 @@ public interface SessionRepository extends JpaRepository<Session, Long> {
             @Param("statuses") List<SessionStatus> statuses
     );
 
-    // Search sessions by date range
     List<Session> findBySessionDateBetween(
             LocalDate startDate,
             LocalDate endDate
     );
 
-    // Retrieve a session by ID
-
-
-    // Check whether a doctor has any active sessions
     boolean existsByDoctorIdAndStatusNot(
             Long doctorId,
             SessionStatus status
     );
 
-    // Check whether a room has any active sessions
     boolean existsByRoomIdAndStatusNot(
             Long roomId,
             SessionStatus status
