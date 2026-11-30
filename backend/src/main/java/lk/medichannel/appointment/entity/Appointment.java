@@ -78,7 +78,7 @@ public class Appointment {
     @Column(name = "payment_method", length = 10)
     private PaymentMethod paymentMethod;
 
-    @Column(name = "booked_at", insertable = false, updatable = false)
+    @Column(name = "booked_at", nullable = false, insertable = false, updatable = false)
     private Instant bookedAt;
 
     @Column(name = "arrived_at")

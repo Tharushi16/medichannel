@@ -2,7 +2,7 @@
 -- =============================================================
 -- MediChannel Hospital Channelling System
 -- PostgreSQL schema for IT404050 Assignment 2
--- Database: medichannel
+-- Database: medichannel_db
 -- Time zone: Asia/Colombo
 -- Run using a database owner/superuser before loading seed.sql.
 -- =============================================================
