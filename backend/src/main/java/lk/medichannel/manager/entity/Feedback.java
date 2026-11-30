@@ -38,6 +38,10 @@ public class Feedback {
     public Long getPatientId() { return patientId; }
     public Integer getRating() { return rating; }
     public String getComment() { return comment; }
+    public void setAppointmentId(Long value) { appointmentId = value; }
+    public void setPatientId(Long value) { patientId = value; }
+    public void setRating(Integer value) { rating = value; }
+    public void setComment(String value) { comment = value; }
     public boolean isApproved() { return approved; }
     public void setApproved(boolean value) { approved = value; }
     public boolean isHidden() { return hidden; }

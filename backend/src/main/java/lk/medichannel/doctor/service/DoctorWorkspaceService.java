@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.Period;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -132,7 +133,7 @@ public class DoctorWorkspaceService {
     private Integer age(Patient patient) {
         try {
             LocalDate birthDate = LocalDate.parse(crypto.decrypt(patient.getDateOfBirthEncrypted()));
-            return Period.between(birthDate, LocalDate.now()).getYears();
+            return Period.between(birthDate, LocalDate.now(ZoneOffset.UTC)).getYears();
         } catch (RuntimeException ignored) {
             return null;
         }

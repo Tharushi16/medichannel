@@ -4,28 +4,29 @@ import lk.medichannel.appointment.repository.AppointmentRepository;
 import lk.medichannel.doctor.repository.DoctorRepository;
 import lk.medichannel.manager.dto.ManagerDashboardDtos;
 import lk.medichannel.patient.PatientRepository;
+import lk.medichannel.time.TimeZoneService;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
-import java.time.ZoneId;
 
 @Service
 public class ManagerDashboardService {
 
-    private static final ZoneId SRI_LANKA_ZONE = ZoneId.of("Asia/Colombo");
-
     private final DoctorRepository doctors;
     private final PatientRepository patients;
     private final AppointmentRepository appointments;
+    private final TimeZoneService timeZones;
 
     public ManagerDashboardService(
             DoctorRepository doctors,
             PatientRepository patients,
-            AppointmentRepository appointments
+            AppointmentRepository appointments,
+            TimeZoneService timeZones
     ) {
         this.doctors = doctors;
         this.patients = patients;
         this.appointments = appointments;
+        this.timeZones = timeZones;
     }
 
     /**
@@ -34,7 +35,7 @@ public class ManagerDashboardService {
      * the displayed daily count matches the hospital's local calendar.
      */
     public ManagerDashboardDtos.Overview overview() {
-        LocalDate today = LocalDate.now(SRI_LANKA_ZONE);
+        LocalDate today = LocalDate.now(timeZones.businessZone());
 
         return new ManagerDashboardDtos.Overview(
                 doctors.count(),

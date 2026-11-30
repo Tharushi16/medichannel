@@ -18,6 +18,10 @@ public class SessionResponse {
     private LocalTime startTime;
     private LocalTime endTime;
 
+    /** Canonical UTC instants used by clients to render the slot in the logged-in user's timezone. */
+    private Instant startAt;
+    private Instant endAt;
+
     private Session.SessionType sessionType;
     private Integer maxPatients;
     private Integer minutesPerPatient;
@@ -26,6 +30,9 @@ public class SessionResponse {
     private BigDecimal consultationFee;
 
     private Session.SessionStatus status;
+
+    /** Timezone in which the hospital stores and operates this local session schedule. */
+    private String timeZone;
 
     private Integer nextAppointmentNumber;
     private Integer nowServingNumber;
@@ -84,6 +91,22 @@ public class SessionResponse {
         this.endTime = endTime;
     }
 
+    public Instant getStartAt() {
+        return startAt;
+    }
+
+    public void setStartAt(Instant startAt) {
+        this.startAt = startAt;
+    }
+
+    public Instant getEndAt() {
+        return endAt;
+    }
+
+    public void setEndAt(Instant endAt) {
+        this.endAt = endAt;
+    }
+
     public Session.SessionType getSessionType() {
         return sessionType;
     }
@@ -126,6 +149,14 @@ public class SessionResponse {
 
     public Session.SessionStatus getStatus() {
         return status;
+    }
+
+    public String getTimeZone() {
+        return timeZone;
+    }
+
+    public void setTimeZone(String value) {
+        this.timeZone = value;
     }
 
     public void setStatus(Session.SessionStatus status) {

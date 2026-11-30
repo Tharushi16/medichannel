@@ -13,6 +13,7 @@ import lk.medichannel.appointment.entity.Appointment;
 import lk.medichannel.appointment.repository.AppointmentRepository;
 import lk.medichannel.security.CurrentUser;
 import lk.medichannel.user.UserRole;
+import lk.medichannel.time.TimeZoneService;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -21,6 +22,7 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.HashMap;
@@ -33,27 +35,27 @@ import java.util.stream.Collectors;
 @Transactional
 public class SessionService {
 
-    private static final ZoneId SRI_LANKA_ZONE =
-            ZoneId.of("Asia/Colombo");
-
     private final SessionRepository sessionRepository;
     private final DoctorRepository doctorRepository;
     private final RoomRepository roomRepository;
     private final AppointmentRepository appointmentRepository;
     private final SimpMessagingTemplate messaging;
+    private final TimeZoneService timeZones;
 
     public SessionService(
             SessionRepository sessionRepository,
             DoctorRepository doctorRepository,
             RoomRepository roomRepository,
             AppointmentRepository appointmentRepository,
-            SimpMessagingTemplate messaging) {
+            SimpMessagingTemplate messaging,
+            TimeZoneService timeZones) {
 
         this.sessionRepository = sessionRepository;
         this.doctorRepository = doctorRepository;
         this.roomRepository = roomRepository;
         this.appointmentRepository = appointmentRepository;
         this.messaging = messaging;
+        this.timeZones = timeZones;
     }
 
     // Convert Session Entity into SessionResponse DTO
@@ -67,12 +69,17 @@ public class SessionService {
         response.setSessionDate(session.getSessionDate());
         response.setStartTime(session.getStartTime());
         response.setEndTime(session.getEndTime());
+        response.setStartAt(LocalDateTime.of(session.getSessionDate(), session.getStartTime())
+                .atZone(timeZones.businessZone()).toInstant());
+        response.setEndAt(LocalDateTime.of(session.getSessionDate(), session.getEndTime())
+                .atZone(timeZones.businessZone()).toInstant());
         response.setSessionType(session.getSessionType());
         response.setMaxPatients(session.getMaxPatients());
         response.setMinutesPerPatient(session.getMinutesPerPatient());
         response.setDelayMinutes(session.getDelayMinutes());
         response.setConsultationFee(session.getConsultationFee());
         response.setStatus(session.getStatus());
+        response.setTimeZone(timeZones.businessZone().getId());
         response.setNextAppointmentNumber(
                 session.getNextAppointmentNumber());
         response.setNowServingNumber(session.getNowServingNumber());
@@ -419,7 +426,7 @@ public class SessionService {
         validateTime(startTime, endTime);
 
         if (sessionDate == null ||
-                sessionDate.isBefore(LocalDate.now(SRI_LANKA_ZONE))) {
+                sessionDate.isBefore(LocalDate.now(timeZones.businessZone()))) {
 
             throw new IllegalArgumentException(
                     "Session date must be today or a future date.");
@@ -570,7 +577,7 @@ public class SessionService {
         }
 
         if (request.getSessionDate() == null ||
-                request.getSessionDate().isBefore(LocalDate.now(SRI_LANKA_ZONE))) {
+                request.getSessionDate().isBefore(LocalDate.now(timeZones.businessZone()))) {
 
             throw new IllegalArgumentException(
                     "Session date must be today or a future date.");
@@ -621,8 +628,8 @@ public class SessionService {
             LocalDate sessionDate,
             LocalTime startTime) {
 
-        if (sessionDate.equals(LocalDate.now(SRI_LANKA_ZONE))
-                && !startTime.isAfter(LocalTime.now(SRI_LANKA_ZONE))) {
+        if (sessionDate.equals(LocalDate.now(timeZones.businessZone()))
+                && !startTime.isAfter(LocalTime.now(timeZones.businessZone()))) {
             throw new IllegalArgumentException(
                     "A session starting today must have a future start time.");
         }

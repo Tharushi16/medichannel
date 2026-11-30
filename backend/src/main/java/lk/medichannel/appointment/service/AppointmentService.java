@@ -18,6 +18,7 @@ import lk.medichannel.security.CurrentUser;
 import lk.medichannel.session.entity.Session;
 import lk.medichannel.session.entity.Session.SessionStatus;
 import lk.medichannel.session.repository.SessionRepository;
+import lk.medichannel.time.TimeZoneService;
 import lk.medichannel.user.UserRole;
 
 import org.springframework.stereotype.Service;
@@ -35,9 +36,6 @@ import java.util.stream.Collectors;
 @Service
 public class AppointmentService {
 
-    private static final ZoneId SRI_LANKA_ZONE =
-            ZoneId.of("Asia/Colombo");
-
     private static final List<Appointment.AppointmentStatus> ACTIVE_STATUSES =
             List.of(
                     Appointment.AppointmentStatus.BOOKED,
@@ -50,6 +48,7 @@ public class AppointmentService {
     private final PatientRepository patientRepository;
     private final CryptoService cryptoService;
     private final DoctorRepository doctorRepository;
+    private final TimeZoneService timeZones;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -59,13 +58,15 @@ public class AppointmentService {
             SessionRepository sessionRepository,
             PatientRepository patientRepository,
             CryptoService cryptoService,
-            DoctorRepository doctorRepository
+            DoctorRepository doctorRepository,
+            TimeZoneService timeZones
     ) {
         this.appointmentRepository = appointmentRepository;
         this.sessionRepository = sessionRepository;
         this.patientRepository = patientRepository;
         this.cryptoService = cryptoService;
         this.doctorRepository = doctorRepository;
+        this.timeZones = timeZones;
     }
 
     // ---------------------------------------------------------
@@ -209,7 +210,7 @@ public class AppointmentService {
                 sessionStart.plusMinutes(waitingMinutes);
 
         return estimatedDateTime
-                .atZone(SRI_LANKA_ZONE)
+                .atZone(timeZones.businessZone())
                 .toInstant();
     }
 
@@ -516,7 +517,7 @@ public class AppointmentService {
     private Instant sessionStart(Session session) {
         return session.getSessionDate()
                 .atTime(session.getStartTime())
-                .atZone(SRI_LANKA_ZONE)
+                .atZone(timeZones.businessZone())
                 .toInstant();
     }
 

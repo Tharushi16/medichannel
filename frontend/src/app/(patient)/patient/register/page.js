@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { registrationSchema, validateForm } from "../../../../lib/validation/schemas";
@@ -7,6 +7,12 @@ import { registrationSchema, validateForm } from "../../../../lib/validation/sch
 function validateRegistrationForm(values) {
   return validateForm(registrationSchema, values);
 }
+
+const COMMON_TIME_ZONES = [
+  "Asia/Colombo", "Asia/Kolkata", "Asia/Dubai", "Asia/Singapore",
+  "Europe/London", "Europe/Berlin", "America/New_York",
+  "America/Los_Angeles", "Australia/Sydney", "UTC"
+];
 
 export default function PatientRegistrationPage() {
   const router = useRouter();
@@ -19,9 +25,21 @@ export default function PatientRegistrationPage() {
     phoneNumber: "",
     dateOfBirth: "",
     address: "",
+    timeZone: "UTC",
     password: "",
     confirmPassword: "",
   });
+  const [timeZoneOptions, setTimeZoneOptions] = useState(COMMON_TIME_ZONES);
+
+  useEffect(() => {
+    // Prefer the browser's IANA timezone while retaining a selectable fallback
+    // for browsers that do not expose a timezone preference.
+    const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (browserZone) {
+      setFormValues((current) => ({ ...current, timeZone: browserZone }));
+      setTimeZoneOptions((current) => current.includes(browserZone) ? current : [browserZone, ...current]);
+    }
+  }, []);
 
   const [fieldErrors, setFieldErrors] = useState({});
   const [touched, setTouched] = useState({});
@@ -55,6 +73,7 @@ export default function PatientRegistrationPage() {
       phoneNumber: true,
       dateOfBirth: true,
       address: true,
+      timeZone: true,
       password: true,
       confirmPassword: true,
     };
@@ -80,6 +99,7 @@ export default function PatientRegistrationPage() {
           dateOfBirth: formValues.dateOfBirth,
           email: formValues.email,
           address: formValues.address,
+          timeZone: formValues.timeZone,
           password: formValues.password
         })
       });
@@ -447,6 +467,33 @@ export default function PatientRegistrationPage() {
                   <p className="mt-1 text-xs font-medium text-rose-600">
                     • {fieldErrors.address}
                   </p>
+                )}
+              </div>
+
+              {/* TIMEZONE * */}
+              <div>
+                <label
+                  htmlFor="reg-time-zone"
+                  className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5"
+                >
+                  TIMEZONE *
+                </label>
+                <select
+                  id="reg-time-zone"
+                  value={formValues.timeZone}
+                  onBlur={() => handleBlur("timeZone")}
+                  onChange={(event) => handleChange("timeZone", event.target.value)}
+                  className={`w-full px-4 py-2.5 rounded-xl border bg-white text-sm text-slate-800 focus:outline-none focus:border-teal-600 transition ${
+                    touched.timeZone && fieldErrors.timeZone
+                      ? "border-rose-400 bg-rose-50/30"
+                      : "border-slate-200"
+                  }`}
+                >
+                  {timeZoneOptions.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+                </select>
+                <p className="mt-1 text-xs text-slate-500">Appointment times will be shown in this timezone.</p>
+                {touched.timeZone && fieldErrors.timeZone && (
+                  <p className="mt-1 text-xs font-medium text-rose-600">• {fieldErrors.timeZone}</p>
                 )}
               </div>
 

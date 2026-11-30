@@ -10,6 +10,7 @@ import lk.medichannel.patient.Patient;
 import lk.medichannel.patient.PatientRepository;
 import lk.medichannel.security.CurrentUser;
 import lk.medichannel.security.JwtService;
+import lk.medichannel.time.TimeZoneService;
 import lk.medichannel.user.User;
 import lk.medichannel.user.UserRepository;
 import lk.medichannel.user.UserRole;
@@ -35,6 +36,7 @@ public class AuthService {
  private final PasswordEncoder passwords;
  private final JwtService jwt;
  private final AuditService audit;
+ private final TimeZoneService timeZones;
 
  private final String cookieName;
  private final boolean secure;
@@ -48,6 +50,7 @@ public class AuthService {
          PasswordEncoder passwords,
          JwtService jwt,
          AuditService audit,
+         TimeZoneService timeZones,
          @Value("${app.auth.cookie-name:medichannel_token}")
          String cookieName,
          @Value("${app.auth.secure-cookie:false}")
@@ -63,6 +66,7 @@ public class AuthService {
   this.passwords = passwords;
   this.jwt = jwt;
   this.audit = audit;
+  this.timeZones = timeZones;
   this.cookieName = cookieName;
   this.secure = secure;
   this.lockThreshold = lockThreshold;
@@ -86,6 +90,8 @@ public class AuthService {
   String nic = request.nic()
           .trim()
           .toUpperCase(Locale.ROOT);
+
+  String timeZone = timeZones.validateUserZone(request.timeZone());
 
   String emailHash = crypto.hmac(email);
   String nicHash = crypto.hmac(nic);
@@ -124,6 +130,7 @@ public class AuthService {
   user.setActive(true);
   user.setFailedLoginAttempts(0);
   user.setPasswordChangeRequired(false);
+  user.setTimeZone(timeZone);
 
   users.saveAndFlush(user);
 
@@ -384,7 +391,8 @@ public class AuthService {
           user.getRole(),
           user.isActive(),
           user.isPasswordChangeRequired(),
-          user.getCreatedAt()
+          user.getCreatedAt(),
+          user.getTimeZone()
   );
  }
 
