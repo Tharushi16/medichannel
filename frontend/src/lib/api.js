@@ -28,7 +28,12 @@ export function userApiError(error, fallback = "We could not complete that reque
   if (error.status === 0 || /failed to fetch|network/i.test(raw)) {
     return "Unable to connect to MediChannel. Please check your connection and try again.";
   }
-  if (error.status === 400) return "Please check the highlighted fields and try again.";
+  if (error.status === 400) {
+    if (/decrypt|encrypted|ciphertext|stored data/i.test(raw)) {
+      return "Some stored data could not be read. Please contact support or repair the local seed data.";
+    }
+    return "Please check the highlighted fields and try again.";
+  }
   return raw || fallback;
 }
 
@@ -46,11 +51,18 @@ export async function apiFetch(path, init = {}) {
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
-    throw new ApiError(
+    const apiError = new ApiError(
       error.message || `Request failed (${response.status})`,
       response.status,
-      error
+      { ...error, path }
     );
+    if (process.env.NODE_ENV !== "production") {
+      // Warnings are visible in DevTools without triggering the Next.js error
+      // overlay. Include the endpoint and status so failed requests are easy
+      // to match with the backend log.
+      console.warn(`[MediChannel API] ${path} -> ${response.status}: ${apiError.message}`, error);
+    }
+    throw apiError;
   }
 
   if (response.status === 204) {

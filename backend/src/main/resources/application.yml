@@ -2,6 +2,12 @@ server:
   port: ${SERVER_PORT:8080}
   forward-headers-strategy: framework
 
+logging:
+  file:
+    name: ${LOG_FILE:logs/medichannel-backend.log}
+  level:
+    lk.medichannel: INFO
+
 spring:
   application:
     name: medichannel-api
