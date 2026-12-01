@@ -12,11 +12,11 @@ const patientMenu = [
   },
   {
     title: "Book appointment",
-    path: "patient/appointments/book_appointment",
+    path: "/patient/appointments/book_appointment",
   },
   {
     title: "Appointments & history",
-    path: "/patient/appointments/appointment_history",
+    path: "/patient/appointments/appointments_history",
   },
   {
     title: "Live queue",

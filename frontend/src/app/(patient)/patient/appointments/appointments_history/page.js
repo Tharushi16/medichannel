@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import PatientShell, { usePatientTimeZone } from "../../../../../components/layout/PatientShell";
+import { usePatientTimeZone } from "../../../../../components/layout/PatientShell";
 import { apiFetch, userApiError } from "../../../../../lib/api";
 import { decoratePatientAppointment, readableStatus, formatPatientDate, formatSessionRange } from "../../../../../lib/patient";
 
@@ -75,7 +75,7 @@ export default function AppointmentsHistoryPage() {
     }
   }
 
-  return <PatientShell title="Appointments & history" subtitle="Your appointments are loaded directly from the MediChannel database.">
+  return <section className="mx-auto max-w-6xl"><header className="mb-6"><p className="text-sm font-semibold uppercase tracking-widest text-teal-700">MediChannel / Patient</p><h1 className="mt-2 text-3xl font-semibold">Appointments &amp; history</h1><p className="mt-1 text-slate-500">Your appointments are loaded directly from the MediChannel database.</p></header>
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       {error && <p className="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
       <div className="mb-5 flex flex-wrap gap-2">{FILTERS.map((value) => <button key={value} type="button" onClick={() => setFilter(value)} className={`rounded-lg px-3 py-2 text-sm ${filter === value ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-700"}`}>{value === "ALL" ? "All" : value.replace("_", " ")}</button>)}</div>
@@ -85,9 +85,9 @@ export default function AppointmentsHistoryPage() {
         <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-semibold">{item.doctor?.fullName || `Doctor #${item.session?.doctorId || "—"}`}</h2><p className="text-sm text-slate-500">{item.doctor?.specialisationName || ""} · Appointment #{item.appointmentNumber}</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold">{readableStatus(item.appointmentStatus)}</span></div>
         <p className="mt-3 text-sm text-slate-600">{item.session ? `${formatSessionRange(item.session, timeZone)} · ${item.session.sessionType}` : "Session details unavailable"}</p>
         <p className="mt-1 text-sm text-slate-500">Estimated time: {formatPatientDate(item.estimatedAt, { dateStyle: "medium", timeStyle: "short" }, timeZone)} · Payment: {readableStatus(item.paymentStatus)}</p>
-        <div className="mt-4 flex flex-wrap gap-2">{item.appointmentStatus === "BOOKED" && <button type="button" onClick={() => cancelAppointment(item.id)} disabled={busyId === item.id} className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 disabled:opacity-50">{busyId === item.id ? "Cancelling..." : "Cancel appointment"}</button>}{item.appointmentStatus === "COMPLETED" && <button type="button" onClick={() => openSummary(item.id)} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-white">View consultation summary</button>}{item.session?.sessionType === "ONLINE" && ["BOOKED", "ARRIVED", "IN_CONSULTATION"].includes(item.appointmentStatus) && <Link href={`/patient/online_consult?appointmentId=${item.id}`} className="rounded-lg bg-teal-700 px-3 py-2 text-sm font-semibold text-white">Open online consultation</Link>}</div>
+        <div className="mt-4 flex flex-wrap gap-2">{item.appointmentStatus === "BOOKED" && item.paymentStatus === "PENDING" && <button type="button" onClick={() => cancelAppointment(item.id)} disabled={busyId === item.id} className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 disabled:opacity-50">{busyId === item.id ? "Cancelling..." : "Cancel appointment"}</button>}{item.appointmentStatus === "BOOKED" && item.paymentStatus !== "PENDING" && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Paid appointments require staff cancellation/refund handling.</p>}{item.appointmentStatus === "COMPLETED" && <button type="button" onClick={() => openSummary(item.id)} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-white">View consultation summary</button>}{item.session?.sessionType === "ONLINE" && ["BOOKED", "ARRIVED", "IN_CONSULTATION"].includes(item.appointmentStatus) && <Link href={`/patient/online_consult?appointmentId=${item.id}`} className="rounded-lg bg-teal-700 px-3 py-2 text-sm font-semibold text-white">Open online consultation</Link>}</div>
       </article>)}</div>
     </section>
     {summary && <section className="mt-5 rounded-2xl border border-teal-200 bg-teal-50 p-5"><div className="flex justify-between gap-3"><h2 className="text-lg font-semibold">Consultation summary</h2><button type="button" onClick={() => setSummary(null)} className="text-sm text-teal-800">Close</button></div><dl className="mt-4 grid gap-4 md:grid-cols-2">{[["Diagnosis", summary.diagnosisSummary], ["Advice", summary.advice], ["Consultation notes", summary.consultationNotes]].map(([label, value]) => <div key={label}><dt className="text-sm font-semibold text-slate-700">{label}</dt><dd className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{value || "Not recorded"}</dd></div>)}<div><dt className="text-sm font-semibold text-slate-700">Prescriptions</dt><dd><PrescriptionList prescriptions={summary.prescriptions} legacyPrescription={summary.prescription} /></dd></div></dl></section>}
-  </PatientShell>;
+  </section>;
 }
