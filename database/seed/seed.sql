@@ -8,7 +8,7 @@
 -- =============================================================
 
 BEGIN;
-SET TIME ZONE 'Asia/Colombo';
+SET TIME ZONE 'UTC';
 
 INSERT INTO users (id, full_name_ciphertext, email_ciphertext, email_lookup_hash,
                    password_hash, role, active, password_change_required)

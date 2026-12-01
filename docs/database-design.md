@@ -13,7 +13,7 @@ The database was designed with referential integrity, data consistency, security
 | Database Management System | PostgreSQL |
 | Database Administration Tool | pgAdmin |
 | Database Name | medichannel_db |
-| Database Timezone | Asia/Colombo |
+| Canonical Database Timezone | UTC |
 | Database Design | Relational Database Model |
 | SQL Script | database/schema.sql |
 
@@ -108,9 +108,7 @@ Unique indexes also enforce important business rules, including preventing multi
 
 ## 8. Timezone Management
 
-The database timezone is configured as Asia/Colombo.
-
-Timestamp fields use PostgreSQL TIMESTAMPTZ where appropriate to support timezone-aware date and time storage.
+UTC is the canonical timezone for persistence and server-side time calculations. PostgreSQL `TIMESTAMPTZ` columns store instants, while the application converts those instants to the authenticated user's IANA timezone for display. Each user may select a timezone such as `Europe/London` or `Asia/Colombo`; that preference does not change the stored instant or hospital scheduling rules.
 
 ## 9. Seed Data
 
