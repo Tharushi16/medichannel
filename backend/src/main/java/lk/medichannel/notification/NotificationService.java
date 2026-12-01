@@ -3,10 +3,13 @@ package lk.medichannel.notification;
 import lk.medichannel.security.CurrentUser;
 import lk.medichannel.user.UserRole;
 import lk.medichannel.user.UserRepository;
+import lk.medichannel.websocket.service.NotificationWebSocketService;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 
@@ -15,10 +18,13 @@ import java.util.List;
 public class NotificationService {
     private final NotificationRepository notifications;
     private final UserRepository users;
+    private final NotificationWebSocketService webSocket;
 
-    public NotificationService(NotificationRepository notifications, UserRepository users) {
+    public NotificationService(NotificationRepository notifications, UserRepository users,
+                               NotificationWebSocketService webSocket) {
         this.notifications = notifications;
         this.users = users;
+        this.webSocket = webSocket;
     }
 
     public void notifyRole(UserRole role, String type, String title, String message) {
@@ -29,15 +35,36 @@ public class NotificationService {
     public void notifyRole(UserRole role, String type, String title, String message,
                            String referenceType, Long referenceId) {
         users.findAllByRoleAndActiveTrue(role).forEach(user -> {
-            Notification notification = new Notification();
-            notification.setUserId(user.getId());
-            notification.setNotificationType(type);
-            notification.setTitle(title);
-            notification.setMessage(message);
-            notification.setReferenceType(referenceType);
-            notification.setReferenceId(referenceId);
-            notifications.save(notification);
+            notifyUser(user.getId(), type, title, message, referenceType, referenceId);
         });
+    }
+
+    /** Persists a user notification and publishes the same record over WebSocket. */
+    @Transactional
+    public NotificationDtos.Response notifyUser(Long userId, String type, String title, String message,
+                                                String referenceType, Long referenceId) {
+        Notification notification = new Notification();
+        notification.setUserId(userId);
+        notification.setNotificationType(type);
+        notification.setTitle(title);
+        notification.setMessage(message);
+        notification.setReferenceType(referenceType);
+        notification.setReferenceId(referenceId);
+
+        Notification saved = notifications.saveAndFlush(notification);
+        NotificationDtos.Response response = response(saved);
+        // Do not publish an event for a transaction that later rolls back.
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    webSocket.sendNotificationToUser(userId, response);
+                }
+            });
+        } else {
+            webSocket.sendNotificationToUser(userId, response);
+        }
+        return response;
     }
 
     @Transactional(readOnly = true)

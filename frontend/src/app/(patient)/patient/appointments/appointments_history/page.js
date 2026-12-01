@@ -1,114 +1,12 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import "./appointments_history.css";
+import PatientShell, { usePatientTimeZone } from "../../../../../components/layout/PatientShell";
+import { apiFetch, userApiError } from "../../../../../lib/api";
+import { decoratePatientAppointment, readableStatus, formatPatientDate, formatSessionRange } from "../../../../../lib/patient";
 
-const INITIAL_BOOKINGS = [
-  {
-    id: "APT-8841",
-    token: "Token #12",
-    ref: "REF-8841-NC",
-    status: "In Queue",
-    category: "Upcoming",
-    paymentLabel: "Payment: Paid (LKR 3,850)",
-    doctor: "Dr. Ananya Perera",
-    speciality: "Cardiology",
-    dateLine:
-      "Date: 2026-11-19 (09:00 AM - 12:00 PM) • Est. Time: 11:12 AM • Mode: PHYSICAL",
-    reason:
-      "Reason: Routine annual cardiac checkup and mild palpitations after exercise.",
-    actions: ["cancel"],
-    summary: {
-      branch: "Colombo Main Hospital · Suite 204, Wing A",
-      notes: "Fasting lipid panel and resting ECG ordered prior to consultation.",
-    },
-  },
-  {
-    id: "APT-9012",
-    token: "Token #07",
-    ref: "REF-9012-NC",
-    status: "Confirmed",
-    category: "Upcoming",
-    paymentLabel: "Payment: Paid (LKR 3,150)",
-    doctor: "Dr. Kavindi Jayawardena",
-    speciality: "Dermatology",
-    dateLine:
-      "Date: 2026-11-20 (10:00 AM - 01:00 PM) • Est. Time: 11:00 AM • Mode: ONLINE",
-    reason:
-      "Reason: Follow-up on seasonal skin rash and topical treatment response.",
-    actions: ["online", "cancel"],
-    summary: {
-      branch: "NovaCare Encrypted Telehealth Suite",
-      notes:
-        "Keep recent daylight photos of affected areas ready for video review.",
-    },
-  },
-  {
-    id: "APT-7410",
-    token: "Token #05",
-    ref: "REF-7410-NC",
-    status: "Completed",
-    category: "Completed",
-    paymentLabel: "Payment: Paid (LKR 2,550)",
-    doctor: "Dr. Meera Subramanian",
-    speciality: "General Medicine",
-    dateLine:
-      "Date: 2026-11-05 (05:00 PM - 08:00 PM) • Est. Time: 05:40 PM • Mode: ONLINE",
-    reason:
-      "Reason: Persistent fatigue, vitamin D deficiency review, and general blood panel.",
-    actions: ["summary"],
-    summary: {
-      diagnosis:
-        "Mild Vitamin D insufficiency; CBC & thyroid panel within normal limits.",
-      prescription:
-        "Cholecalciferol 2000 IU once daily for 8 weeks; repeat CBC in 3 months.",
-    },
-  },
-  {
-    id: "APT-6923",
-    token: "Token #09",
-    ref: "REF-6923-NC",
-    status: "Completed",
-    category: "Completed",
-    paymentLabel: "Payment: Paid (LKR 3,550)",
-    doctor: "Dr. Tharindu Wickramasinghe",
-    speciality: "Orthopedics",
-    dateLine:
-      "Date: 2026-10-24 (03:00 PM - 06:00 PM) • Est. Time: 05:00 PM • Mode: PHYSICAL",
-    reason:
-      "Reason: Right knee discomfort after running and mobility assessment.",
-    actions: ["summary"],
-    summary: {
-      diagnosis:
-        "Mild patellofemoral strain; no ligament instability.",
-      prescription:
-        "Quadriceps strengthening physiotherapy protocol; ice & NSAID PRN.",
-    },
-  },
-];
-
-const FILTERS = ["All", "Upcoming", "Completed", "Cancelled"];
-
-const PORTAL_TABS = [
-  { label: "Overview", href: "/patient/overview" },
-  {
-    label: "Appointments & History",
-    href: "/patient/appointments/appointments_history",
-  },
-  { label: "Live Queue Tracker", href: "/patient/queue" },
-  { label: "My Profile", href: "/patient/profile" },
-  { label: "Feedback & Alerts", href: "/patient/feedback" },
-];
-
-function MediChannelLogo() {
-  return (
-    <div className="appts-footer-logo">
-      <div className="appts-footer-logo-badge">♥</div>
-      <span className="appts-footer-brand-name">MediChannel</span>
-    </div>
-  );
-}
+const FILTERS = ["ALL", "UPCOMING", "COMPLETED", "CANCELLED"];
 
 function PrescriptionList({ prescriptions, legacyPrescription }) {
   if (prescriptions?.length) {
@@ -119,42 +17,61 @@ function PrescriptionList({ prescriptions, legacyPrescription }) {
 
 /** Loads the patient's persisted appointment history and decorates it with public session details. */
 export default function AppointmentsHistoryPage() {
-  const [bookings, setBookings] = useState(INITIAL_BOOKINGS);
-  const [activeFilter, setActiveFilter] = useState("All");
-  const [selectedSummary, setSelectedSummary] = useState(null);
+  const [appointments, setAppointments] = useState([]);
+  const [sessions, setSessions] = useState([]);
+  const [doctors, setDoctors] = useState([]);
+  const [filter, setFilter] = useState("ALL");
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState(null);
+  const [error, setError] = useState("");
+  const [summary, setSummary] = useState(null);
+  const timeZone = usePatientTimeZone();
 
-  const visibleBookings = useMemo(() => {
-    if (activeFilter === "All") return bookings;
-    return bookings.filter((b) => b.category === activeFilter);
-  }, [bookings, activeFilter]);
+  /** Refreshes the appointment list after initial load and after a cancellation. */
+  async function loadHistory() {
+    setError("");
+    try {
+      const [items, allSessions, publicDoctors] = await Promise.all([
+        apiFetch("/appointments/mine"),
+        apiFetch("/sessions"),
+        apiFetch("/doctors/public")
+      ]);
+      setAppointments(items);
+      setSessions(allSessions);
+      setDoctors(publicDoctors);
+    } catch (requestError) {
+      setError(userApiError(requestError, "Unable to load your appointments."));
+    } finally {
+      setLoading(false);
+    }
+  }
 
-  const handleCancelBooking = (id) => {
-    setBookings((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              status: "Cancelled",
-              category: "Cancelled",
-              actions: [],
-            }
-          : item
-      )
-    );
-  };
+  useEffect(() => { loadHistory(); }, []);
 
-  const getStatusClass = (status) => {
-    switch (status) {
-      case "In Queue":
-        return "in-queue";
-      case "Confirmed":
-        return "confirmed";
-      case "Completed":
-        return "completed";
-      case "Cancelled":
-        return "cancelled";
-      default:
-        return "";
+  const rows = useMemo(() => appointments.map((item) => decoratePatientAppointment(item, sessions, doctors)), [appointments, sessions, doctors]);
+  const visibleRows = rows.filter((item) => filter === "ALL" || (filter === "UPCOMING" ? ["BOOKED", "ARRIVED", "IN_CONSULTATION"].includes(item.appointmentStatus) : item.appointmentStatus === filter));
+
+  /** Cancels only the selected unpaid appointment through the backend rule checks. */
+  async function cancelAppointment(id) {
+    setBusyId(id);
+    setError("");
+    try {
+      await apiFetch(`/appointments/${id}/cancel`, { method: "PATCH" });
+      await loadHistory();
+    } catch (requestError) {
+      setError(userApiError(requestError, "Unable to cancel this appointment."));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  /** Opens a completed consultation record through the patient ownership-protected endpoint. */
+  async function openSummary(appointmentId) {
+    setError("");
+    try {
+      setSummary(await apiFetch(`/consultations/appointment/${appointmentId}`));
+    } catch (requestError) {
+      setError(userApiError(requestError, "The consultation summary is not available yet."));
     }
   }
 

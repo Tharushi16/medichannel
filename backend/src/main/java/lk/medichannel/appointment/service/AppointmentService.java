@@ -22,8 +22,7 @@ import lk.medichannel.session.repository.SessionRepository;
 import lk.medichannel.time.TimeZoneService;
 import lk.medichannel.user.UserRole;
 
-import lk.medichannel.notification.dto.NotificationDTO;
-import lk.medichannel.notification.service.NotificationService;
+import lk.medichannel.notification.NotificationService;
 
 import org.springframework.stereotype.Service;
 import org.springframework.security.access.AccessDeniedException;
@@ -584,17 +583,8 @@ public class AppointmentService {
                         )
                 );
 
-        NotificationDTO notificationDTO = new NotificationDTO(
-                null,
-                userId,
-                title,
-                message,
-                notificationType,
-                false,
-                null
-        );
-
-        notificationService.createNotification(notificationDTO);
+        notificationService.notifyUser(userId, notificationType, title, message,
+                "APPOINTMENT", appointment.getId());
     }
 
     // ---------------------------------------------------------
