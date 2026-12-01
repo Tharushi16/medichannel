@@ -9,11 +9,13 @@ import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.CacheControl;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.time.Duration;
 
 @RestController
 @RequestMapping("/api/specialisations")
@@ -63,7 +65,9 @@ public class SpecialisationController {
         List<Specialisation> specialisations =
                 specialisationService.getAllSpecialisations();
 
-        return ResponseEntity.ok(specialisations);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePublic())
+                .body(specialisations);
     }
 
     // 4. Retrieve Specialisation by ID

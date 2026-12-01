@@ -20,6 +20,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 @RestController
 @RequestMapping("/api/manager")
@@ -39,6 +42,13 @@ public class ManagerOperationsController {
     @GetMapping("/payments")
     public List<ManagerOperationDtos.PaymentResponse> payments() { return operations.listPayments(); }
 
+    @GetMapping("/payments/page")
+    public Page<ManagerOperationDtos.PaymentResponse> paymentsPage(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "25") int size) {
+        return operations.listPayments(PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 100)));
+    }
+
     @PostMapping("/payments")
     @ResponseStatus(HttpStatus.CREATED)
     public ManagerOperationDtos.PaymentResponse createPayment(
@@ -57,6 +67,13 @@ public class ManagerOperationsController {
 
     @GetMapping("/notices")
     public List<ManagerOperationDtos.NoticeResponse> notices() { return operations.listNotices(); }
+
+    @GetMapping("/notices/page")
+    public Page<ManagerOperationDtos.NoticeResponse> noticesPage(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "25") int size) {
+        return operations.listNotices(PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 100)));
+    }
 
     @PostMapping("/notices")
     @ResponseStatus(HttpStatus.CREATED)
@@ -80,6 +97,13 @@ public class ManagerOperationsController {
     @GetMapping("/feedback")
     public List<ManagerOperationDtos.FeedbackResponse> feedback() { return operations.listFeedback(); }
 
+    @GetMapping("/feedback/page")
+    public Page<ManagerOperationDtos.FeedbackResponse> feedbackPage(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "25") int size) {
+        return operations.listFeedback(PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 100)));
+    }
+
     @PatchMapping("/feedback/{id}")
     public ManagerOperationDtos.FeedbackResponse updateFeedback(
             @Positive @PathVariable Long id,
@@ -88,13 +112,34 @@ public class ManagerOperationsController {
         return operations.updateFeedback(id, approved, hidden);
     }
 
+    @DeleteMapping("/feedback/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteFeedback(@Positive @PathVariable Long id) {
+        operations.deleteFeedback(id);
+    }
+
     @GetMapping("/patients")
     public List<ManagerOperationDtos.PatientOption> patients() { return operations.listPatients(); }
+
+    @GetMapping("/patients/page")
+    public Page<ManagerOperationDtos.PatientOption> patientsPage(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "25") int size) {
+        return operations.listPatients(PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 100)));
+    }
 
     @GetMapping("/appointments")
     public List<ManagerOperationDtos.AppointmentRow> appointments(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return operations.appointments(date);
+    }
+
+    @GetMapping("/appointments/page")
+    public Page<ManagerOperationDtos.AppointmentRow> appointmentsPage(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "25") int size) {
+        return operations.appointments(date, PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 100)));
     }
 
     @PatchMapping("/appointments/{id}/status")

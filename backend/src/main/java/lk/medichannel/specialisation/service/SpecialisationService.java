@@ -5,6 +5,8 @@ import lk.medichannel.specialisation.entity.Specialisation;
 import lk.medichannel.specialisation.repository.SpecialisationRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.stereotype.Service;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 
 import java.util.List;
 
@@ -19,6 +21,7 @@ public class SpecialisationService {
     }
 
     // 1. Create Specialisation
+    @CacheEvict(value = "specialisations", allEntries = true)
     public Specialisation createSpecialisation(Specialisation specialisation) {
 
         if (specialisation.getName() == null ||
@@ -39,6 +42,7 @@ public class SpecialisationService {
     }
 
     // 2. Update Specialisation
+    @CacheEvict(value = "specialisations", allEntries = true)
     public Specialisation updateSpecialisation(Long id,
                                                Specialisation updatedSpecialisation) {
 
@@ -71,6 +75,7 @@ public class SpecialisationService {
     }
 
     // 3. Retrieve All Specialisations
+    @Cacheable("specialisations")
     public List<Specialisation> getAllSpecialisations() {
 
         return specialisationRepository.findAll();

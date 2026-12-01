@@ -479,7 +479,7 @@ public class AppointmentService {
                     "The session must be in progress before consultation starts.");
         }
 
-        if (!isValidStatusTransition(currentStatus, newStatus)) {
+        if (!isValidStatusTransition(currentStatus, newStatus, session.getSessionType())) {
             throw new IllegalStateException(
                     "Invalid appointment status transition: "
                             + currentStatus + " -> " + newStatus
@@ -495,16 +495,27 @@ public class AppointmentService {
         Appointment updatedAppointment =
                 appointmentRepository.saveAndFlush(appointment);
 
-        // Send status update notification
-        sendAppointmentNotification(
-                updatedAppointment,
-                "Appointment Status Updated",
-                "Your appointment status has changed to: "
-                        + updatedAppointment.getAppointmentStatus()
-                        + ". Appointment Number: "
-                        + updatedAppointment.getAppointmentNumber(),
-                "APPOINTMENT_STATUS_CHANGED"
-        );
+        // Consultation start is a distinct patient event. Keeping it separate
+        // from the generic status update lets the patient portal show a clear
+        // action message when the doctor opens the consultation.
+        if (newStatus == Appointment.AppointmentStatus.IN_CONSULTATION) {
+            sendAppointmentNotification(
+                    updatedAppointment,
+                    "Consultation started",
+                    "Your doctor has started your consultation. You may now enter the secure consultation room.",
+                    "CONSULTATION_STARTED"
+            );
+        } else {
+            sendAppointmentNotification(
+                    updatedAppointment,
+                    "Appointment Status Updated",
+                    "Your appointment status has changed to: "
+                            + updatedAppointment.getAppointmentStatus()
+                            + ". Appointment Number: "
+                            + updatedAppointment.getAppointmentNumber(),
+                    "APPOINTMENT_STATUS_CHANGED"
+            );
+        }
 
         return convertToResponse(updatedAppointment);
     }
@@ -515,7 +526,8 @@ public class AppointmentService {
 
     private boolean isValidStatusTransition(
             Appointment.AppointmentStatus currentStatus,
-            Appointment.AppointmentStatus newStatus
+            Appointment.AppointmentStatus newStatus,
+            Session.SessionType sessionType
     ) {
 
         if (currentStatus == newStatus) {
@@ -526,7 +538,12 @@ public class AppointmentService {
 
             case BOOKED ->
                     newStatus == Appointment.AppointmentStatus.ARRIVED
-                            || newStatus == Appointment.AppointmentStatus.NO_SHOW;
+                            || newStatus == Appointment.AppointmentStatus.NO_SHOW
+                            // Online patients do not have a physical arrival step;
+                            // once the session is IN_PROGRESS, the doctor can start
+                            // the consultation directly from BOOKED.
+                            || (sessionType == Session.SessionType.ONLINE
+                            && newStatus == Appointment.AppointmentStatus.IN_CONSULTATION);
 
             case ARRIVED ->
                     newStatus == Appointment.AppointmentStatus.IN_CONSULTATION

@@ -95,7 +95,7 @@ export default function DoctorSessionsPage() {
                 <td><span className={`session-status ${String(appointment.status).toLowerCase().replaceAll("_", "-")}`}>{labelStatus(appointment.status)}</span></td>
                 <td className="session-actions">
                   {(appointment.status === "BOOKED" || appointment.status === "ARRIVED") && <button className="noshow-button" disabled={busy === `appointment-${appointment.id}-NO_SHOW`} onClick={() => updateAppointment(appointment.id, "NO_SHOW")}>No-show</button>}
-                  {appointment.status === "ARRIVED" && <button className="start-button" disabled={busy === `appointment-${appointment.id}-IN_CONSULTATION`} onClick={() => updateAppointment(appointment.id, "IN_CONSULTATION")}>Start Consultation</button>}
+                  {(appointment.status === "ARRIVED" || (appointment.status === "BOOKED" && session.sessionType === "ONLINE")) && <button className="start-button" disabled={busy === `appointment-${appointment.id}-IN_CONSULTATION`} onClick={() => updateAppointment(appointment.id, "IN_CONSULTATION")}>Start Consultation</button>}
                   {appointment.status === "IN_CONSULTATION" && <Link className="start-button" href={`/doctor/consultations?appointmentId=${appointment.id}`}>Open Record</Link>}
                   {appointment.status === "COMPLETED" && <span className="finished-text">Completed</span>}
                   {appointment.status === "NO_SHOW" && <span className="finished-text">No-show recorded</span>}
