@@ -31,6 +31,7 @@ const emptyReport = {
   cardRevenue: 0,
   activeNotices: 0,
   averageRating: 0,
+  currentCashBalance: 0,
 };
 
 export default function ReportsPage() {
@@ -115,6 +116,7 @@ export default function ReportsPage() {
             <div><span>Pending revenue</span><strong>{loading ? "—" : amount(report.pendingRevenue)}</strong></div>
             <div><span>Active notices</span><strong>{loading ? "—" : report.activeNotices}</strong></div>
             <div><span>Average rating</span><strong>{loading ? "—" : `${Number(report.averageRating || 0).toFixed(1)} / 5`}</strong></div>
+            <div><span>Current cash balance</span><strong>{loading ? "—" : amount(report.currentCashBalance)}</strong></div>
           </div>
 
           <div className="reports-payment-breakdown">

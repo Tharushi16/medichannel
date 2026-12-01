@@ -108,10 +108,12 @@ public class AdminUserController {
  ) {
 
   if (request.role() != UserRole.DOCTOR
-          && request.role() != UserRole.MANAGER) {
+          && request.role() != UserRole.MANAGER
+          && request.role() != UserRole.CASHIER
+          && request.role() != UserRole.PHARMACY) {
 
    throw new IllegalArgumentException(
-           "Only DOCTOR or MANAGER accounts can be created"
+           "Only DOCTOR, MANAGER, CASHIER or PHARMACY accounts can be created"
    );
   }
 

@@ -4,6 +4,8 @@ const roleRoutes = [
   { prefix: "/admin", roles: ["ADMIN"] },
   { prefix: "/manager", roles: ["MANAGER"] },
   { prefix: "/doctor", roles: ["DOCTOR"] },
+  { prefix: "/cashier", roles: ["CASHIER"] },
+  { prefix: "/pharmacy", roles: ["PHARMACY"] },
   { prefix: "/patient", roles: ["CUSTOMER"] }
 ];
 
@@ -70,5 +72,5 @@ export async function middleware(request) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/manager/:path*", "/doctor/:path*", "/patient/:path*"]
+  matcher: ["/admin/:path*", "/manager/:path*", "/doctor/:path*", "/cashier/:path*", "/pharmacy/:path*", "/patient/:path*"]
 };

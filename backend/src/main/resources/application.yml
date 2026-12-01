@@ -34,6 +34,7 @@ management:
 
 app:
   business-time-zone: ${APP_BUSINESS_TIME_ZONE:UTC}
+  local-fixtures-enabled: ${APP_LOCAL_FIXTURES_ENABLED:false}
   frontend-url: ${FRONTEND_URL:http://localhost:3000}
   jwt:
     secret: ${JWT_SECRET:}

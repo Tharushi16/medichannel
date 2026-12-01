@@ -72,6 +72,23 @@ public class ManagerOperationsService {
                 .stream().map(this::paymentResponse).toList();
     }
 
+    /** Returns the live cash total from all paid CASH payment records. */
+    public ManagerOperationDtos.CashBalanceResponse cashBalance() {
+        LocalDate today = LocalDate.now(timeZones.businessZone());
+        List<Payment> cashPayments = payments.findAll().stream()
+                .filter(item -> item.getPaymentStatus() == PaymentStatus.PAID)
+                .filter(item -> item.getPaymentMethod() == PaymentMethod.CASH)
+                .toList();
+        BigDecimal current = cashPayments.stream().map(Payment::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal todayTotal = cashPayments.stream()
+                .filter(item -> item.getPaidAt() != null
+                        && item.getPaidAt().atZone(timeZones.businessZone()).toLocalDate().equals(today))
+                .map(Payment::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new ManagerOperationDtos.CashBalanceResponse(current, todayTotal, Instant.now());
+    }
+
     @Transactional
     public ManagerOperationDtos.PaymentResponse createPayment(
             ManagerOperationDtos.PaymentRequest request,
@@ -94,13 +111,15 @@ public class ManagerOperationsService {
     @Transactional
     public ManagerOperationDtos.PaymentResponse updatePayment(
             Long id,
-            ManagerOperationDtos.PaymentRequest request
+            ManagerOperationDtos.PaymentRequest request,
+            Long actorId
     ) {
         validatePaymentRequest(request);
         Payment payment = payments.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Payment not found."));
         Appointment appointment = appointment(payment.getAppointmentId());
         payment.setAmount(request.amount());
+        payment.setRecordedBy(actorId);
         applyPaymentState(payment, appointment, request.paymentStatus(), request.paymentMethod());
         return paymentResponse(payments.save(payment));
     }
@@ -247,7 +266,8 @@ public class ManagerOperationsService {
                 appointmentStatus == null ? null : appointmentStatus.name(),
                 paymentMethod == null ? null : paymentMethod.name(),
                 paymentStatus == null ? null : paymentStatus.name(),
-                sessionType == null ? null : sessionType.name()
+                sessionType == null ? null : sessionType.name(),
+                cashBalance().currentCashBalance()
         );
     }
 

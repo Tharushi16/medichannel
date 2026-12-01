@@ -5,9 +5,11 @@ import { useEffect, useState } from "react";
 import { apiFetch, userApiError } from "../../../../lib/api";
 import { consultationSchema, validateForm } from "../../../../lib/validation/schemas";
 import { FieldError, FormError } from "../../../../components/ui/FormMessages";
+import { MessageMinus, MessagePlus } from "@deemlol/next-icons";
 import "./consultations.css";
 
-const emptyForm = { patient: "", reason: "", diagnosis: "", notes: "", medication: "", dosage: "", frequency: "", duration: "", instructions: "" };
+const emptyMedication = () => ({ name: "", dosage: "", frequency: "", duration: "" });
+const emptyForm = { patient: "", reason: "", diagnosis: "", notes: "", medications: [emptyMedication()], noMedication: false, instructions: "" };
 
 export default function ConsultationsPage() {
   const [patients, setPatients] = useState([]);
@@ -41,6 +43,25 @@ export default function ConsultationsPage() {
     }
   }
 
+  function changeMedication(index, event) {
+    // Updates only the selected medication row so multiple medicines can be entered independently.
+    const { name, value } = event.target;
+    setForm((current) => ({
+      ...current,
+      medications: current.medications.map((medication, medicationIndex) => medicationIndex === index ? { ...medication, [name]: value } : medication)
+    }));
+  }
+
+  function addMedication() {
+    // Adds a blank medication row for prescriptions containing more than one medicine.
+    setForm((current) => ({ ...current, medications: [...current.medications, emptyMedication()] }));
+  }
+
+  function removeMedication(index) {
+    // Retains one blank row so the form always has a clear place for the next medicine.
+    setForm((current) => ({ ...current, medications: current.medications.length === 1 ? current.medications : current.medications.filter((_, medicationIndex) => medicationIndex !== index) }));
+  }
+
   async function submit(event) {
     event.preventDefault();
     const nextErrors = validateForm(consultationSchema, form);
@@ -55,7 +76,7 @@ export default function ConsultationsPage() {
         body: JSON.stringify({
           diagnosisSummary: form.diagnosis,
           advice: form.instructions || "No additional advice recorded.",
-          prescription: `${form.medication}; ${form.dosage}; ${form.frequency}; ${form.duration}`,
+          prescriptions: form.noMedication ? [] : form.medications,
           consultationNotes: `${form.reason}\n\n${form.notes}`,
           complete: true
         })
@@ -77,10 +98,10 @@ export default function ConsultationsPage() {
           <div className="form-group"><label htmlFor="reason">Reason for Visit *</label><textarea id="reason" name="reason" value={form.reason} onChange={change} maxLength={2000} required /><FieldError message={fieldErrors.reason} /></div>
           <div className="form-group"><label htmlFor="diagnosis">Diagnosis *</label><input id="diagnosis" name="diagnosis" value={form.diagnosis} onChange={change} maxLength={5000} required /><FieldError message={fieldErrors.diagnosis} /></div>
           <div className="form-group"><label htmlFor="notes">Consultation Notes *</label><textarea id="notes" name="notes" value={form.notes} onChange={change} maxLength={10000} required /><FieldError message={fieldErrors.notes} /></div>
-          <div className="form-divider" /><h3>Prescription Details</h3>
-          <div className="form-group"><label htmlFor="medication">Medication Name *</label><input id="medication" name="medication" value={form.medication} onChange={change} maxLength={500} required /><FieldError message={fieldErrors.medication} /></div>
-          <div className="form-row"><div className="form-group"><label htmlFor="dosage">Dosage *</label><input id="dosage" name="dosage" value={form.dosage} onChange={change} maxLength={200} required /><FieldError message={fieldErrors.dosage} /></div><div className="form-group"><label htmlFor="frequency">Frequency *</label><input id="frequency" name="frequency" value={form.frequency} onChange={change} maxLength={200} required /><FieldError message={fieldErrors.frequency} /></div></div>
-          <div className="form-group"><label htmlFor="duration">Duration *</label><input id="duration" name="duration" value={form.duration} onChange={change} maxLength={200} required /><FieldError message={fieldErrors.duration} /></div>
+          <div className="form-divider" /><div className="prescription-heading"><div><h3>Prescription Details</h3><p>Add medication only when the patient needs a prescription.</p></div><button type="button" className="add-medication-button" onClick={addMedication} disabled={form.noMedication}><MessagePlus size={18} strokeWidth={1.8} /> Add medication</button></div>
+          <label className="consultation-only-option"><input type="checkbox" checked={form.noMedication} onChange={(event) => setForm((current) => ({ ...current, noMedication: event.target.checked, medications: event.target.checked ? [] : (current.medications.length ? current.medications : [emptyMedication()]) }))} /> Consultation only — no medication prescribed</label>
+          <FieldError message={fieldErrors.medications} />
+          {!form.noMedication && form.medications.map((medication, index) => <div className="medication-card" key={`medication-${index}`}><div className="medication-card-header"><strong>Medication {index + 1}</strong>{form.medications.length > 1 && <button type="button" className="remove-medication-button" onClick={() => removeMedication(index)} aria-label={`Remove medication ${index + 1}`}><MessageMinus size={17} strokeWidth={1.8} /> Remove</button>}</div><div className="form-group"><label htmlFor={`medication-name-${index}`}>Medication Name *</label><input id={`medication-name-${index}`} name="name" value={medication.name} onChange={(event) => changeMedication(index, event)} maxLength={500} required /></div><div className="form-row"><div className="form-group"><label htmlFor={`medication-dosage-${index}`}>Dosage *</label><input id={`medication-dosage-${index}`} name="dosage" value={medication.dosage} onChange={(event) => changeMedication(index, event)} maxLength={200} required /></div><div className="form-group"><label htmlFor={`medication-frequency-${index}`}>Frequency *</label><input id={`medication-frequency-${index}`} name="frequency" value={medication.frequency} onChange={(event) => changeMedication(index, event)} maxLength={200} required /></div></div><div className="form-group"><label htmlFor={`medication-duration-${index}`}>Duration *</label><input id={`medication-duration-${index}`} name="duration" value={medication.duration} onChange={(event) => changeMedication(index, event)} maxLength={200} required /></div></div>)}
           <div className="form-group"><label htmlFor="instructions">Additional Advice</label><textarea id="instructions" name="instructions" value={form.instructions} onChange={change} maxLength={5000} /><FieldError message={fieldErrors.instructions} /></div>
           <button type="submit" className="save-button" disabled={saving}>{saving ? "Saving securely…" : "Save Consultation"}</button>
         </form>

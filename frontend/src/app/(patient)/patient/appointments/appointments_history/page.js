@@ -8,6 +8,13 @@ import { decoratePatientAppointment, readableStatus, formatPatientDate, formatSe
 
 const FILTERS = ["ALL", "UPCOMING", "COMPLETED", "CANCELLED"];
 
+function PrescriptionList({ prescriptions, legacyPrescription }) {
+  if (prescriptions?.length) {
+    return <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-600">{prescriptions.map((item, index) => <li key={`${item.name}-${index}`}><span className="font-semibold">{item.name}</span> — {item.dosage}, {item.frequency}, {item.duration}</li>)}</ul>;
+  }
+  return <span>{legacyPrescription || "Not recorded"}</span>;
+}
+
 /** Loads the patient's persisted appointment history and decorates it with public session details. */
 export default function AppointmentsHistoryPage() {
   const [appointments, setAppointments] = useState([]);
@@ -81,6 +88,6 @@ export default function AppointmentsHistoryPage() {
         <div className="mt-4 flex flex-wrap gap-2">{item.appointmentStatus === "BOOKED" && <button type="button" onClick={() => cancelAppointment(item.id)} disabled={busyId === item.id} className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 disabled:opacity-50">{busyId === item.id ? "Cancelling..." : "Cancel appointment"}</button>}{item.appointmentStatus === "COMPLETED" && <button type="button" onClick={() => openSummary(item.id)} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-white">View consultation summary</button>}{item.session?.sessionType === "ONLINE" && ["BOOKED", "ARRIVED", "IN_CONSULTATION"].includes(item.appointmentStatus) && <Link href={`/patient/online_consult?appointmentId=${item.id}`} className="rounded-lg bg-teal-700 px-3 py-2 text-sm font-semibold text-white">Open online consultation</Link>}</div>
       </article>)}</div>
     </section>
-    {summary && <section className="mt-5 rounded-2xl border border-teal-200 bg-teal-50 p-5"><div className="flex justify-between gap-3"><h2 className="text-lg font-semibold">Consultation summary</h2><button type="button" onClick={() => setSummary(null)} className="text-sm text-teal-800">Close</button></div><dl className="mt-4 grid gap-4 md:grid-cols-2">{[["Diagnosis", summary.diagnosisSummary], ["Advice", summary.advice], ["Prescription", summary.prescription], ["Consultation notes", summary.consultationNotes]].map(([label, value]) => <div key={label}><dt className="text-sm font-semibold text-slate-700">{label}</dt><dd className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{value || "Not recorded"}</dd></div>)}</dl></section>}
+    {summary && <section className="mt-5 rounded-2xl border border-teal-200 bg-teal-50 p-5"><div className="flex justify-between gap-3"><h2 className="text-lg font-semibold">Consultation summary</h2><button type="button" onClick={() => setSummary(null)} className="text-sm text-teal-800">Close</button></div><dl className="mt-4 grid gap-4 md:grid-cols-2">{[["Diagnosis", summary.diagnosisSummary], ["Advice", summary.advice], ["Consultation notes", summary.consultationNotes]].map(([label, value]) => <div key={label}><dt className="text-sm font-semibold text-slate-700">{label}</dt><dd className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{value || "Not recorded"}</dd></div>)}<div><dt className="text-sm font-semibold text-slate-700">Prescriptions</dt><dd><PrescriptionList prescriptions={summary.prescriptions} legacyPrescription={summary.prescription} /></dd></div></dl></section>}
   </PatientShell>;
 }

@@ -77,6 +77,22 @@ public class AppointmentService {
     public AppointmentResponse createAppointment(
             AppointmentRequest request,
             CurrentUser actor) {
+        return createAppointment(request, actor, false);
+    }
+
+    /** Creates a historical appointment only for the local API fixture endpoint. */
+    @Transactional
+    public AppointmentResponse createHistoricalFixture(
+            AppointmentRequest request,
+            CurrentUser actor) {
+        requireRole(actor, UserRole.MANAGER, UserRole.ADMIN);
+        return createAppointment(request, actor, true);
+    }
+
+    private AppointmentResponse createAppointment(
+            AppointmentRequest request,
+            CurrentUser actor,
+            boolean allowHistorical) {
 
         if (request == null) {
             throw new IllegalArgumentException(
@@ -118,7 +134,7 @@ public class AppointmentService {
             assertOwnPatient(request.getPatientId(), actor);
         }
 
-        enforceBookingCutoff(session);
+        if (!allowHistorical) enforceBookingCutoff(session);
 
         // Prevent duplicate active appointments.
         boolean alreadyBooked =

@@ -68,6 +68,14 @@ export default function LoginPage() {
                     router.replace("/doctor/dashboard");
                     break;
 
+                case "CASHIER":
+                    router.replace("/cashier/dashboard");
+                    break;
+
+                case "PHARMACY":
+                    router.replace("/pharmacy/dashboard");
+                    break;
+
                 case "CUSTOMER":
                     router.replace("/patient/dashboard");
                     break;
