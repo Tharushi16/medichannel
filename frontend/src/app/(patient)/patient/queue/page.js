@@ -37,7 +37,14 @@ function QueueContent() {
     if (!selected) return undefined;
     let realtime;
     let active = true;
-    connectRealtime().then((client) => { if (!active) { client.close(); return; } realtime = client; setConnected(true); const unsubscribe = client.subscribe(`/topic/queue/${selected.sessionId}`, (update) => { setQueue((current) => current.map((item) => item.appointmentId === update.appointmentId ? { ...item, ...update } : item)); }); realtime.unsubscribe = unsubscribe; }).catch(() => setConnected(false));
+    connectRealtime().then((client) => { if (!active) { client.close(); return; } realtime = client; setConnected(true); const unsubscribe = client.subscribe(`/topic/queue/${selected.sessionId}`, (update) => {
+      // Queue broadcasts are the server source of truth. Update both the
+      // selected appointment and its queue row so status, estimate and the
+      // now-serving number never come from simulated browser state.
+      setAppointments((current) => current.map((item) => item.id === update.appointmentId ? { ...item, appointmentStatus: update.appointmentStatus, estimatedAt: update.estimatedAt } : item));
+      setSelected((current) => current && current.id === update.appointmentId ? { ...current, appointmentStatus: update.appointmentStatus, estimatedAt: update.estimatedAt } : current);
+      setQueue((current) => update.appointmentStatus === "CANCELLED" || update.appointmentStatus === "NO_SHOW" ? current.filter((item) => item.appointmentId !== update.appointmentId) : current.map((item) => item.appointmentId === update.appointmentId ? { ...item, ...update } : item));
+    }); realtime.unsubscribe = unsubscribe; }).catch(() => setConnected(false));
     return () => { active = false; setConnected(false); if (realtime) { if (realtime.unsubscribe) realtime.unsubscribe(); realtime.close(); } };
   }, [selected]);
 

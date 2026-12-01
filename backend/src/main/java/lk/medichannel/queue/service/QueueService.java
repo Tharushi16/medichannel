@@ -10,6 +10,8 @@ import lk.medichannel.session.entity.Session.SessionStatus;
 import lk.medichannel.session.repository.SessionRepository;
 
 import lk.medichannel.queue.dto.QueueResponse;
+import lk.medichannel.notification.NotificationService;
+import lk.medichannel.patient.PatientRepository;
 
 import lk.medichannel.websocket.controller.QueueWebSocketController;
 import lk.medichannel.websocket.dto.QueueUpdateMessage;
@@ -28,15 +30,21 @@ public class QueueService {
     private final AppointmentRepository appointmentRepository;
     private final SessionRepository sessionRepository;
     private final QueueWebSocketController queueWebSocketController;
+    private final PatientRepository patientRepository;
+    private final NotificationService notificationService;
 
     public QueueService(
             AppointmentRepository appointmentRepository,
             SessionRepository sessionRepository,
-            QueueWebSocketController queueWebSocketController
+            QueueWebSocketController queueWebSocketController,
+            PatientRepository patientRepository,
+            NotificationService notificationService
     ) {
         this.appointmentRepository = appointmentRepository;
         this.sessionRepository = sessionRepository;
         this.queueWebSocketController = queueWebSocketController;
+        this.patientRepository = patientRepository;
+        this.notificationService = notificationService;
     }
 
     // Call next arrived patient
@@ -103,14 +111,30 @@ public class QueueService {
         appointmentRepository.save(nextPatient);
         sessionRepository.save(session);
 
+        notifyPatient(nextPatient,
+                "PATIENT_CALLED",
+                "Patient called",
+                "Your appointment number " + nextPatient.getAppointmentNumber()
+                        + " is now being called.");
+        notifyPatient(nextPatient,
+                "CONSULTATION_STARTED",
+                "Consultation started",
+                "Your doctor has started your consultation. Please enter the consultation room.");
+        notifyThreePatientsAway(session);
+
         QueueResponse response = toResponse(nextPatient, session);
 
-        // Broadcast NOW_SERVING event
-        publishQueueUpdate(
-                "NOW_SERVING",
-                nextPatient,
-                session
-        );
+        // Broadcast the new now-serving value to every active appointment so
+        // each patient's queue view recalculates patients ahead immediately.
+        appointmentRepository.findBySessionIdAndAppointmentStatusInOrderByAppointmentNumberAsc(
+                        sessionId,
+                        List.of(AppointmentStatus.BOOKED, AppointmentStatus.ARRIVED,
+                                AppointmentStatus.IN_CONSULTATION))
+                .forEach(appointment -> publishQueueUpdate(
+                        appointment.getId().equals(nextPatient.getId())
+                                ? "NOW_SERVING" : "QUEUE_UPDATED",
+                        appointment,
+                        session));
 
         return response;
     }
@@ -322,5 +346,29 @@ public class QueueService {
                 appointment.getArrivedAt(),
                 appointment.getEstimatedAt()
         );
+    }
+
+    private void notifyPatient(Appointment appointment, String type, String title, String message) {
+        Long userId = patientRepository.findById(appointment.getPatientId())
+                .map(patient -> patient.getUserId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Patient not found with ID: " + appointment.getPatientId()));
+        notificationService.notifyUser(userId, type, title, message,
+                "APPOINTMENT", appointment.getId());
+    }
+
+    private void notifyThreePatientsAway(Session session) {
+        appointmentRepository.findBySessionIdAndAppointmentStatusInOrderByAppointmentNumberAsc(
+                        session.getId(),
+                        List.of(AppointmentStatus.BOOKED, AppointmentStatus.ARRIVED))
+                .stream()
+                .filter(appointment -> appointment.getAppointmentNumber() > session.getNowServingNumber())
+                .skip(2)
+                .findFirst()
+                .ifPresent(appointment -> notifyPatient(
+                        appointment,
+                        "PATIENT_THREE_AWAY",
+                        "Three patients away",
+                        "There are approximately three patients ahead of you. Please stay ready for your consultation."));
     }
 }

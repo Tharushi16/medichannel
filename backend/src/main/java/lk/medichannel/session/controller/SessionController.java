@@ -1,6 +1,7 @@
 
 package lk.medichannel.session.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lk.medichannel.session.dto.SessionRequest;
 import lk.medichannel.session.dto.SessionResponse;
 import lk.medichannel.session.entity.Session;
@@ -128,12 +129,16 @@ public class SessionController {
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<SessionResponse> delaySession(
             @Positive @PathVariable Long id,
-            @RequestParam @Positive Integer additionalDelayMinutes) {
+            @RequestParam @Positive Integer additionalDelayMinutes,
+            @AuthenticationPrincipal CurrentUser actor,
+            HttpServletRequest http) {
 
         return ResponseEntity.ok(
                 sessionService.delaySession(
                         id,
-                        additionalDelayMinutes
+                        additionalDelayMinutes,
+                        actor,
+                        http
                 )
         );
     }
@@ -142,10 +147,12 @@ public class SessionController {
     @PatchMapping("/{id}/cancel")
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<SessionResponse> cancelSession(
-            @Positive @PathVariable Long id) {
+            @Positive @PathVariable Long id,
+            @AuthenticationPrincipal CurrentUser actor,
+            HttpServletRequest http) {
 
         return ResponseEntity.ok(
-                sessionService.cancelSession(id)
+                sessionService.cancelSession(id, actor, http)
         );
     }
 

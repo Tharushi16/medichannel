@@ -495,16 +495,27 @@ public class AppointmentService {
         Appointment updatedAppointment =
                 appointmentRepository.saveAndFlush(appointment);
 
-        // Send status update notification
-        sendAppointmentNotification(
-                updatedAppointment,
-                "Appointment Status Updated",
-                "Your appointment status has changed to: "
-                        + updatedAppointment.getAppointmentStatus()
-                        + ". Appointment Number: "
-                        + updatedAppointment.getAppointmentNumber(),
-                "APPOINTMENT_STATUS_CHANGED"
-        );
+        // Consultation start is a distinct patient event. Keeping it separate
+        // from the generic status update lets the patient portal show a clear
+        // action message when the doctor opens the consultation.
+        if (newStatus == Appointment.AppointmentStatus.IN_CONSULTATION) {
+            sendAppointmentNotification(
+                    updatedAppointment,
+                    "Consultation started",
+                    "Your doctor has started your consultation. You may now enter the secure consultation room.",
+                    "CONSULTATION_STARTED"
+            );
+        } else {
+            sendAppointmentNotification(
+                    updatedAppointment,
+                    "Appointment Status Updated",
+                    "Your appointment status has changed to: "
+                            + updatedAppointment.getAppointmentStatus()
+                            + ". Appointment Number: "
+                            + updatedAppointment.getAppointmentNumber(),
+                    "APPOINTMENT_STATUS_CHANGED"
+            );
+        }
 
         return convertToResponse(updatedAppointment);
     }

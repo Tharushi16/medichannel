@@ -1,6 +1,8 @@
 
 package lk.medichannel.session.service;
 
+import jakarta.servlet.http.HttpServletRequest;
+import lk.medichannel.audit.AuditService;
 import lk.medichannel.doctor.entity.Doctor;
 import lk.medichannel.doctor.repository.DoctorRepository;
 import lk.medichannel.room.entity.Room;
@@ -11,14 +13,19 @@ import lk.medichannel.session.entity.Session;
 import lk.medichannel.session.repository.SessionRepository;
 import lk.medichannel.appointment.entity.Appointment;
 import lk.medichannel.appointment.repository.AppointmentRepository;
+import lk.medichannel.notification.NotificationService;
+import lk.medichannel.patient.PatientRepository;
 import lk.medichannel.security.CurrentUser;
 import lk.medichannel.user.UserRole;
 import lk.medichannel.time.TimeZoneService;
+import lk.medichannel.websocket.dto.QueueUpdateMessage;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -41,6 +48,9 @@ public class SessionService {
     private final AppointmentRepository appointmentRepository;
     private final SimpMessagingTemplate messaging;
     private final TimeZoneService timeZones;
+    private final PatientRepository patientRepository;
+    private final NotificationService notificationService;
+    private final AuditService auditService;
 
     public SessionService(
             SessionRepository sessionRepository,
@@ -48,7 +58,10 @@ public class SessionService {
             RoomRepository roomRepository,
             AppointmentRepository appointmentRepository,
             SimpMessagingTemplate messaging,
-            TimeZoneService timeZones) {
+            TimeZoneService timeZones,
+            PatientRepository patientRepository,
+            NotificationService notificationService,
+            AuditService auditService) {
 
         this.sessionRepository = sessionRepository;
         this.doctorRepository = doctorRepository;
@@ -56,6 +69,9 @@ public class SessionService {
         this.appointmentRepository = appointmentRepository;
         this.messaging = messaging;
         this.timeZones = timeZones;
+        this.patientRepository = patientRepository;
+        this.notificationService = notificationService;
+        this.auditService = auditService;
     }
 
     // Convert Session Entity into SessionResponse DTO
@@ -319,15 +335,29 @@ public class SessionService {
         // Select the next actual active appointment, rather than blindly
         // incrementing the counter into a cancelled or no-show appointment.
         session.setNowServingNumber(nextAppointment.getAppointmentNumber());
-        return publish(sessionRepository.save(session));
+        Session savedSession = sessionRepository.save(session);
+
+        notifyPatient(nextAppointment,
+                "PATIENT_CALLED",
+                "Patient called",
+                "Your appointment number " + nextAppointment.getAppointmentNumber()
+                        + " is now being called. Please proceed to the consultation area.",
+                "APPOINTMENT");
+        notifyThreePatientsAway(savedSession);
+        publishQueueUpdates(savedSession, nextAppointment, "PATIENT_CALLED");
+
+        return publish(savedSession);
     }
 
     // 7. Delay session
     public SessionResponse delaySession(
             Long id,
-            Integer additionalDelayMinutes) {
+            Integer additionalDelayMinutes,
+            CurrentUser actor,
+            HttpServletRequest http) {
 
         Session session = getSessionEntity(id);
+        assertManagerOrAdmin(actor);
 
         if (additionalDelayMinutes == null ||
                 additionalDelayMinutes <= 0) {
@@ -349,13 +379,34 @@ public class SessionService {
         session.setDelayMinutes(
                 Math.addExact(currentDelay, additionalDelayMinutes));
 
-        return publish(sessionRepository.save(session));
+        List<Appointment> affectedAppointments = activeAppointments(session.getId());
+        affectedAppointments.forEach(appointment ->
+                appointment.setEstimatedAt(calculateEstimatedTime(session, appointment.getAppointmentNumber())));
+        appointmentRepository.saveAll(affectedAppointments);
+
+        Session savedSession = sessionRepository.save(session);
+        affectedAppointments.forEach(appointment -> {
+            notifyPatient(appointment,
+                    "SESSION_DELAYED",
+                    "Session delayed",
+                    "Your session has been delayed by " + additionalDelayMinutes
+                            + " minutes. Your estimated consultation time has been updated.",
+                    "SESSION");
+            publishQueueUpdateAfterCommit("SESSION_DELAYED", appointment, savedSession);
+        });
+        auditService.log(actor.id(), "SESSION_DELAYED", "SESSION", id, http);
+
+        return publish(savedSession);
     }
 
     // 8. Cancel session
-    public SessionResponse cancelSession(Long id) {
+    public SessionResponse cancelSession(
+            Long id,
+            CurrentUser actor,
+            HttpServletRequest http) {
 
         Session session = getSessionEntity(id);
+        assertManagerOrAdmin(actor);
 
         if (session.getStatus() == Session.SessionStatus.COMPLETED) {
             throw new IllegalStateException(
@@ -367,9 +418,27 @@ public class SessionService {
                     "Session is already cancelled.");
         }
 
+        List<Appointment> affectedAppointments = activeAppointments(session.getId());
+        affectedAppointments.forEach(appointment -> {
+            appointment.setAppointmentStatus(Appointment.AppointmentStatus.CANCELLED);
+            appointment.setCancelledAt(java.time.Instant.now());
+        });
+        appointmentRepository.saveAll(affectedAppointments);
+
         session.setStatus(Session.SessionStatus.CANCELLED);
 
-        return publish(sessionRepository.save(session));
+        Session savedSession = sessionRepository.save(session);
+        affectedAppointments.forEach(appointment -> {
+            notifyPatient(appointment,
+                    "SESSION_CANCELLED",
+                    "Session cancelled",
+                    "Your session has been cancelled by the hospital. Please book another available session.",
+                    "SESSION");
+            publishQueueUpdateAfterCommit("SESSION_CANCELLED", appointment, savedSession);
+        });
+        auditService.log(actor.id(), "SESSION_CANCELLED", "SESSION", id, http);
+
+        return publish(savedSession);
     }
 
     // 9. Check doctor availability
@@ -492,6 +561,93 @@ public class SessionService {
         SessionResponse response = convertToResponse(session);
         messaging.convertAndSend("/topic/sessions/" + session.getId(), response);
         return response;
+    }
+
+    /** Returns appointments still affected by a session-level operational change. */
+    private List<Appointment> activeAppointments(Long sessionId) {
+        return appointmentRepository.findBySessionId(sessionId).stream()
+                .filter(appointment -> appointment.getAppointmentStatus() == Appointment.AppointmentStatus.BOOKED
+                        || appointment.getAppointmentStatus() == Appointment.AppointmentStatus.ARRIVED
+                        || appointment.getAppointmentStatus() == Appointment.AppointmentStatus.IN_CONSULTATION)
+                .toList();
+    }
+
+    private Instant calculateEstimatedTime(Session session, int appointmentNumber) {
+        LocalDateTime sessionStart = session.getSessionDate().atTime(session.getStartTime());
+        int waitingMinutes = (session.getDelayMinutes() == null ? 0 : session.getDelayMinutes())
+                + ((appointmentNumber - 1) * session.getMinutesPerPatient());
+        return sessionStart.plusMinutes(waitingMinutes)
+                .atZone(timeZones.businessZone())
+                .toInstant();
+    }
+
+    /** Sends the warning to the third waiting appointment after the current token. */
+    private void notifyThreePatientsAway(Session session) {
+        activeAppointments(session.getId()).stream()
+                .filter(appointment -> appointment.getAppointmentStatus() == Appointment.AppointmentStatus.BOOKED
+                        || appointment.getAppointmentStatus() == Appointment.AppointmentStatus.ARRIVED)
+                .filter(appointment -> appointment.getAppointmentNumber() > session.getNowServingNumber())
+                .sorted(Comparator.comparing(Appointment::getAppointmentNumber))
+                .skip(2)
+                .findFirst()
+                .ifPresent(appointment -> notifyPatient(
+                        appointment,
+                        "PATIENT_THREE_AWAY",
+                        "Three patients away",
+                        "There are approximately three patients ahead of you. Please stay ready for your consultation.",
+                        "APPOINTMENT"));
+    }
+
+    private void notifyPatient(Appointment appointment, String type, String title,
+                               String message, String referenceType) {
+        Long userId = patientRepository.findById(appointment.getPatientId())
+                .map(patient -> patient.getUserId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Patient not found with ID: " + appointment.getPatientId()));
+        notificationService.notifyUser(userId, type, title, message,
+                referenceType, referenceType.equals("SESSION")
+                        ? appointment.getSessionId() : appointment.getId());
+    }
+
+    private void publishQueueUpdates(Session session, Appointment highlighted, String eventType) {
+        activeAppointments(session.getId()).forEach(appointment ->
+                publishQueueUpdateAfterCommit(
+                        appointment.getId().equals(highlighted.getId())
+                                ? eventType : "QUEUE_UPDATED",
+                        appointment,
+                        session));
+    }
+
+    private void publishQueueUpdateAfterCommit(String eventType, Appointment appointment, Session session) {
+        QueueUpdateMessage message = new QueueUpdateMessage(
+                eventType,
+                appointment.getId(),
+                session.getId(),
+                appointment.getPatientId(),
+                appointment.getAppointmentNumber(),
+                appointment.getAppointmentStatus(),
+                session.getNowServingNumber(),
+                appointment.getArrivedAt(),
+                appointment.getEstimatedAt(),
+                java.time.Instant.now());
+
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    messaging.convertAndSend("/topic/queue/" + session.getId(), message);
+                }
+            });
+        } else {
+            messaging.convertAndSend("/topic/queue/" + session.getId(), message);
+        }
+    }
+
+    private void assertManagerOrAdmin(CurrentUser actor) {
+        if (actor == null || (actor.role() != UserRole.MANAGER && actor.role() != UserRole.ADMIN)) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Only a manager or administrator may operate a session.");
+        }
     }
 
     private void assertCanOperateSession(
