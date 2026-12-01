@@ -132,8 +132,18 @@ public class SessionService {
     // 3. Create session
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public SessionResponse createSession(SessionRequest request) {
+        return createSession(request, false);
+    }
 
-        validateSessionDetails(request);
+    /** Creates a historical session only for the local API fixture endpoint. */
+    @Transactional(isolation = Isolation.SERIALIZABLE)
+    public SessionResponse createHistoricalFixture(SessionRequest request) {
+        return createSession(request, true);
+    }
+
+    private SessionResponse createSession(SessionRequest request, boolean allowHistorical) {
+
+        validateSessionDetails(request, allowHistorical);
 
         validateDoctor(request.getDoctorId());
 
@@ -186,7 +196,7 @@ public class SessionService {
                     "Only scheduled sessions can be updated.");
         }
 
-        validateSessionDetails(request);
+        validateSessionDetails(request, false);
 
         validateDoctor(request.getDoctorId());
 
@@ -562,7 +572,7 @@ public class SessionService {
     }
 
     // Validate session details
-    private void validateSessionDetails(SessionRequest request) {
+    private void validateSessionDetails(SessionRequest request, boolean allowHistorical) {
 
         if (request == null) {
             throw new IllegalArgumentException(
@@ -577,7 +587,7 @@ public class SessionService {
         }
 
         if (request.getSessionDate() == null ||
-                request.getSessionDate().isBefore(LocalDate.now(timeZones.businessZone()))) {
+                (!allowHistorical && request.getSessionDate().isBefore(LocalDate.now(timeZones.businessZone())))) {
 
             throw new IllegalArgumentException(
                     "Session date must be today or a future date.");
@@ -587,7 +597,7 @@ public class SessionService {
                 request.getStartTime(),
                 request.getEndTime());
 
-        validateFutureStart(request.getSessionDate(), request.getStartTime());
+        if (!allowHistorical) validateFutureStart(request.getSessionDate(), request.getStartTime());
 
         if (request.getMaxPatients() == null ||
                 request.getMaxPatients() < 1 ||

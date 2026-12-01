@@ -26,7 +26,7 @@ CREATE TABLE users (
                            CHECK (email_lookup_hash ~ '^[0-9a-f]{64}$'),
                        password_hash VARCHAR(100) NOT NULL,
                        role VARCHAR(20) NOT NULL
-                           CHECK (role IN ('ADMIN','MANAGER','DOCTOR','CUSTOMER')),
+                           CHECK (role IN ('ADMIN','MANAGER','DOCTOR','CASHIER','PHARMACY','CUSTOMER')),
                        active BOOLEAN NOT NULL DEFAULT TRUE,
                        failed_login_attempts INTEGER NOT NULL DEFAULT 0
                            CHECK (failed_login_attempts BETWEEN 0 AND 5),
@@ -412,6 +412,10 @@ CREATE TABLE consultations (
                                diagnosis_summary_encrypted TEXT,
                                advice_encrypted TEXT,
                                prescription_encrypted TEXT,
+                               prescription_status VARCHAR(20) NOT NULL DEFAULT 'NONE'
+                                   CHECK (prescription_status IN ('NONE','PENDING','DISPENSED')),
+                               prescription_dispensed_at TIMESTAMPTZ,
+                               prescription_dispensed_by BIGINT REFERENCES users(id),
                                consultation_notes_encrypted TEXT,
 
                                started_at TIMESTAMPTZ,
@@ -467,6 +471,9 @@ CREATE TABLE notifications (
                                notification_type VARCHAR(40) NOT NULL,
                                title VARCHAR(200) NOT NULL,
                                message TEXT NOT NULL,
+
+                               reference_type VARCHAR(40),
+                               reference_id BIGINT,
 
                                is_read BOOLEAN NOT NULL DEFAULT FALSE,
 

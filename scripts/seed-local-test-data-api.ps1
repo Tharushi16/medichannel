@@ -125,8 +125,8 @@ Write-Host "Authenticated as ADMIN: $($admin.User.email)"
 $existingSessions = ConvertTo-ApiArray (Invoke-MediChannelApi "GET" "/sessions" $admin.Session)
 $existingAppointments = ConvertTo-ApiArray (Invoke-MediChannelApi "GET" "/appointments" $admin.Session)
 if ($existingSessions.Count -gt 0 -or $existingAppointments.Count -gt 0) {
-    if ($existingSessions.Count -eq 10 -and $existingAppointments.Count -eq 10) {
-        Write-Host "The local API test dataset is already loaded (sessions=10, appointments=10). Nothing to do."
+    if ($existingSessions.Count -eq 20 -and $existingAppointments.Count -eq 20) {
+        Write-Host "The local API test dataset is already loaded (sessions=20, appointments=20). Nothing to do."
         exit 0
     }
     throw "The API seeder requires an empty local dataset. API currently reports sessions=$($existingSessions.Count), appointments=$($existingAppointments.Count). Clear/recreate the local database, restart the backend to bootstrap the admin, and run this script once."
@@ -163,11 +163,14 @@ foreach ($item in $roomRows) {
 }
 
 $managerUser = Ensure-Staff $admin "Nadeesha Fernando" "manager.test@medichannel.local" "MANAGER"
+$cashierUser = Ensure-Staff $admin "Chamara Perera" "cashier.test@medichannel.local" "CASHIER"
+$pharmacyUser = Ensure-Staff $admin "Ishara Wijesinghe" "pharmacy.test@medichannel.local" "PHARMACY"
 $doctorUsers = @(
     (Ensure-Staff $admin "Dr. Amara Perera" "doctor.amara@medichannel.local" "DOCTOR"),
     (Ensure-Staff $admin "Dr. Ravi Silva" "doctor.ravi@medichannel.local" "DOCTOR")
 )
 $manager = New-LoginSession "manager.test@medichannel.local" $TestPassword
+$cashier = New-LoginSession "cashier.test@medichannel.local" $TestPassword
 
 # Complete doctor profiles through the real doctor management API.
 $doctorProfiles = @()
@@ -212,22 +215,22 @@ foreach ($item in $patientRows) {
     $patients += [pscustomobject]@{ Login = $login; Profile = $profile; Email = $item.email }
 }
 
-# Create ten valid future sessions through the manager API. The application
-# correctly rejects past slots, so workflow statuses are used to exercise
-# completed/current paths without bypassing those business rules.
-$today = [DateTime]::UtcNow.Date
-$sessionPlans = @(
-    @{ doctor = 0; date = $today.AddDays(1); start = "08:00:00"; end = "10:00:00"; type = "PHYSICAL"; room = "Consultation Room 01"; fee = 2500.00 },
-    @{ doctor = 0; date = $today.AddDays(1); start = "11:00:00"; end = "13:00:00"; type = "ONLINE"; room = $null; fee = 2500.00 },
-    @{ doctor = 0; date = $today.AddDays(2); start = "08:00:00"; end = "10:00:00"; type = "PHYSICAL"; room = "Consultation Room 01"; fee = 2500.00 },
-    @{ doctor = 0; date = $today.AddDays(2); start = "11:00:00"; end = "13:00:00"; type = "ONLINE"; room = $null; fee = 2500.00 },
-    @{ doctor = 0; date = $today.AddDays(3); start = "08:00:00"; end = "10:00:00"; type = "PHYSICAL"; room = "Consultation Room 01"; fee = 2500.00 },
-    @{ doctor = 1; date = $today.AddDays(1); start = "08:00:00"; end = "10:00:00"; type = "PHYSICAL"; room = "Consultation Room 02"; fee = 3000.00 },
-    @{ doctor = 1; date = $today.AddDays(1); start = "11:00:00"; end = "13:00:00"; type = "ONLINE"; room = $null; fee = 3000.00 },
-    @{ doctor = 1; date = $today.AddDays(2); start = "08:00:00"; end = "10:00:00"; type = "PHYSICAL"; room = "Consultation Room 02"; fee = 3000.00 },
-    @{ doctor = 1; date = $today.AddDays(2); start = "11:00:00"; end = "13:00:00"; type = "ONLINE"; room = $null; fee = 3000.00 },
-    @{ doctor = 1; date = $today.AddDays(3); start = "08:00:00"; end = "10:00:00"; type = "PHYSICAL"; room = "Consultation Room 02"; fee = 3000.00 }
-)
+# Use a fixed business date so this fixture remains reproducible. Each doctor
+# receives five historical and five future appointments; historical records
+# use protected local-fixture endpoints because normal booking correctly
+# rejects past sessions.
+$today = [DateTime]::ParseExact("2026-12-01", "yyyy-MM-dd", $null)
+$sessionPlans = @()
+foreach ($doctorIndex in 0..1) {
+    $roomName = if ($doctorIndex -eq 0) { "Consultation Room 01" } else { "Consultation Room 02" }
+    $fee = if ($doctorIndex -eq 0) { 2500.00 } else { 3000.00 }
+    foreach ($offset in 5..1) {
+        $sessionPlans += @{ doctor = $doctorIndex; date = $today.AddDays(-$offset); start = "08:00:00"; end = "10:00:00"; type = "PHYSICAL"; room = $roomName; fee = $fee; historical = $true }
+    }
+    foreach ($offset in 1..5) {
+        $sessionPlans += @{ doctor = $doctorIndex; date = $today.AddDays($offset); start = "08:00:00"; end = "10:00:00"; type = "PHYSICAL"; room = $roomName; fee = $fee; historical = $false }
+    }
+}
 $sessions = @()
 foreach ($plan in $sessionPlans) {
     $payload = @{
@@ -241,16 +244,21 @@ foreach ($plan in $sessionPlans) {
         minutesPerPatient = 15
         consultationFee = $plan.fee
     }
-    $session = Invoke-MediChannelApi "POST" "/sessions" $manager.Session $payload
+    $sessionPath = if ($plan.historical) { "/local-fixtures/sessions" } else { "/sessions" }
+    $session = Invoke-MediChannelApi "POST" $sessionPath $manager.Session $payload
     $session = Invoke-MediChannelApi "PATCH" "/sessions/$($session.id)/open" $manager.Session
     $sessions += $session
 }
 
-# Book one appointment in each session through the patient's own session.
+# Book one appointment in each session through the patient's own session. Past
+# appointments use the protected fixture endpoint; future appointments use
+# the normal patient booking API.
 $appointmentRows = @()
 for ($i = 0; $i -lt $sessions.Count; $i++) {
     $patient = $patients[$i % $patients.Count]
-    $appointment = Invoke-MediChannelApi "POST" "/appointments" $patient.Login.Session @{
+    $appointmentPath = if ($sessionPlans[$i].historical) { "/local-fixtures/appointments" } else { "/appointments" }
+    $appointmentSession = if ($sessionPlans[$i].historical) { $manager.Session } else { $patient.Login.Session }
+    $appointment = Invoke-MediChannelApi "POST" $appointmentPath $appointmentSession @{
         sessionId = $sessions[$i].id
         patientId = $patient.Profile.id
         reasonForVisit = @(
@@ -261,7 +269,7 @@ for ($i = 0; $i -lt $sessions.Count; $i++) {
             "Medication review"
         )[$i % 5]
     }
-    $appointmentRows += [pscustomobject]@{ Appointment = $appointment; Patient = $patient; Session = $sessions[$i] }
+    $appointmentRows += [pscustomobject]@{ Appointment = $appointment; Patient = $patient; Session = $sessions[$i]; Historical = $sessionPlans[$i].historical; DoctorIndex = $sessionPlans[$i].doctor }
 }
 
 # Move selected appointments through valid workflow transitions and create
@@ -273,41 +281,57 @@ $doctorLogins = @(
 $completed = @()
 for ($i = 0; $i -lt $appointmentRows.Count; $i++) {
     $row = $appointmentRows[$i]
-    if ($i -in 0, 1, 2, 3, 4) {
+    if ($row.Historical) {
         $null = Invoke-MediChannelApi "PATCH" "/manager/appointments/$($row.Appointment.id)/status" $manager.Session @{ appointmentStatus = "ARRIVED" }
         $null = Invoke-MediChannelApi "PATCH" "/sessions/$($row.Session.id)/start" $manager.Session
         $null = Invoke-MediChannelApi "PATCH" "/manager/appointments/$($row.Appointment.id)/status" $manager.Session @{ appointmentStatus = "IN_CONSULTATION" }
-        $doctorIndex = if ($i -lt 5) { 0 } else { 1 }
-        $doctorSession = $doctorLogins[$doctorIndex].Session
+        $doctorSession = $doctorLogins[$row.DoctorIndex].Session
         $null = Invoke-MediChannelApi "POST" "/doctor/appointments/$($row.Appointment.id)/consultation/open" $doctorSession
-        $leaveOpenForChat = $i -lt 3
+        $leaveOpenForChat = $false
+        $hasMedication = $i % 2 -eq 0
+        # Build the collection before adding it to the request. PowerShell can
+        # unwrap a one-item conditional result into an object, but the API
+        # contract requires prescriptions to remain a JSON array.
+        $prescriptions = @()
+        if ($hasMedication) {
+            $prescriptions += [ordered]@{
+                name = "Amoxicillin"
+                dosage = "500 mg"
+                frequency = "Twice daily"
+                duration = "7 days"
+            }
+        }
         $record = Invoke-MediChannelApi "PUT" "/doctor/appointments/$($row.Appointment.id)/consultation" $doctorSession @{
             diagnosisSummary = "Routine assessment completed"
             advice = "Continue the agreed care plan and return if symptoms change."
-            prescription = "Continue current medication as directed."
+            prescriptions = $prescriptions
             consultationNotes = "Local API test consultation record."
             complete = -not $leaveOpenForChat
         }
         $completed += [pscustomobject]@{ Row = $row; Consultation = $record; Doctor = $doctorSession; LeaveOpenForChat = $leaveOpenForChat }
-    } elseif ($i -eq 5) {
-        $null = Invoke-MediChannelApi "PATCH" "/manager/appointments/$($row.Appointment.id)/status" $manager.Session @{ appointmentStatus = "ARRIVED" }
-    } elseif ($i -eq 6) {
-        $null = Invoke-MediChannelApi "PATCH" "/appointments/$($row.Appointment.id)/cancel" $row.Patient.Login.Session
     }
 }
 
-# Create payments through the manager workflow, with both cash and card data.
-foreach ($row in $appointmentRows) {
-    $paymentStatus = if ($row.Appointment.id % 4 -eq 0) { "PENDING" } else { "PAID" }
-    $paymentMethod = if ($paymentStatus -eq "PAID") {
-        if ($row.Appointment.id % 2 -eq 0) { "CARD" } else { "CASH" }
-    } else { $null }
-    Invoke-MediChannelApi "POST" "/manager/payments" $manager.Session @{
+# Create payments through the real cashier API. Every payment starts pending;
+# a subset is then marked paid with both CASH and CARD to exercise cashier
+# balance and report calculations.
+for ($i = 0; $i -lt $appointmentRows.Count; $i++) {
+    $row = $appointmentRows[$i]
+    $payment = Invoke-MediChannelApi "POST" "/cashier/payments" $cashier.Session @{
         appointmentId = $row.Appointment.id
-        amount = if ($row.Session.id -le 5) { 2500.00 } else { 3000.00 }
-        paymentMethod = $paymentMethod
-        paymentStatus = $paymentStatus
-    } | Out-Null
+        amount = $row.Session.consultationFee
+        paymentMethod = $null
+        paymentStatus = "PENDING"
+    }
+    if ($i % 4 -ne 0) {
+        $method = if ($i % 2 -eq 0) { "CASH" } else { "CARD" }
+        Invoke-MediChannelApi "PUT" "/cashier/payments/$($payment.id)" $cashier.Session @{
+            appointmentId = $row.Appointment.id
+            amount = $row.Session.consultationFee
+            paymentMethod = $method
+            paymentStatus = "PAID"
+        } | Out-Null
+    }
 }
 
 # Add private chat messages before the first consultations become read-only,
@@ -319,7 +343,12 @@ foreach ($item in $completed | Where-Object { $_.LeaveOpenForChat }) {
     Invoke-MediChannelApi "PUT" "/doctor/appointments/$($item.Row.Appointment.id)/consultation" $item.Doctor @{
         diagnosisSummary = "Routine assessment completed"
         advice = "Continue the agreed care plan and return if symptoms change."
-        prescription = "Continue current medication as directed."
+        prescriptions = @(, [ordered]@{
+            name = "Amoxicillin"
+            dosage = "500 mg"
+            frequency = "Twice daily"
+            duration = "7 days"
+        })
         consultationNotes = "Local API test consultation record."
         complete = $true
     } | Out-Null
@@ -340,5 +369,5 @@ foreach ($item in $completed | Select-Object -First 4) {
 }
 
 Write-Host "API test data creation completed."
-Write-Host "Created or reused: 10 users, 6 patient profiles, 2 doctors, 5 specialisations, 4 rooms, 10 sessions, 10 appointments, payments, consultations, chat, feedback and notices."
+Write-Host "Created or reused: 12 users, 6 patient profiles, 2 doctors, 5 specialisations, 4 rooms, 20 sessions and 20 appointments (5 historical + 5 future per doctor), payments, consultations, notifications, feedback and notices."
 Write-Host "Every seeded account password: $TestPassword"

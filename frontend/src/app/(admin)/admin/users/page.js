@@ -15,7 +15,12 @@ function normalizeUser(user) {
 }
 
 function roleLabel(role) {
-  return role === "DOCTOR" ? "Doctor" : "Manager";
+  return {
+    DOCTOR: "Doctor",
+    MANAGER: "Manager",
+    CASHIER: "Cashier",
+    PHARMACY: "Pharmacy"
+  }[role] || role;
 }
 
 export default function UsersPage() {
@@ -42,16 +47,10 @@ export default function UsersPage() {
 
     // No fallback/demo users: this list must reflect the authenticated
     // administrator's current database state.
-    Promise.all([
-      apiFetch("/admin/users?page=0&size=100&role=DOCTOR"),
-      apiFetch("/admin/users?page=0&size=100&role=MANAGER")
-    ])
-      .then(([doctors, managers]) => {
+    apiFetch("/admin/users?page=0&size=100")
+      .then((accounts) => {
         if (mounted) {
-          setUsers([
-            ...(doctors.content || []),
-            ...(managers.content || [])
-          ].map(normalizeUser).sort((left, right) =>
+          setUsers((accounts.content || []).filter((account) => ["DOCTOR", "MANAGER", "CASHIER", "PHARMACY"].includes(account.role)).map(normalizeUser).sort((left, right) =>
             new Date(right.createdAt || 0) - new Date(left.createdAt || 0)
           ));
         }
@@ -202,6 +201,8 @@ export default function UsersPage() {
             <select id="staff-role" value={role} onChange={(event) => setRole(event.target.value)} aria-invalid={Boolean(fieldErrors.role)}>
               <option value="DOCTOR">Doctor</option>
               <option value="MANAGER">Manager</option>
+              <option value="CASHIER">Cashier</option>
+              <option value="PHARMACY">Pharmacy</option>
             </select>
             <FieldError message={fieldErrors.role} />
           </div>

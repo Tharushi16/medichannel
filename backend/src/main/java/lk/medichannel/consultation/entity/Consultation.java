@@ -15,6 +15,8 @@ import java.time.Instant;
 @Table(name = "consultations")
 public class Consultation {
 
+    public enum PrescriptionStatus { NONE, PENDING, DISPENSED }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -30,6 +32,16 @@ public class Consultation {
 
     @Column(name = "prescription_encrypted", columnDefinition = "TEXT")
     private String prescriptionEncrypted;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "prescription_status", nullable = false, length = 20)
+    private PrescriptionStatus prescriptionStatus = PrescriptionStatus.NONE;
+
+    @Column(name = "prescription_dispensed_at")
+    private Instant prescriptionDispensedAt;
+
+    @Column(name = "prescription_dispensed_by")
+    private Long prescriptionDispensedBy;
 
     @Column(name = "consultation_notes_encrypted", columnDefinition = "TEXT")
     private String consultationNotesEncrypted;
@@ -49,6 +61,12 @@ public class Consultation {
     public void setAdviceEncrypted(String value) { this.adviceEncrypted = value; }
     public String getPrescriptionEncrypted() { return prescriptionEncrypted; }
     public void setPrescriptionEncrypted(String value) { this.prescriptionEncrypted = value; }
+    public PrescriptionStatus getPrescriptionStatus() { return prescriptionStatus; }
+    public void setPrescriptionStatus(PrescriptionStatus value) { prescriptionStatus = value; }
+    public Instant getPrescriptionDispensedAt() { return prescriptionDispensedAt; }
+    public void setPrescriptionDispensedAt(Instant value) { prescriptionDispensedAt = value; }
+    public Long getPrescriptionDispensedBy() { return prescriptionDispensedBy; }
+    public void setPrescriptionDispensedBy(Long value) { prescriptionDispensedBy = value; }
     public String getConsultationNotesEncrypted() { return consultationNotesEncrypted; }
     public void setConsultationNotesEncrypted(String value) { this.consultationNotesEncrypted = value; }
     public Instant getStartedAt() { return startedAt; }

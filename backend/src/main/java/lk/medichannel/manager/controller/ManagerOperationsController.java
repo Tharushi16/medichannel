@@ -50,8 +50,9 @@ public class ManagerOperationsController {
     @PutMapping("/payments/{id}")
     public ManagerOperationDtos.PaymentResponse updatePayment(
             @Positive @PathVariable Long id,
-            @RequestBody ManagerOperationDtos.PaymentRequest request) {
-        return operations.updatePayment(id, request);
+            @RequestBody ManagerOperationDtos.PaymentRequest request,
+            @AuthenticationPrincipal CurrentUser actor) {
+        return operations.updatePayment(id, request, actor.id());
     }
 
     @GetMapping("/notices")

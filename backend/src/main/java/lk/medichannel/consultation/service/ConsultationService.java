@@ -1,15 +1,20 @@
 package lk.medichannel.consultation.service;
 
 import jakarta.servlet.http.HttpServletRequest;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lk.medichannel.appointment.entity.Appointment;
 import lk.medichannel.appointment.repository.AppointmentRepository;
 import lk.medichannel.audit.AuditService;
 import lk.medichannel.consultation.dto.ConsultationDtos;
 import lk.medichannel.consultation.entity.Consultation;
+import lk.medichannel.consultation.entity.Consultation.PrescriptionStatus;
 import lk.medichannel.consultation.repository.ConsultationRepository;
 import lk.medichannel.crypto.CryptoService;
 import lk.medichannel.doctor.entity.Doctor;
 import lk.medichannel.doctor.repository.DoctorRepository;
+import lk.medichannel.notification.NotificationService;
 import lk.medichannel.patient.Patient;
 import lk.medichannel.patient.PatientRepository;
 import lk.medichannel.security.CurrentUser;
@@ -21,6 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 
 /** Owns medical-record access, encryption, lifecycle and audit behaviour. */
 @Service
@@ -32,6 +38,8 @@ public class ConsultationService {
     private final PatientRepository patients;
     private final CryptoService crypto;
     private final AuditService audit;
+    private final ObjectMapper objectMapper;
+    private final NotificationService notifications;
 
     public ConsultationService(ConsultationRepository consultations,
                                 AppointmentRepository appointments,
@@ -39,7 +47,9 @@ public class ConsultationService {
                                 DoctorRepository doctors,
                                 PatientRepository patients,
                                 CryptoService crypto,
-                                AuditService audit) {
+                                AuditService audit,
+                                ObjectMapper objectMapper,
+                                NotificationService notifications) {
         this.consultations = consultations;
         this.appointments = appointments;
         this.sessions = sessions;
@@ -47,6 +57,8 @@ public class ConsultationService {
         this.patients = patients;
         this.crypto = crypto;
         this.audit = audit;
+        this.objectMapper = objectMapper;
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -74,12 +86,18 @@ public class ConsultationService {
         }
 
         if (request.complete() && (blank(request.diagnosisSummary()) || blank(request.advice())
-                || blank(request.prescription()) || blank(request.consultationNotes()))) {
-            throw new IllegalArgumentException("Diagnosis, advice, prescription and notes are required to complete a consultation.");
+                || blank(request.consultationNotes()))) {
+            throw new IllegalArgumentException("Diagnosis, advice and consultation notes are required to complete a consultation.");
         }
         if (!blank(request.diagnosisSummary())) record.setDiagnosisSummaryEncrypted(crypto.encrypt(request.diagnosisSummary().trim()));
         if (!blank(request.advice())) record.setAdviceEncrypted(crypto.encrypt(request.advice().trim()));
-        if (!blank(request.prescription())) record.setPrescriptionEncrypted(crypto.encrypt(request.prescription().trim()));
+        // A consultation may be clinical advice only. An empty list explicitly
+        // clears an earlier draft prescription instead of forcing a medicine.
+        boolean hasPrescription = request.prescriptions() != null && !request.prescriptions().isEmpty();
+        record.setPrescriptionEncrypted(hasPrescription ? crypto.encrypt(encodePrescriptions(request.prescriptions())) : null);
+        record.setPrescriptionStatus(hasPrescription ? PrescriptionStatus.PENDING : PrescriptionStatus.NONE);
+        record.setPrescriptionDispensedAt(null);
+        record.setPrescriptionDispensedBy(null);
         if (!blank(request.consultationNotes())) record.setConsultationNotesEncrypted(crypto.encrypt(request.consultationNotes().trim()));
 
         if (request.complete()) {
@@ -89,6 +107,16 @@ public class ConsultationService {
         }
 
         Consultation saved = consultations.saveAndFlush(record);
+        if (request.complete() && hasPrescription) {
+            notifications.notifyRole(UserRole.PHARMACY, "PRESCRIPTION_READY", "Prescription ready for dispensing",
+                    "A completed consultation has a prescription ready for pharmacy processing. Consultation #" + saved.getId(),
+                    "CONSULTATION", saved.getId());
+        }
+        if (request.complete()) {
+            notifications.notifyRole(UserRole.CASHIER, "PAYMENT_REVIEW", "Payment review required",
+                    "Consultation #" + saved.getId() + " is complete. Check the appointment payment status before closing the account.",
+                    "APPOINTMENT", appointment.getId());
+        }
         audit.log(actor.id(), request.complete() ? "CONSULTATION_COMPLETED" : "CONSULTATION_SAVED",
                 "CONSULTATION", saved.getId(), http);
         return response(saved);
@@ -163,8 +191,28 @@ public class ConsultationService {
     private ConsultationDtos.Response response(Consultation record) {
         return new ConsultationDtos.Response(
                 record.getId(), record.getAppointmentId(), decrypt(record.getDiagnosisSummaryEncrypted()),
-                decrypt(record.getAdviceEncrypted()), decrypt(record.getPrescriptionEncrypted()),
+                decrypt(record.getAdviceEncrypted()), decryptPrescriptions(record.getPrescriptionEncrypted()),
                 decrypt(record.getConsultationNotesEncrypted()), record.getStartedAt(), record.getCompletedAt());
+    }
+
+    private String encodePrescriptions(List<ConsultationDtos.Medication> prescriptions) {
+        try {
+            return objectMapper.writeValueAsString(prescriptions);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalArgumentException("Prescription details could not be saved.", exception);
+        }
+    }
+
+    private List<ConsultationDtos.Medication> decryptPrescriptions(String encrypted) {
+        String value = decrypt(encrypted);
+        if (value == null || value.isBlank()) return List.of();
+        try {
+            return objectMapper.readValue(value, new TypeReference<>() { });
+        } catch (JsonProcessingException ignored) {
+            // Preserve compatibility with older records that stored one plain
+            // prescription string before medication rows were introduced.
+            return List.of(new ConsultationDtos.Medication(value, "", "", ""));
+        }
     }
 
     private String decrypt(String value) {

@@ -1,137 +1,20 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import "./review.css";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import PatientShell from "../../../../../components/layout/PatientShell";
+import { apiFetch, userApiError } from "../../../../../lib/api";
 
-const SPECIALISTS_BY_ID = {
-  "DR-ANANYA": {
-    id: "DR-ANANYA",
-    speciality: "Cardiology",
-    name: "Dr. Ananya Perera",
-    consultationFee: 3500,
-  },
-  "DR-KAVINDI": {
-    id: "DR-KAVINDI",
-    speciality: "Dermatology",
-    name: "Dr. Kavindi Jayawardena",
-    consultationFee: 2800,
-  },
-  "DR-ROHAN": {
-    id: "DR-ROHAN",
-    speciality: "Neurology",
-    name: "Dr. Rohan Silva",
-    consultationFee: 3800,
-  },
-  "DR-NIMAL": {
-    id: "DR-NIMAL",
-    speciality: "Pediatrics",
-    name: "Dr. Nimal Fernando",
-    consultationFee: 2500,
-  },
-  "DR-THARINDU": {
-    id: "DR-THARINDU",
-    speciality: "Orthopedics",
-    name: "Dr. Tharindu Wickramasinghe",
-    consultationFee: 3200,
-  },
-  "DR-MEERA": {
-    id: "DR-MEERA",
-    speciality: "General Medicine",
-    name: "Dr. Meera Subramanian",
-    consultationFee: 2200,
-  },
-};
-
-const SESSIONS_BY_DOCTOR = {
-  "DR-NIMAL": [
-    {
-      id: "nimal-sess-1",
-      date: "2026-11-19",
-      timeRange: "09:30 AM - 12:30 PM",
-      nextToken: "#05",
-      estConsultation: "10:50 AM",
-      slotsLeft: 9,
-    },
-  ],
-  "DR-KAVINDI": [
-    {
-      id: "kavindi-sess-1",
-      date: "2026-11-20",
-      timeRange: "10:30 AM - 01:30 PM",
-      nextToken: "#06",
-      estConsultation: "11:40 AM",
-      slotsLeft: 7,
-    },
-  ],
-  "DR-ROHAN": [
-    {
-      id: "rohan-sess-1",
-      date: "2026-11-19",
-      timeRange: "02:30 PM - 05:30 PM",
-      nextToken: "#11",
-      estConsultation: "04:00 PM",
-      slotsLeft: 5,
-    },
-  ],
-  "DR-ANANYA": [
-    {
-      id: "ananya-sess-1",
-      date: "2026-11-19",
-      timeRange: "09:30 AM - 12:30 PM",
-      nextToken: "#08",
-      estConsultation: "11:12 AM",
-      slotsLeft: 6,
-    },
-  ],
-};
-
-const DEFAULT_SESSIONS = [
-  {
-    id: "sess-1",
-    date: "2026-11-19",
-    timeRange: "05:00 PM - 08:00 PM",
-    nextToken: "#13",
-    estConsultation: "07:00 PM",
-    slotsLeft: 8,
-  },
-  {
-    id: "sess-2",
-    date: "2026-11-21",
-    timeRange: "09:30 AM - 12:30 PM",
-    nextToken: "#05",
-    estConsultation: "10:15 AM",
-    slotsLeft: 12,
-  },
-];
-
-const SERVICE_CHARGE = 350;
-const MIN_REASON_LENGTH = 5;
-const REASON_ERROR_MESSAGE =
-  "Please briefly describe your reason for visit (at least 5 characters).";
-
-function formatLkr(amount) {
-  return `LKR ${Number(amount || 0).toLocaleString("en-US")}`;
+function PrescriptionList({ prescriptions, legacyPrescription }) {
+  if (prescriptions?.length) {
+    return <ul className="mt-1 list-disc space-y-1 rounded-lg bg-slate-50 p-3 pl-8 text-sm text-slate-600">{prescriptions.map((item, index) => <li key={`${item.name}-${index}`}><span className="font-semibold">{item.name}</span> — {item.dosage}, {item.frequency}, {item.duration}</li>)}</ul>;
+  }
+  return <span>{legacyPrescription || "Not recorded"}</span>;
 }
 
-function ReasonFeeSummaryContent({
-  isOpen = true,
-  onClose,
-  onBack,
-  onConfirm,
-  patient = {
-    name: "Kasun Dissanayake",
-    id: "PAT-9042",
-  },
-  doctor,
-  session,
-  mode,
-}) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-
-  const [openState, setOpenState] = useState(isOpen);
-  const [reason, setReason] = useState("");
+/** Reads a completed consultation from the ownership-protected API for printing or review. */
+export default function ConsultationReviewPage() {
+  const [record, setRecord] = useState(null);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -269,154 +152,10 @@ function ReasonFeeSummaryContent({
     );
   }
 
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="reason-modal-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) handleClose();
-      }}
-      className="dotted-bg modal-overlay"
-    >
-      <div className="summary-dialog">
-        {/* Header */}
-        <div className="dialog-header">
-          <div>
-            <p className="dialog-eyebrow">
-              STEP 3 OF 3 • OUTPATIENT &amp; TELEMEDICINE CHANNELING
-            </p>
-            <h2 id="reason-modal-title" className="dialog-title">
-              Reason for Visit &amp; Fee Summary
-            </h2>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleClose}
-            aria-label="Close modal"
-            className="dialog-close-btn"
-          >
-            ✕
-          </button>
-        </div>
-
-        {/* Full Progress Bar */}
-        <div className="progress-full" />
-
-        {/* Form */}
-        <form onSubmit={handleConfirm} noValidate className="dialog-form">
-          <div>
-            <label htmlFor="reason-for-visit" className="field-label">
-              REASON FOR VISIT / PRIMARY SYMPTOMS *
-            </label>
-            <textarea
-              id="reason-for-visit"
-              rows={4}
-              value={reason}
-              onChange={(e) => {
-                const nextValue = e.target.value;
-                setReason(nextValue);
-                if (error && nextValue.trim().length >= MIN_REASON_LENGTH) {
-                  setError("");
-                }
-              }}
-              placeholder="Describe your symptoms, follow-up purpose, or specific concerns for the doctor..."
-              className={`reason-textarea ${error ? "error" : ""}`}
-            />
-            {error && <p className="error-text">{error}</p>}
-          </div>
-
-          {/* Appointment & Fee Breakdown */}
-          <div className="breakdown-card">
-            <div className="summary-row">
-              <span className="row-label">Patient</span>
-              <span className="row-value">
-                {patient.name} ({patient.id})
-              </span>
-            </div>
-
-            <div className="summary-row">
-              <span className="row-label">Consultant &amp; Mode</span>
-              <span className="row-value">
-                {activeDoctor.name} • {consultationMode}
-              </span>
-            </div>
-
-            <div className="summary-row">
-              <span className="row-label">
-                Session Date &amp; Estimated Time
-              </span>
-              <span className="row-value-teal">
-                {activeSession.date} at ~{activeSession.estConsultation}
-              </span>
-            </div>
-
-            <div className="fees-section">
-              <div className="summary-row">
-                <span className="row-label-light">Doctor Consultation Fee</span>
-                <span className="row-value-fee">
-                  {formatLkr(consultationFee)}
-                </span>
-              </div>
-
-              <div className="summary-row">
-                <span className="row-label-light">
-                  Hospital Digital &amp; Service Charge
-                </span>
-                <span className="row-value-fee">
-                  {formatLkr(SERVICE_CHARGE)}
-                </span>
-              </div>
-            </div>
-
-            <div className="total-row">
-              <span className="total-label">Total Payable</span>
-              <span className="total-amount">{formatLkr(totalPayable)}</span>
-            </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="dialog-footer">
-            <button
-              type="button"
-              onClick={handleBack}
-              className="btn-secondary"
-            >
-              <span>&lt;</span>
-              <span>Back</span>
-            </button>
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="btn-primary"
-            >
-              <svg
-                width="16"
-                height="16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M9 12.75L11.25 15 15 9.75m6 2.25a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
-              </svg>
-              <span>
-                {isSubmitting
-                  ? "Confirming..."
-                  : `Confirm & Pay ${formatLkr(totalPayable)}`}
-              </span>
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
+  return <PatientShell title="Consultation summary" subtitle="Read or print your completed consultation record.">
+    {error && <p className="rounded-lg bg-rose-50 p-4 text-sm text-rose-700">{error}</p>}
+    {record && <section className="max-w-3xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"><div className="flex flex-wrap justify-between gap-3"><div><p className="text-xs uppercase tracking-wide text-teal-700">Appointment #{record.appointmentId}</p><h2 className="mt-1 text-xl font-semibold">Completed consultation</h2></div><button type="button" onClick={printSummary} className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white">Print summary</button></div><dl className="mt-6 grid gap-5">{[["Diagnosis", record.diagnosisSummary], ["Advice", record.advice], ["Consultation notes", record.consultationNotes]].map(([label, value]) => <div key={label}><dt className="font-semibold text-slate-700">{label}</dt><dd className="mt-1 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm text-slate-600">{value || "Not recorded"}</dd></div>)}<div><dt className="font-semibold text-slate-700">Prescriptions</dt><dd><PrescriptionList prescriptions={record.prescriptions} legacyPrescription={record.prescription} /></dd></div></dl><Link href="/patient/appointments/appointments_history" className="mt-6 inline-block text-sm font-semibold text-teal-700">Back to appointments</Link></section>}
+  </PatientShell>;
 }
 
 export default function ReasonFeeSummaryModal(props) {
