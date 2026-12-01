@@ -32,10 +32,8 @@ public class AppointmentController {
         this.appointmentService = appointmentService;
     }
 
-    // ---------------------------------------------------------
     // 1. CREATE APPOINTMENT
     // POST /api/appointments
-    // ---------------------------------------------------------
 
     @PostMapping
     @PreAuthorize("hasAnyRole('CUSTOMER', 'MANAGER', 'ADMIN')")
@@ -52,15 +50,14 @@ public class AppointmentController {
                 .body(response);
     }
 
-    // ---------------------------------------------------------
     // 2. GET ALL APPOINTMENTS
     // GET /api/appointments
-    // ---------------------------------------------------------
 
     @GetMapping
     @PreAuthorize("hasAnyRole('DOCTOR', 'MANAGER', 'ADMIN')")
     public ResponseEntity<List<AppointmentResponse>> getAllAppointments(
-            @AuthenticationPrincipal CurrentUser actor) {
+            @AuthenticationPrincipal CurrentUser actor
+    ) {
 
         List<AppointmentResponse> appointments =
                 appointmentService.getAllAppointments(actor);
@@ -68,19 +65,22 @@ public class AppointmentController {
         return ResponseEntity.ok(appointments);
     }
 
-    // ---------------------------------------------------------
-    // 3. GET APPOINTMENT BY ID
-    // GET /api/appointments/{id}
-    // ---------------------------------------------------------
+    // 3. GET MY APPOINTMENTS
+    // GET /api/appointments/mine
 
     @GetMapping("/mine")
     @PreAuthorize("hasRole('CUSTOMER')")
     public ResponseEntity<List<AppointmentResponse>> getMyAppointments(
-            @AuthenticationPrincipal CurrentUser actor) {
+            @AuthenticationPrincipal CurrentUser actor
+    ) {
 
         return ResponseEntity.ok(
-                appointmentService.getMyAppointmentHistory(actor));
+                appointmentService.getMyAppointmentHistory(actor)
+        );
     }
+
+    // 4. GET APPOINTMENT BY ID
+    // GET /api/appointments/{id}
 
     @GetMapping("/{id}")
     public ResponseEntity<AppointmentResponse> getAppointmentById(
@@ -94,10 +94,8 @@ public class AppointmentController {
         return ResponseEntity.ok(response);
     }
 
-    // ---------------------------------------------------------
-    // 4. GET APPOINTMENTS BY SESSION
+    // 5. GET APPOINTMENTS BY SESSION
     // GET /api/appointments/session/{sessionId}
-    // ---------------------------------------------------------
 
     @GetMapping("/session/{sessionId}")
     @PreAuthorize("hasAnyRole('DOCTOR', 'MANAGER', 'ADMIN')")
@@ -112,10 +110,8 @@ public class AppointmentController {
         return ResponseEntity.ok(appointments);
     }
 
-    // ---------------------------------------------------------
-    // 5. GET PATIENT APPOINTMENT HISTORY
+    // 6. GET PATIENT APPOINTMENT HISTORY
     // GET /api/appointments/patient/{patientId}
-    // ---------------------------------------------------------
 
     @GetMapping("/patient/{patientId}")
     public ResponseEntity<List<AppointmentResponse>>
@@ -125,17 +121,18 @@ public class AppointmentController {
     ) {
 
         List<AppointmentResponse> appointments =
-                appointmentService.getPatientAppointmentHistory(patientId, actor);
+                appointmentService.getPatientAppointmentHistory(
+                        patientId, actor
+                );
 
         return ResponseEntity.ok(appointments);
     }
 
-    // ---------------------------------------------------------
-    // 6. CANCEL APPOINTMENT
+    // 7. CANCEL APPOINTMENT
     // PATCH /api/appointments/{id}/cancel
-    // ---------------------------------------------------------
 
     @PatchMapping("/{id}/cancel")
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'DOCTOR', 'MANAGER', 'ADMIN')")
     public ResponseEntity<AppointmentResponse> cancelAppointment(
             @Positive @PathVariable Long id,
             @AuthenticationPrincipal CurrentUser actor
@@ -147,10 +144,8 @@ public class AppointmentController {
         return ResponseEntity.ok(response);
     }
 
-    // ---------------------------------------------------------
-    // 7. UPDATE APPOINTMENT STATUS
+    // 8. UPDATE APPOINTMENT STATUS
     // PATCH /api/appointments/{id}/status
-    // ---------------------------------------------------------
 
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasAnyRole('DOCTOR', 'MANAGER', 'ADMIN')")
@@ -161,7 +156,9 @@ public class AppointmentController {
     ) {
 
         AppointmentResponse response =
-                appointmentService.updateAppointmentStatus(id, request, actor);
+                appointmentService.updateAppointmentStatus(
+                        id, request, actor
+                );
 
         return ResponseEntity.ok(response);
     }
