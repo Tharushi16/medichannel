@@ -27,58 +27,50 @@ export default function PatientOnlineConsultationPage() {
   const timeZone = usePatientTimeZone();
 
   useEffect(() => {
-    // The query string only chooses a record; the record itself is always
-    // loaded and authorized by the backend for the current patient.
-    const queryAppointment = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("appointmentId");
-    Promise.all([apiFetch("/appointments/mine"), apiFetch("/sessions"), apiFetch("/doctors/public")]).then(([items, allSessions, publicDoctors]) => {
-      const online = items.filter((item) => ["BOOKED", "ARRIVED", "IN_CONSULTATION", "COMPLETED"].includes(item.appointmentStatus));
-      setAppointments(online);
-      setSessions(allSessions);
-      setDoctors(publicDoctors);
-      setSelectedId(queryAppointment && online.some((item) => String(item.id) === queryAppointment) ? queryAppointment : String(online.find((item) => allSessions.find((session) => session.id === item.sessionId)?.sessionType === "ONLINE")?.id || ""));
-    }).catch((requestError) => setError(userApiError(requestError, "Unable to load online consultations."))).finally(() => setLoading(false));
+    const handleClickOutside = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setIsNotifOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const onlineAppointments = useMemo(() => appointments.map((item) => decoratePatientAppointment(item, sessions, doctors)).filter((item) => item.session?.sessionType === "ONLINE"), [appointments, sessions, doctors]);
-  const selected = onlineAppointments.find((item) => String(item.id) === selectedId);
+  const handleMarkAllRead = () => {
+    setAlerts((prev) => prev.map((a) => ({ ...a, unread: false })));
+  };
 
-  /** Refreshes the patient-owned consultation record and encrypted message list. */
-  async function loadConversation(appointmentId) {
-    if (!appointmentId) return;
-    try {
-      const record = await apiFetch(`/consultations/appointment/${appointmentId}`);
-      setConsultation(record);
-      setMessages(await apiFetch(`/consultations/${record.id}/messages`));
-      setError("");
-    } catch (requestError) {
-      setConsultation(null);
-      setMessages([]);
-      if (![400, 404].includes(requestError.status)) setError(userApiError(requestError, "The consultation room is not available."));
-    }
-  }
+  const handleSelectAlert = (id) => {
+    setAlerts((prev) =>
+      prev.map((a) => (a.id === id ? { ...a, unread: false } : a))
+    );
+  };
 
-  useEffect(() => {
-    loadConversation(selectedId);
-    if (!selectedId) return undefined;
-    // Polling is a real backend read, used as a reliable fallback while the
-    // patient WebSocket subscription is being completed in the next step.
-    const timer = setInterval(() => loadConversation(selectedId), 5000);
-    return () => clearInterval(timer);
-  }, [selectedId]);
+  const handleSendMessage = (e) => {
+    e.preventDefault();
+    if (!draftMessage.trim()) return;
 
-  /** Sends an encrypted chat message through the patient-owned consultation endpoint. */
-  async function sendMessage(event) {
-    event.preventDefault();
-    if (!consultation || !message.trim()) return;
-    setSending(true);
-    try {
-      const sent = await apiFetch(`/consultations/${consultation.id}/messages`, { method: "POST", body: JSON.stringify({ message: message.trim() }) });
-      setMessages((current) => current.some((item) => item.id === sent.id) ? current : [...current, sent]);
-      setMessage("");
-    } catch (requestError) {
-      setError(userApiError(requestError, "Unable to send your message."));
-    } finally {
-      setSending(false);
+    const formattedTime = new Date().toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `msg-${Date.now()}`,
+        sender: "patient",
+        text: draftMessage.trim(),
+        time: formattedTime,
+        status: "Sent",
+      },
+    ]);
+    setDraftMessage("");
+  };
+
+  const handlePrintSummary = () => {
+    if (typeof window !== "undefined") {
+      window.print();
     }
   }
 

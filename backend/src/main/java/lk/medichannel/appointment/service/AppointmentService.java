@@ -1,3 +1,4 @@
+
 package lk.medichannel.appointment.service;
 
 import jakarta.persistence.EntityManager;
@@ -21,6 +22,9 @@ import lk.medichannel.session.repository.SessionRepository;
 import lk.medichannel.time.TimeZoneService;
 import lk.medichannel.user.UserRole;
 
+import lk.medichannel.notification.dto.NotificationDTO;
+import lk.medichannel.notification.service.NotificationService;
+
 import org.springframework.stereotype.Service;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,7 +32,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -49,6 +52,7 @@ public class AppointmentService {
     private final CryptoService cryptoService;
     private final DoctorRepository doctorRepository;
     private final TimeZoneService timeZones;
+    private final NotificationService notificationService;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -59,7 +63,8 @@ public class AppointmentService {
             PatientRepository patientRepository,
             CryptoService cryptoService,
             DoctorRepository doctorRepository,
-            TimeZoneService timeZones
+            TimeZoneService timeZones,
+            NotificationService notificationService
     ) {
         this.appointmentRepository = appointmentRepository;
         this.sessionRepository = sessionRepository;
@@ -67,6 +72,7 @@ public class AppointmentService {
         this.cryptoService = cryptoService;
         this.doctorRepository = doctorRepository;
         this.timeZones = timeZones;
+        this.notificationService = notificationService;
     }
 
     // ---------------------------------------------------------
@@ -102,15 +108,14 @@ public class AppointmentService {
 
         requireRole(actor, UserRole.CUSTOMER, UserRole.MANAGER, UserRole.ADMIN);
 
-        // A CUSTOMER may not choose another patient's ID. Staff can create
-        // reception/walk-in records, but the request is still validated below.
+        // Validate patient
         if (!patientRepository.existsById(request.getPatientId())) {
             throw new IllegalArgumentException(
                     "Patient not found with ID: " + request.getPatientId()
             );
         }
 
-        // Lock the session row to prevent concurrent number allocation.
+        // Lock session to prevent concurrent booking number allocation
         Session session = entityManager.find(
                 Session.class,
                 request.getSessionId(),
@@ -123,7 +128,6 @@ public class AppointmentService {
             );
         }
 
-        // Only OPEN sessions accept bookings.
         if (session.getStatus() != SessionStatus.OPEN) {
             throw new IllegalStateException(
                     "Appointments can only be booked for OPEN sessions"
@@ -136,7 +140,7 @@ public class AppointmentService {
 
         if (!allowHistorical) enforceBookingCutoff(session);
 
-        // Prevent duplicate active appointments.
+        // Prevent duplicate active appointments
         boolean alreadyBooked =
                 appointmentRepository
                         .existsBySessionIdAndPatientIdAndAppointmentStatusIn(
@@ -152,7 +156,7 @@ public class AppointmentService {
             );
         }
 
-        // Allocate the next appointment number.
+        // Allocate appointment number
         int appointmentNumber = session.getNextAppointmentNumber();
 
         if (appointmentNumber > session.getMaxPatients()) {
@@ -161,17 +165,17 @@ public class AppointmentService {
             );
         }
 
-        // Calculate estimated consultation time.
+        // Calculate estimated consultation time
         Instant estimatedAt = calculateEstimatedTime(
                 session,
                 appointmentNumber
         );
 
-        // Encrypt the visit reason before saving.
+        // Encrypt visit reason
         String encryptedReason =
                 cryptoService.encrypt(request.getReasonForVisit().trim());
 
-        // Create appointment entity.
+        // Create appointment
         Appointment appointment = new Appointment();
 
         appointment.setSessionId(session.getId());
@@ -190,8 +194,7 @@ public class AppointmentService {
         appointment.setPaymentMethod(null);
         appointment.setEstimatedAt(estimatedAt);
 
-        // Increment the session counter.
-        // This is done in the same transaction as the appointment insert.
+        // Increment session counter
         session.setNextAppointmentNumber(appointmentNumber + 1);
 
         sessionRepository.save(session);
@@ -199,8 +202,18 @@ public class AppointmentService {
         Appointment savedAppointment =
                 appointmentRepository.saveAndFlush(appointment);
 
-        // Refresh database-generated values such as booked_at.
+        // Refresh database-generated values
         entityManager.refresh(savedAppointment);
+
+        // Send appointment booking notification
+        sendAppointmentNotification(
+                savedAppointment,
+                "Appointment Booked",
+                "Your appointment has been successfully booked. "
+                        + "Appointment Number: "
+                        + savedAppointment.getAppointmentNumber(),
+                "APPOINTMENT_BOOKED"
+        );
 
         return convertToResponse(savedAppointment);
     }
@@ -257,14 +270,22 @@ public class AppointmentService {
         requireRole(actor, UserRole.DOCTOR, UserRole.MANAGER, UserRole.ADMIN);
 
         List<Appointment> source = appointmentRepository.findAll();
+
         if (actor.role() == UserRole.DOCTOR) {
+
             Doctor doctor = doctorRepository.findByUserId(actor.id())
-                    .orElseThrow(() -> new AccessDeniedException("Doctor profile not found."));
-            Set<Long> ownSessionIds = sessionRepository.findByDoctorId(doctor.getId()).stream()
+                    .orElseThrow(() ->
+                            new AccessDeniedException("Doctor profile not found."));
+
+            Set<Long> ownSessionIds = sessionRepository
+                    .findByDoctorId(doctor.getId())
+                    .stream()
                     .map(Session::getId)
                     .collect(Collectors.toSet());
+
             source = source.stream()
-                    .filter(appointment -> ownSessionIds.contains(appointment.getSessionId()))
+                    .filter(appointment ->
+                            ownSessionIds.contains(appointment.getSessionId()))
                     .toList();
         }
 
@@ -293,6 +314,7 @@ public class AppointmentService {
         requireRole(actor, UserRole.DOCTOR, UserRole.MANAGER, UserRole.ADMIN);
 
         Session session = sessionRepository.findById(sessionId).orElseThrow();
+
         assertSessionAccess(session, actor);
 
         return appointmentRepository.findBySessionId(sessionId)
@@ -333,6 +355,7 @@ public class AppointmentService {
     }
 
     public List<AppointmentResponse> getMyAppointmentHistory(CurrentUser actor) {
+
         requireRole(actor, UserRole.CUSTOMER);
 
         Long patientId = patientRepository.findByUserId(actor.id())
@@ -395,6 +418,16 @@ public class AppointmentService {
         Appointment updatedAppointment =
                 appointmentRepository.saveAndFlush(appointment);
 
+        // Send cancellation notification
+        sendAppointmentNotification(
+                updatedAppointment,
+                "Appointment Cancelled",
+                "Your appointment has been cancelled. "
+                        + "Appointment Number: "
+                        + updatedAppointment.getAppointmentNumber(),
+                "APPOINTMENT_CANCELLED"
+        );
+
         return convertToResponse(updatedAppointment);
     }
 
@@ -432,17 +465,17 @@ public class AppointmentService {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Session not found for appointment."));
 
-        // Appointment status is dependent on the session lifecycle. Checking
-        // both rows here prevents an appointment becoming IN_CONSULTATION
-        // while its session is still OPEN or already closed.
+        // Validate session lifecycle
         if (session.getStatus() == SessionStatus.COMPLETED
                 || session.getStatus() == SessionStatus.CANCELLED) {
+
             throw new IllegalStateException(
                     "Appointments cannot change after the session is closed.");
         }
 
         if (newStatus == Appointment.AppointmentStatus.IN_CONSULTATION
                 && session.getStatus() != SessionStatus.IN_PROGRESS) {
+
             throw new IllegalStateException(
                     "The session must be in progress before consultation starts.");
         }
@@ -462,6 +495,17 @@ public class AppointmentService {
 
         Appointment updatedAppointment =
                 appointmentRepository.saveAndFlush(appointment);
+
+        // Send status update notification
+        sendAppointmentNotification(
+                updatedAppointment,
+                "Appointment Status Updated",
+                "Your appointment status has changed to: "
+                        + updatedAppointment.getAppointmentStatus()
+                        + ". Appointment Number: "
+                        + updatedAppointment.getAppointmentNumber(),
+                "APPOINTMENT_STATUS_CHANGED"
+        );
 
         return convertToResponse(updatedAppointment);
     }
@@ -519,7 +563,46 @@ public class AppointmentService {
         );
     }
 
+    // ---------------------------------------------------------
+    // 11. SEND APPOINTMENT NOTIFICATION
+    // ---------------------------------------------------------
+
+    private void sendAppointmentNotification(
+            Appointment appointment,
+            String title,
+            String message,
+            String notificationType
+    ) {
+
+        Long userId = patientRepository
+                .findById(appointment.getPatientId())
+                .map(patient -> patient.getUserId())
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "Patient not found with ID: "
+                                        + appointment.getPatientId()
+                        )
+                );
+
+        NotificationDTO notificationDTO = new NotificationDTO(
+                null,
+                userId,
+                title,
+                message,
+                notificationType,
+                false,
+                null
+        );
+
+        notificationService.createNotification(notificationDTO);
+    }
+
+    // ---------------------------------------------------------
+    // 12. BOOKING CUTOFF VALIDATION
+    // ---------------------------------------------------------
+
     private void enforceBookingCutoff(Session session) {
+
         Duration cutoff = session.getSessionType() == Session.SessionType.PHYSICAL
                 ? Duration.ofHours(1)
                 : Duration.ofMinutes(30);
@@ -531,13 +614,19 @@ public class AppointmentService {
     }
 
     private Instant sessionStart(Session session) {
+
         return session.getSessionDate()
                 .atTime(session.getStartTime())
                 .atZone(timeZones.businessZone())
                 .toInstant();
     }
 
+    // ---------------------------------------------------------
+    // 13. ROLE VALIDATION
+    // ---------------------------------------------------------
+
     private void requireRole(CurrentUser actor, UserRole... roles) {
+
         if (actor == null) {
             throw new AccessDeniedException("Authenticated user is required.");
         }
@@ -548,10 +637,16 @@ public class AppointmentService {
             }
         }
 
-        throw new AccessDeniedException("You are not allowed to perform this appointment operation.");
+        throw new AccessDeniedException(
+                "You are not allowed to perform this appointment operation.");
     }
 
+    // ---------------------------------------------------------
+    // 14. PATIENT OWNERSHIP VALIDATION
+    // ---------------------------------------------------------
+
     private void assertOwnPatient(Long patientId, CurrentUser actor) {
+
         Long ownPatientId = patientRepository.findByUserId(actor.id())
                 .map(patient -> patient.getId())
                 .orElseThrow(() -> new AccessDeniedException(
@@ -562,6 +657,10 @@ public class AppointmentService {
                     "You are not allowed to access another patient's appointment.");
         }
     }
+
+    // ---------------------------------------------------------
+    // 15. APPOINTMENT ACCESS VALIDATION
+    // ---------------------------------------------------------
 
     private void assertAppointmentAccess(
             Appointment appointment,
@@ -576,35 +675,48 @@ public class AppointmentService {
             return;
         }
 
-        if (actor.role() == UserRole.MANAGER || actor.role() == UserRole.ADMIN) {
+        if (actor.role() == UserRole.MANAGER
+                || actor.role() == UserRole.ADMIN) {
             return;
         }
 
         if (actor.role() == UserRole.DOCTOR) {
+
             Session session = sessionRepository.findById(appointment.getSessionId())
                     .orElseThrow(() -> new IllegalArgumentException(
                             "Session not found for appointment."));
+
             assertSessionAccess(session, actor);
             return;
         }
 
-        throw new AccessDeniedException("You are not allowed to access this appointment.");
+        throw new AccessDeniedException(
+                "You are not allowed to access this appointment.");
     }
 
+    // ---------------------------------------------------------
+    // 16. SESSION ACCESS VALIDATION
+    // ---------------------------------------------------------
+
     private void assertSessionAccess(Session session, CurrentUser actor) {
-        if (actor.role() == UserRole.MANAGER || actor.role() == UserRole.ADMIN) {
+
+        if (actor.role() == UserRole.MANAGER
+                || actor.role() == UserRole.ADMIN) {
             return;
         }
 
         if (actor.role() == UserRole.DOCTOR) {
+
             Doctor doctor = doctorRepository.findById(session.getDoctorId())
                     .orElseThrow(() -> new IllegalArgumentException(
                             "Doctor not found for session."));
+
             if (actor.id().equals(doctor.getUserId())) {
                 return;
             }
         }
 
-        throw new AccessDeniedException("You are not allowed to access this session.");
+        throw new AccessDeniedException(
+                "You are not allowed to access this session.");
     }
 }
