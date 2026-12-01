@@ -1,7 +1,3 @@
-"use client";
-
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   BriefcaseMedical,
@@ -23,7 +19,7 @@ const steps = [
   ["03", "Follow your care", "Use your patient portal to track the queue and keep your records together."],
 ];
 
-function MediChannelLogo() {
+export default function HomePage() {
   return (
     <main className="min-h-screen overflow-hidden bg-[#f6faff] text-slate-900">
       <div className="relative isolate">

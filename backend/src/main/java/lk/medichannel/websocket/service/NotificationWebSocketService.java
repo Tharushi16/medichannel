@@ -1,7 +1,7 @@
 
 package lk.medichannel.websocket.service;
 
-import lk.medichannel.notification.dto.NotificationDTO;
+import lk.medichannel.notification.NotificationDtos;
 
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
@@ -20,7 +20,7 @@ public class NotificationWebSocketService {
     // Send notification to a specific user
     public void sendNotificationToUser(
             Long userId,
-            NotificationDTO notification
+            NotificationDtos.Response notification
     ) {
         messagingTemplate.convertAndSendToUser(
                 String.valueOf(userId),
