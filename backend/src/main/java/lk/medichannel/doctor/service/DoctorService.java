@@ -14,6 +14,8 @@ import lk.medichannel.user.UserRole;
 import jakarta.persistence.EntityNotFoundException;
 
 import org.springframework.stereotype.Service;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -22,6 +24,8 @@ import java.util.Objects;
 
 @Service
 public class DoctorService {
+
+    private static final Logger log = LoggerFactory.getLogger(DoctorService.class);
 
     private final DoctorRepository doctorRepository;
     private final UserRepository userRepository;
@@ -134,7 +138,7 @@ public class DoctorService {
     /** Joins the encrypted user name and specialisation into a safe public doctor DTO. */
     private DoctorPublicResponse toPublicResponse(Doctor doctor) {
         String name = userRepository.findById(doctor.getUserId())
-                .map(user -> crypto.decrypt(user.getFullNameEncrypted()))
+                .map(user -> decryptPublicName(user, doctor.getId()))
                 .orElse("Doctor #" + doctor.getId());
         String specialisationName = specialisations.findById(doctor.getSpecialisationId())
                 .map(Specialisation::getName)
@@ -149,6 +153,22 @@ public class DoctorService {
                 doctor.getConsultationFee(),
                 doctor.getBio()
         );
+    }
+
+    /**
+     * Public doctor browsing must remain available when an old local fixture
+     * contains placeholder ciphertext. The invalid value is never exposed;
+     * the record gets a safe identifier and the protected server log records
+     * the data-quality problem for a later seed repair.
+     */
+    private String decryptPublicName(User user, Long doctorId) {
+        try {
+            return crypto.decrypt(user.getFullNameEncrypted());
+        } catch (IllegalArgumentException exception) {
+            log.warn("Doctor {} has an unreadable encrypted display name for user {}; using a safe fallback",
+                    doctorId, user.getId());
+            return "Doctor #" + doctorId;
+        }
     }
 
     // Deactivate doctor

@@ -7,6 +7,9 @@ const roleRoutes = [
   { prefix: "/patient", roles: ["CUSTOMER"] }
 ];
 
+// Registration must remain public because a new patient has no session yet.
+const publicPaths = new Set(["/patient/register", "/patient/login"]);
+
 function routeRule(pathname) {
   return roleRoutes.find(({ prefix }) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
@@ -20,6 +23,8 @@ function redirectToLogin(request, reason) {
 
 export async function middleware(request) {
   const pathname = request.nextUrl.pathname;
+  if (publicPaths.has(pathname)) return NextResponse.next();
+
   const rule = routeRule(pathname);
 
   if (!rule) return NextResponse.next();

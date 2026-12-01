@@ -2,6 +2,7 @@ package lk.medichannel.common;
 
 import jakarta.validation.ConstraintViolationException;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.servlet.http.HttpServletRequest;
 import lk.medichannel.auth.AuthenticationFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -14,37 +15,49 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.Map;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
 
+    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
     @ExceptionHandler(AuthenticationFailureException.class)
-    public ResponseEntity<Map<String, String>> unauthorized() {
+    public ResponseEntity<Map<String, String>> unauthorized(HttpServletRequest request) {
+        log.warn("{} {} rejected: invalid credentials", request.getMethod(), request.getRequestURI());
         return response(HttpStatus.UNAUTHORIZED, "Invalid email or password.");
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<Map<String, String>> forbidden() {
+    public ResponseEntity<Map<String, String>> forbidden(HttpServletRequest request) {
+        log.warn("{} {} rejected: access denied", request.getMethod(), request.getRequestURI());
         return response(HttpStatus.FORBIDDEN, "Access denied.");
     }
 
     @ExceptionHandler(EntityNotFoundException.class)
     public ResponseEntity<Map<String, String>> notFound(
-            EntityNotFoundException exception) {
+            EntityNotFoundException exception,
+            HttpServletRequest request) {
+        log.warn("{} {} returned 404: {}", request.getMethod(), request.getRequestURI(), safeMessage(exception));
         return response(HttpStatus.NOT_FOUND, safeMessage(exception));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> badRequest(
-            IllegalArgumentException exception) {
+            IllegalArgumentException exception,
+            HttpServletRequest request) {
+        log.warn("{} {} returned 400: {}", request.getMethod(), request.getRequestURI(), safeMessage(exception));
         return response(HttpStatus.BAD_REQUEST, safeMessage(exception));
     }
 
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Map<String, String>> conflict(
-            IllegalStateException exception) {
+            IllegalStateException exception,
+            HttpServletRequest request) {
+        log.warn("{} {} returned 409: {}", request.getMethod(), request.getRequestURI(), safeMessage(exception));
         // State-transition, booking-cutoff, and capacity failures are client
         // conflicts, not server errors. Returning 409 lets the UI refresh the
         // current session state instead of showing a generic 500 failure.
@@ -53,7 +66,8 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, String>> validation(
-            MethodArgumentNotValidException exception) {
+            MethodArgumentNotValidException exception,
+            HttpServletRequest request) {
 
         String message = exception.getBindingResult()
                 .getFieldErrors()
@@ -62,6 +76,7 @@ public class ApiExceptionHandler {
                 .map(error -> error.getField() + " " + error.getDefaultMessage())
                 .orElse("Validation failed.");
 
+        log.warn("{} {} returned 400 validation error: {}", request.getMethod(), request.getRequestURI(), message);
         return response(HttpStatus.BAD_REQUEST, message);
     }
 
@@ -69,9 +84,10 @@ public class ApiExceptionHandler {
             ConstraintViolationException.class,
             HandlerMethodValidationException.class
     })
-    public ResponseEntity<Map<String, String>> constraintViolation() {
+    public ResponseEntity<Map<String, String>> constraintViolation(HttpServletRequest request) {
         // Covers @Positive/@Size validation on path variables and query params,
         // including Spring MVC's method-validation exception type.
+        log.warn("{} {} returned 400 constraint violation", request.getMethod(), request.getRequestURI());
         return response(HttpStatus.BAD_REQUEST, "One or more request parameters are invalid.");
     }
 
@@ -80,23 +96,30 @@ public class ApiExceptionHandler {
             HttpMessageNotReadableException.class,
             MissingServletRequestParameterException.class
     })
-    public ResponseEntity<Map<String, String>> malformedRequest() {
+    public ResponseEntity<Map<String, String>> malformedRequest(HttpServletRequest request) {
         // Keep parser details out of the API response; they may contain internal
         // type names or raw request values.
+        log.warn("{} {} returned 400 malformed request", request.getMethod(), request.getRequestURI());
         return response(HttpStatus.BAD_REQUEST, "The request format or parameter value is invalid.");
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<Map<String, String>> dataConflict() {
+    public ResponseEntity<Map<String, String>> dataConflict(
+            DataIntegrityViolationException exception,
+            HttpServletRequest request) {
+        log.error("{} {} database constraint violation", request.getMethod(), request.getRequestURI(), exception);
         return response(
                 HttpStatus.CONFLICT,
                 "The requested change conflicts with existing data.");
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<Map<String, String>> unexpected() {
+    public ResponseEntity<Map<String, String>> unexpected(
+            Exception exception,
+            HttpServletRequest request) {
         // Do not expose SQL, stack traces, ciphertext, tokens, or configuration
         // values to clients. Detailed diagnostics belong in protected server logs.
+        log.error("{} {} returned 500", request.getMethod(), request.getRequestURI(), exception);
         return response(
                 HttpStatus.INTERNAL_SERVER_ERROR,
                 "An unexpected server error occurred.");
