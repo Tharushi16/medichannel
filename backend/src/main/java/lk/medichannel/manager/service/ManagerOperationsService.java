@@ -5,6 +5,8 @@ import lk.medichannel.appointment.entity.Appointment;
 import lk.medichannel.appointment.entity.Appointment.AppointmentStatus;
 import lk.medichannel.appointment.repository.AppointmentRepository;
 import lk.medichannel.crypto.CryptoService;
+import lk.medichannel.doctor.entity.Doctor;
+import lk.medichannel.doctor.repository.DoctorRepository;
 import lk.medichannel.manager.dto.ManagerOperationDtos;
 import lk.medichannel.manager.entity.Feedback;
 import lk.medichannel.manager.entity.Notice;
@@ -23,6 +25,9 @@ import lk.medichannel.time.TimeZoneService;
 import lk.medichannel.user.User;
 import lk.medichannel.user.UserRepository;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +36,9 @@ import java.time.*;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.Map;
+import java.util.LinkedHashMap;
+import java.util.ArrayList;
 
 @Service
 public class ManagerOperationsService {
@@ -44,6 +52,7 @@ public class ManagerOperationsService {
     private final UserRepository users;
     private final CryptoService crypto;
     private final TimeZoneService timeZones;
+    private final DoctorRepository doctorRepository;
 
     public ManagerOperationsService(
             PaymentRepository payments,
@@ -54,7 +63,8 @@ public class ManagerOperationsService {
             PatientRepository patients,
             UserRepository users,
             CryptoService crypto,
-            TimeZoneService timeZones
+            TimeZoneService timeZones,
+            DoctorRepository doctorRepository
     ) {
         this.payments = payments;
         this.notices = notices;
@@ -65,11 +75,16 @@ public class ManagerOperationsService {
         this.users = users;
         this.crypto = crypto;
         this.timeZones = timeZones;
+        this.doctorRepository = doctorRepository;
     }
 
     public List<ManagerOperationDtos.PaymentResponse> listPayments() {
         return payments.findAll(Sort.by(Sort.Direction.DESC, "createdAt"))
                 .stream().map(this::paymentResponse).toList();
+    }
+
+    public Page<ManagerOperationDtos.PaymentResponse> listPayments(Pageable pageable) {
+        return payments.findAll(pageable).map(this::paymentResponse);
     }
 
     /** Returns the live cash total from all paid CASH payment records. */
@@ -129,6 +144,10 @@ public class ManagerOperationsService {
                 .stream().map(this::noticeResponse).toList();
     }
 
+    public Page<ManagerOperationDtos.NoticeResponse> listNotices(Pageable pageable) {
+        return notices.findAll(pageable).map(this::noticeResponse);
+    }
+
     @Transactional
     public ManagerOperationDtos.NoticeResponse createNotice(
             ManagerOperationDtos.NoticeRequest request,
@@ -166,6 +185,10 @@ public class ManagerOperationsService {
                 .stream().map(this::feedbackResponse).toList();
     }
 
+    public Page<ManagerOperationDtos.FeedbackResponse> listFeedback(Pageable pageable) {
+        return feedback.findAll(pageable).map(this::feedbackResponse);
+    }
+
     @Transactional
     public ManagerOperationDtos.FeedbackResponse updateFeedback(
             Long id,
@@ -179,11 +202,25 @@ public class ManagerOperationsService {
         return feedbackResponse(feedback.save(item));
     }
 
+    /** Permanently removes feedback after manager confirmation. */
+    @Transactional
+    public void deleteFeedback(Long id) {
+        if (!feedback.existsById(id)) {
+            throw new EntityNotFoundException("Feedback not found.");
+        }
+        feedback.deleteById(id);
+    }
+
     public List<ManagerOperationDtos.PatientOption> listPatients() {
         return patients.findAll(Sort.by("id")).stream()
                 .map(patient -> new ManagerOperationDtos.PatientOption(
                         patient.getId(), userName(patient.getUserId()), decrypt(patient.getPhoneEncrypted())))
                 .toList();
+    }
+
+    public Page<ManagerOperationDtos.PatientOption> listPatients(Pageable pageable) {
+        return patients.findAll(pageable).map(patient -> new ManagerOperationDtos.PatientOption(
+                patient.getId(), userName(patient.getUserId()), decrypt(patient.getPhoneEncrypted())));
     }
 
     public List<ManagerOperationDtos.AppointmentRow> appointments(LocalDate date) {
@@ -195,6 +232,13 @@ public class ManagerOperationsService {
                                 item.getAppointmentNumber(), session.getSessionDate(),
                                 session.getStartTime(), item.getAppointmentStatus().name())))
                 .toList();
+    }
+
+    public Page<ManagerOperationDtos.AppointmentRow> appointments(LocalDate date, Pageable pageable) {
+        List<ManagerOperationDtos.AppointmentRow> rows = appointments(date);
+        int start = Math.min((int) pageable.getOffset(), rows.size());
+        int end = Math.min(start + pageable.getPageSize(), rows.size());
+        return new PageImpl<>(rows.subList(start, end), pageable, rows.size());
     }
 
     /**
@@ -239,7 +283,25 @@ public class ManagerOperationsService {
                 .toList();
         List<Feedback> feedbackRows = feedback.findAll().stream()
                 .filter(item -> filteredAppointmentIds.contains(item.getAppointmentId()))
+                .filter(item -> item.isApproved() && !item.isHidden())
                 .toList();
+
+        Map<Long, Session> sessionMap = sessionById(sessions.findAll());
+        List<ManagerOperationDtos.DailyReportRow> appointmentsByDay = appointmentRows.stream()
+                .collect(java.util.stream.Collectors.groupingBy(
+                        appointment -> sessionMap.get(appointment.getSessionId()).getSessionDate(),
+                        java.util.TreeMap::new,
+                        java.util.stream.Collectors.counting()))
+                .entrySet().stream()
+                .map(entry -> new ManagerOperationDtos.DailyReportRow(entry.getKey(), entry.getValue()))
+                .toList();
+        long physicalAppointments = appointmentRows.stream().filter(item -> sessionMap.get(item.getSessionId()) != null
+                && sessionMap.get(item.getSessionId()).getSessionType() == SessionType.PHYSICAL).count();
+        long onlineAppointments = appointmentRows.size() - physicalAppointments;
+        BigDecimal noShowPercentage = appointmentRows.isEmpty() ? BigDecimal.ZERO
+                : BigDecimal.valueOf(countAppointments(appointmentRows, AppointmentStatus.NO_SHOW) * 100.0 / appointmentRows.size())
+                .setScale(2, java.math.RoundingMode.HALF_UP);
+        List<ManagerOperationDtos.DoctorReportRow> doctorReports = buildDoctorReports(appointmentRows, sessionMap, feedbackRows);
 
         return new ManagerOperationDtos.ReportSummary(
                 appointmentRows.size(),
@@ -267,8 +329,41 @@ public class ManagerOperationsService {
                 paymentMethod == null ? null : paymentMethod.name(),
                 paymentStatus == null ? null : paymentStatus.name(),
                 sessionType == null ? null : sessionType.name(),
-                cashBalance().currentCashBalance()
+                cashBalance().currentCashBalance(),
+                appointmentsByDay,
+                physicalAppointments,
+                onlineAppointments,
+                noShowPercentage,
+                doctorReports
         );
+    }
+
+    private Map<Long, Session> sessionById(List<Session> source) {
+        return source.stream().collect(java.util.stream.Collectors.toMap(Session::getId, item -> item));
+    }
+
+    private List<ManagerOperationDtos.DoctorReportRow> buildDoctorReports(
+            List<Appointment> rows, Map<Long, Session> sessionMap, List<Feedback> feedbackRows) {
+        Map<Long, List<Appointment>> byDoctor = rows.stream()
+                .filter(item -> sessionMap.get(item.getSessionId()) != null)
+                .collect(java.util.stream.Collectors.groupingBy(item -> sessionMap.get(item.getSessionId()).getDoctorId(), LinkedHashMap::new, java.util.stream.Collectors.toList()));
+        Map<Long, List<Integer>> ratingsByDoctor = new java.util.HashMap<>();
+        feedbackRows.forEach(item -> {
+            Appointment appointment = appointments.findById(item.getAppointmentId()).orElse(null);
+            if (appointment != null && sessionMap.get(appointment.getSessionId()) != null) {
+                ratingsByDoctor.computeIfAbsent(sessionMap.get(appointment.getSessionId()).getDoctorId(), key -> new ArrayList<>()).add(item.getRating());
+            }
+        });
+        return byDoctor.entrySet().stream().map(entry -> {
+            Long doctorId = entry.getKey();
+            List<Appointment> doctorRows = entry.getValue();
+            List<Integer> ratings = ratingsByDoctor.getOrDefault(doctorId, List.of());
+            BigDecimal average = ratings.isEmpty() ? BigDecimal.ZERO : BigDecimal.valueOf(ratings.stream().mapToInt(Integer::intValue).average().orElse(0)).setScale(2, java.math.RoundingMode.HALF_UP);
+            String doctorName = doctorRepository.findById(doctorId).map(Doctor::getUserId).map(this::userName).orElse("Doctor #" + doctorId);
+            return new ManagerOperationDtos.DoctorReportRow(doctorId, doctorName, doctorRows.size(),
+                    countAppointments(doctorRows, AppointmentStatus.COMPLETED),
+                    countAppointments(doctorRows, AppointmentStatus.NO_SHOW), average);
+        }).sorted(java.util.Comparator.comparingLong(ManagerOperationDtos.DoctorReportRow::appointments).reversed()).toList();
     }
 
     private long countAppointments(List<Appointment> rows, AppointmentStatus status) {

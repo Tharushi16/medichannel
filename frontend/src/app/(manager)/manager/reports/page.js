@@ -32,6 +32,11 @@ const emptyReport = {
   activeNotices: 0,
   averageRating: 0,
   currentCashBalance: 0,
+  appointmentsByDay: [],
+  physicalAppointments: 0,
+  onlineAppointments: 0,
+  noShowPercentage: 0,
+  doctorReports: [],
 };
 
 export default function ReportsPage() {
@@ -123,6 +128,15 @@ export default function ReportsPage() {
             <h3>Paid revenue by payment method</h3>
             <div className="reports-payment-row"><div><span>Cash</span><strong>{loading ? "—" : `${report.cashPayments} payments · ${amount(report.cashRevenue)}`}</strong></div><div><span>Card</span><strong>{loading ? "—" : `${report.cardPayments} payments · ${amount(report.cardRevenue)}`}</strong></div></div>
           </div>
+
+          <div className="reports-payment-breakdown">
+            <h3>Appointment mix</h3>
+            <div className="reports-payment-row"><div><span>Physical</span><strong>{loading ? "—" : report.physicalAppointments}</strong></div><div><span>Online</span><strong>{loading ? "—" : report.onlineAppointments}</strong></div><div><span>No-show rate</span><strong>{loading ? "—" : `${Number(report.noShowPercentage || 0).toFixed(2)}%`}</strong></div></div>
+          </div>
+
+          <div className="reports-payment-breakdown"><h3>Appointments per day</h3><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th className="p-2">Date</th><th className="p-2">Appointments</th></tr></thead><tbody>{(report.appointmentsByDay || []).map((row) => <tr key={row.date} className="border-t"><td className="p-2">{row.date}</td><td className="p-2">{row.appointments}</td></tr>)}{!loading && !(report.appointmentsByDay || []).length && <tr><td className="p-2" colSpan="2">No appointment data for the selected filters.</td></tr>}</tbody></table></div></div>
+
+          <div className="reports-payment-breakdown"><h3>Doctor-level results</h3><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th className="p-2">Doctor</th><th className="p-2">Appointments</th><th className="p-2">Completed</th><th className="p-2">No-show</th><th className="p-2">Average rating</th></tr></thead><tbody>{(report.doctorReports || []).map((row) => <tr key={row.doctorId} className="border-t"><td className="p-2">{row.doctorName}</td><td className="p-2">{row.appointments}</td><td className="p-2">{row.completedAppointments}</td><td className="p-2">{row.noShowAppointments}</td><td className="p-2">{Number(row.averageRating || 0).toFixed(2)} / 5</td></tr>)}{!loading && !(report.doctorReports || []).length && <tr><td className="p-2" colSpan="5">No doctor results for the selected filters.</td></tr>}</tbody></table></div></div>
         </div>
       </section>
     </main>

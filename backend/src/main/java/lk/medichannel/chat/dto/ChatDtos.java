@@ -10,6 +10,10 @@ public final class ChatDtos {
 
     public record SendRequest(@NotBlank @Size(max = 1000) String message) { }
 
+    public record TypingRequest(boolean typing) { }
+
+    public record TypingResponse(Long senderUserId, boolean typing) { }
+
     public record Response(
             Long id,
             Long consultationId,

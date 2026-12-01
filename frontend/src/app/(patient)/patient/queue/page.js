@@ -37,7 +37,7 @@ function QueueContent() {
     if (!selected) return undefined;
     let realtime;
     let active = true;
-    connectRealtime().then((client) => { if (!active) { client.close(); return; } realtime = client; setConnected(true); const unsubscribe = client.subscribe(`/topic/queue/${selected.sessionId}`, (update) => {
+    connectRealtime({ onStatus: (status) => setConnected(status === "connected") }).then((client) => { if (!active) { client.close(); return; } realtime = client; const unsubscribe = client.subscribe(`/topic/queue/${selected.sessionId}`, (update) => {
       // Queue broadcasts are the server source of truth. Update both the
       // selected appointment and its queue row so status, estimate and the
       // now-serving number never come from simulated browser state.

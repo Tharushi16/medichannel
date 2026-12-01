@@ -31,6 +31,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
@@ -131,6 +132,23 @@ public class SessionService {
                 .stream()
                 .map(this::convertToResponse)
                 .collect(Collectors.toList());
+    }
+
+    /** Returns only bookable public slots for combined doctor/session search. */
+    @Transactional(readOnly = true)
+    public List<SessionResponse> getPublicAvailableSessions(LocalDate date, Session.SessionType type) {
+        LocalDate firstDate = date == null ? LocalDate.now(timeZones.businessZone()) : date;
+        return sessionRepository.findAll().stream()
+                .filter(session -> date == null
+                        ? !session.getSessionDate().isBefore(firstDate)
+                        : session.getSessionDate().equals(date))
+                .filter(session -> type == null || session.getSessionType() == type)
+                .filter(session -> session.getStatus() == Session.SessionStatus.SCHEDULED
+                        || session.getStatus() == Session.SessionStatus.OPEN
+                        || session.getStatus() == Session.SessionStatus.IN_PROGRESS)
+                .filter(session -> session.getNextAppointmentNumber() <= session.getMaxPatients())
+                .map(this::convertToResponse)
+                .toList();
     }
 
     // 2. Retrieve session by ID

@@ -1,6 +1,10 @@
 server:
   port: ${SERVER_PORT:8080}
   forward-headers-strategy: framework
+  compression:
+    enabled: true
+    min-response-size: 1KB
+    mime-types: application/json,application/xml,text/html,text/plain,text/css,application/javascript
 
 logging:
   file:
