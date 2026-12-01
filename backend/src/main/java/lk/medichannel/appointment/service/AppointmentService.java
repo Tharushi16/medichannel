@@ -22,8 +22,7 @@ import lk.medichannel.session.repository.SessionRepository;
 import lk.medichannel.time.TimeZoneService;
 import lk.medichannel.user.UserRole;
 
-import lk.medichannel.notification.dto.NotificationDTO;
-import lk.medichannel.notification.service.NotificationService;
+import lk.medichannel.notification.NotificationService;
 
 import org.springframework.stereotype.Service;
 import org.springframework.security.access.AccessDeniedException;
@@ -83,6 +82,22 @@ public class AppointmentService {
     public AppointmentResponse createAppointment(
             AppointmentRequest request,
             CurrentUser actor) {
+        return createAppointment(request, actor, false);
+    }
+
+    /** Creates a historical appointment only for the local API fixture endpoint. */
+    @Transactional
+    public AppointmentResponse createHistoricalFixture(
+            AppointmentRequest request,
+            CurrentUser actor) {
+        requireRole(actor, UserRole.MANAGER, UserRole.ADMIN);
+        return createAppointment(request, actor, true);
+    }
+
+    private AppointmentResponse createAppointment(
+            AppointmentRequest request,
+            CurrentUser actor,
+            boolean allowHistorical) {
 
         if (request == null) {
             throw new IllegalArgumentException(
@@ -122,7 +137,7 @@ public class AppointmentService {
             assertOwnPatient(request.getPatientId(), actor);
         }
 
-        enforceBookingCutoff(session);
+        if (!allowHistorical) enforceBookingCutoff(session);
 
         // Prevent duplicate active appointments
         boolean alreadyBooked =
@@ -568,17 +583,8 @@ public class AppointmentService {
                         )
                 );
 
-        NotificationDTO notificationDTO = new NotificationDTO(
-                null,
-                userId,
-                title,
-                message,
-                notificationType,
-                false,
-                null
-        );
-
-        notificationService.createNotification(notificationDTO);
+        notificationService.notifyUser(userId, notificationType, title, message,
+                "APPOINTMENT", appointment.getId());
     }
 
     // ---------------------------------------------------------

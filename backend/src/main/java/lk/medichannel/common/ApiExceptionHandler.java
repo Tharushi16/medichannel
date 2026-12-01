@@ -96,10 +96,12 @@ public class ApiExceptionHandler {
             HttpMessageNotReadableException.class,
             MissingServletRequestParameterException.class
     })
-    public ResponseEntity<Map<String, String>> malformedRequest(HttpServletRequest request) {
+    public ResponseEntity<Map<String, String>> malformedRequest(
+            Exception exception,
+            HttpServletRequest request) {
         // Keep parser details out of the API response; they may contain internal
         // type names or raw request values.
-        log.warn("{} {} returned 400 malformed request", request.getMethod(), request.getRequestURI());
+        log.warn("{} {} returned 400 malformed request: {}", request.getMethod(), request.getRequestURI(), safeMessage(exception));
         return response(HttpStatus.BAD_REQUEST, "The request format or parameter value is invalid.");
     }
 

@@ -652,6 +652,111 @@
   outline: none;
 }
 
+.medical-form input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 10px;
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.medical-form input:focus {
+  border-color: #2563eb;
+}
+
+.prescription-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.prescription-heading h3 {
+  margin: 0;
+}
+
+.prescription-heading p {
+  margin: 4px 0 0;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.add-medication-button,
+.remove-medication-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #2563eb;
+  border-radius: 7px;
+  padding: 8px 11px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.add-medication-button {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.remove-medication-button {
+  border-color: #fecaca;
+  background: #fff1f2;
+  color: #be123c;
+}
+
+.add-medication-button:disabled,
+.remove-medication-button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.medication-card {
+  display: grid;
+  gap: 12px;
+  padding: 13px;
+  border: 1px solid #dbeafe;
+  border-radius: 9px;
+  background: #f8fbff;
+}
+
+.consultation-only-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #475569;
+  font-size: 12px;
+}
+
+.consultation-only-option input {
+  width: auto;
+}
+
+.medication-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #172554;
+  font-size: 12px;
+}
+
+.medication-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.medication-fields > div {
+  display: grid;
+  gap: 5px;
+}
+
 .save-btn {
   background: #2563eb;
   margin-top: 5px;
@@ -729,6 +834,15 @@
   .consultation-grid,
   .appointment-details {
     grid-template-columns: 1fr;
+  }
+
+  .medication-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .prescription-heading {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .selected-patient-header {

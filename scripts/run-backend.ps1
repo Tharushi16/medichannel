@@ -35,6 +35,13 @@ Get-Content -LiteralPath $envFile | ForEach-Object {
     [Environment]::SetEnvironmentVariable($name, $value, "Process")
 }
 
+# The local API seeder uses a protected fixture endpoint for historical
+# sessions. This flag is enabled only by this developer-local runner and is
+# disabled by default in application.yml and production deployments.
+if (-not [Environment]::GetEnvironmentVariable("APP_LOCAL_FIXTURES_ENABLED", "Process")) {
+    [Environment]::SetEnvironmentVariable("APP_LOCAL_FIXTURES_ENABLED", "true", "Process")
+}
+
 Push-Location $repoRoot
 try {
     & mvn -f backend\pom.xml @MavenArgument

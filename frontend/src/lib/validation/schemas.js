@@ -120,17 +120,35 @@ export const consultationSchema = z.object({
   reason: z.string().trim().min(1, "Reason for visit is required.").max(2000, "Reason cannot exceed 2,000 characters."),
   diagnosis: z.string().trim().min(1, "Diagnosis is required.").max(5000, "Diagnosis cannot exceed 5,000 characters."),
   notes: z.string().trim().min(1, "Consultation notes are required.").max(10000, "Notes cannot exceed 10,000 characters."),
-  medication: z.string().trim().min(1, "Medication name is required.").max(500, "Medication name cannot exceed 500 characters."),
-  dosage: z.string().trim().min(1, "Dosage is required.").max(200, "Dosage cannot exceed 200 characters."),
-  frequency: z.string().trim().min(1, "Frequency is required.").max(200, "Frequency cannot exceed 200 characters."),
-  duration: z.string().trim().min(1, "Duration is required.").max(200, "Duration cannot exceed 200 characters."),
+  medications: z.array(z.object({
+    name: z.string().trim().min(1, "Medication name is required.").max(500, "Medication name cannot exceed 500 characters."),
+    dosage: z.string().trim().min(1, "Dosage is required.").max(200, "Dosage cannot exceed 200 characters."),
+    frequency: z.string().trim().min(1, "Frequency is required.").max(200, "Frequency cannot exceed 200 characters."),
+    duration: z.string().trim().min(1, "Duration is required.").max(200, "Duration cannot exceed 200 characters.")
+  })).optional(),
+  noMedication: z.boolean().optional()
+}).refine((values) => values.noMedication || values.medications?.length > 0, {
+  path: ["medications"],
+  message: "Add at least one medication or select consultation only."
+}).refine((values) => values.noMedication || values.medications?.every((item) => item.name && item.dosage && item.frequency && item.duration), {
+  path: ["medications"],
+  message: "Complete every medication field or select consultation only."
+}).superRefine((values, context) => {
+  if (values.noMedication) return;
+  const medications = values.medications || [];
+  medications.forEach((item, index) => {
+    if (!item.name || !item.dosage || !item.frequency || !item.duration) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ["medications", index], message: "Complete all medication fields." });
+    }
+  });
+}).and(z.object({
   instructions: z.string().max(5000, "Instructions cannot exceed 5,000 characters.").optional()
-});
+}));
 
 export const staffAccountSchema = z.object({
   fullName: z.string().trim().min(1, "Staff name is required.").max(150, "Staff name cannot exceed 150 characters."),
   email: emailSchema,
-  role: z.enum(["DOCTOR", "MANAGER"], { errorMap: () => ({ message: "Select Doctor or Manager." }) }),
+  role: z.enum(["DOCTOR", "MANAGER", "CASHIER", "PHARMACY"], { errorMap: () => ({ message: "Select a valid staff role." }) }),
   temporaryPassword: passwordSchema
 });
 

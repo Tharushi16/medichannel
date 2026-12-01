@@ -1,3 +1,3 @@
 package lk.medichannel.user;
 
-public enum UserRole { CUSTOMER, DOCTOR, MANAGER, ADMIN }
+public enum UserRole { CUSTOMER, DOCTOR, MANAGER, CASHIER, PHARMACY, ADMIN }

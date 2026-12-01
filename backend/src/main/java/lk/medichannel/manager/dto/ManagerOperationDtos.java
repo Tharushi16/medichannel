@@ -100,7 +100,14 @@ public final class ManagerOperationDtos {
             String appointmentStatus,
             String paymentMethod,
             String paymentStatus,
-            String sessionType
+            String sessionType,
+            BigDecimal currentCashBalance
     ) {
     }
+
+    public record CashBalanceResponse(
+            BigDecimal currentCashBalance,
+            BigDecimal todayCashCollected,
+            Instant calculatedAt
+    ) { }
 }

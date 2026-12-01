@@ -124,6 +124,86 @@
   background: #e8eaf0;
 }
 
+.prescription-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.prescription-heading h3 {
+  margin: 0;
+}
+
+.prescription-heading p {
+  margin: 5px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.add-medication-button,
+.remove-medication-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: white;
+  color: #1c3b55;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.add-medication-button {
+  padding: 10px 12px;
+  white-space: nowrap;
+}
+
+.add-medication-button:hover {
+  border-color: #7952c7;
+  background: #faf8ff;
+}
+
+.medication-card {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid #dfe4ec;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.consultation-only-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 2px;
+  color: #475569;
+  font-size: 13px;
+}
+
+.consultation-only-option input {
+  width: auto;
+}
+
+.medication-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #334155;
+}
+
+.remove-medication-button {
+  padding: 6px 9px;
+  border-color: #fecdd3;
+  color: #be123c;
+}
+
+.remove-medication-button:hover {
+  background: #fff1f2;
+}
+
 .consultation-card h3 {
   color: #6941b5;
 }
@@ -193,6 +273,11 @@
   .form-row {
     grid-template-columns: 1fr;
     gap: 0;
+  }
+
+  .prescription-heading {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .record-card {
