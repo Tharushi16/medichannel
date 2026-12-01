@@ -32,25 +32,52 @@ cp .env.example .env
 ```
 Fill `.env` with local development secrets. Never commit `.env`.
 
-### 2. Start PostgreSQL
-```bash
-docker compose -f infra/docker-compose.yml up -d postgres
+### 2. Start PostgreSQL without Docker (Windows PowerShell)
+
+Install PostgreSQL locally and make sure `psql.exe` is on `PATH`, or set
+`POSTGRES_BIN_PATH` in `.env`. Then run the repository setup script as a
+PostgreSQL administrator:
+
+```powershell
+.\scripts\setup-local-postgres.ps1
 ```
 
-### 3. Start the backend
-```bash
-cd backend
-./mvnw spring-boot:run
+The script creates/updates the configured role, creates `medichannel_db`,
+applies the base schema and versioned migrations, grants the application role,
+and verifies the important tables. Add `-Seed` to load fictional records,
+including historical, current and future Doctor sessions used to exercise the
+Doctor dashboard locally.
+
+### 3. Start the backend without Docker
+
+Spring Boot does not import `.env` by itself. Use the repository runner so the
+same environment values are loaded on every Windows machine:
+
+```powershell
+.\scripts\run-backend.ps1
 ```
-The API is intended to run at `http://localhost:8080`.
+
+The API runs at `http://localhost:8080`.
 
 ### 4. Start the frontend
-```bash
+
+```powershell
+Copy-Item frontend\.env.example frontend\.env.local
 cd frontend
 npm install
 npm run dev
 ```
-The frontend is intended to run at `http://localhost:3000`.
+
+The frontend runs at `http://localhost:3000`.
+
+### Optional: start PostgreSQL with Docker
+```bash
+docker compose -f infra/docker-compose.yml up -d postgres
+```
+The compose file creates the `POSTGRES_USER` account only. If you use the
+least-privilege `medichannel_app` settings from `.env`, create that role in
+the container or temporarily point the backend at the container's
+`POSTGRES_USER`; the PowerShell setup above is the supported non-Docker path.
 
 ## Environment variables
 See `.env.example`. Configure matching values in the frontend and backend deployment environments. Production secrets must be configured through the hosting provider, not committed to Git.
