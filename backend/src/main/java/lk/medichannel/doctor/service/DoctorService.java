@@ -3,149 +3,188 @@ package lk.medichannel.doctor.service;
 
 import lk.medichannel.doctor.entity.Doctor;
 import lk.medichannel.doctor.dto.DoctorPublicResponse;
+import lk.medichannel.doctor.repository.DoctorRepository;
+
 import lk.medichannel.crypto.CryptoService;
+
 import lk.medichannel.specialisation.entity.Specialisation;
 import lk.medichannel.specialisation.repository.SpecialisationRepository;
-import lk.medichannel.doctor.repository.DoctorRepository;
+
 import lk.medichannel.user.User;
 import lk.medichannel.user.UserRepository;
 import lk.medichannel.user.UserRole;
 
-import jakarta.persistence.EntityNotFoundException;
+import lk.medichannel.exception.DoctorNotFoundException;
+import lk.medichannel.exception.ResourceNotFoundException;
+import lk.medichannel.exception.DuplicateResourceException;
 
-import org.springframework.stereotype.Service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 @Service
 public class DoctorService {
 
-    private static final Logger log = LoggerFactory.getLogger(DoctorService.class);
+    private static final Logger logger =
+            LoggerFactory.getLogger(DoctorService.class);
 
     private final DoctorRepository doctorRepository;
     private final UserRepository userRepository;
-    private final SpecialisationRepository specialisations;
-    private final CryptoService crypto;
+    private final SpecialisationRepository specialisationRepository;
+    private final CryptoService cryptoService;
 
     public DoctorService(
             DoctorRepository doctorRepository,
             UserRepository userRepository,
-            SpecialisationRepository specialisations,
-            CryptoService crypto) {
+            SpecialisationRepository specialisationRepository,
+            CryptoService cryptoService) {
+
         this.doctorRepository = doctorRepository;
         this.userRepository = userRepository;
-        this.specialisations = specialisations;
-        this.crypto = crypto;
+        this.specialisationRepository = specialisationRepository;
+        this.cryptoService = cryptoService;
     }
 
-    // Get all doctors
+    // 1. Retrieve all doctors
     public List<Doctor> getAllDoctors() {
         return doctorRepository.findAll();
     }
 
-    // Get doctor by ID
+    // 2. Retrieve doctor by ID
     public Doctor getDoctorById(Long id) {
         return doctorRepository.findById(id)
-                .orElseThrow(() ->
-                        new EntityNotFoundException(
-                                "Doctor not found with ID: " + id));
+                .orElseThrow(() -> new DoctorNotFoundException(id));
     }
 
-    // Create doctor
+    // 3. Create doctor
     public Doctor createDoctor(Doctor doctor) {
 
         validateDoctorAccount(doctor.getUserId());
 
         if (doctorRepository.existsByUserId(doctor.getUserId())) {
-            throw new IllegalArgumentException(
-                    "This user is already registered as a doctor");
+            throw new DuplicateResourceException(
+                    "This user is already registered as a doctor"
+            );
         }
 
         if (doctorRepository.existsBySlmcNumber(doctor.getSlmcNumber())) {
-            throw new IllegalArgumentException(
-                    "SLMC number already exists");
+            throw new DuplicateResourceException(
+                    "SLMC number already exists"
+            );
         }
+
+        validateFee(doctor.getConsultationFee());
 
         doctor.setActive(true);
 
         return doctorRepository.save(doctor);
     }
 
-    // Update doctor
-    @Transactional
+    // 4. Update doctor
     public Doctor updateDoctor(Long id, Doctor updatedDoctor) {
 
         Doctor existingDoctor = getDoctorById(id);
 
         validateDoctorAccount(updatedDoctor.getUserId());
 
-        if (!Objects.equals(existingDoctor.getUserId(),
+        if (!Objects.equals(
+                existingDoctor.getUserId(),
                 updatedDoctor.getUserId())
                 && doctorRepository.existsByUserId(updatedDoctor.getUserId())) {
-            throw new IllegalArgumentException(
-                    "This user is already registered as a doctor");
+
+            throw new DuplicateResourceException(
+                    "This user is already registered as a doctor"
+            );
         }
 
-        if (!Objects.equals(existingDoctor.getSlmcNumber(),
+        if (!Objects.equals(
+                existingDoctor.getSlmcNumber(),
                 updatedDoctor.getSlmcNumber())
                 && doctorRepository.existsBySlmcNumber(
                 updatedDoctor.getSlmcNumber())) {
-            throw new IllegalArgumentException(
-                    "SLMC number already exists");
+
+            throw new DuplicateResourceException(
+                    "SLMC number already exists"
+            );
         }
+
+        validateFee(updatedDoctor.getConsultationFee());
 
         existingDoctor.setUserId(updatedDoctor.getUserId());
         existingDoctor.setSpecialisationId(
-                updatedDoctor.getSpecialisationId());
+                updatedDoctor.getSpecialisationId()
+        );
         existingDoctor.setSlmcNumber(updatedDoctor.getSlmcNumber());
         existingDoctor.setQualifications(
-                updatedDoctor.getQualifications());
+                updatedDoctor.getQualifications()
+        );
         existingDoctor.setExperienceYears(
-                updatedDoctor.getExperienceYears());
+                updatedDoctor.getExperienceYears()
+        );
         existingDoctor.setConsultationFee(
-                updatedDoctor.getConsultationFee());
+                updatedDoctor.getConsultationFee()
+        );
         existingDoctor.setBio(updatedDoctor.getBio());
 
         return doctorRepository.save(existingDoctor);
     }
 
-    // Get doctors by specialisation
+    // 5. Filter doctors by specialisation
     public List<Doctor> getDoctorsBySpecialisation(Long specialisationId) {
+
         return doctorRepository.findBySpecialisationId(specialisationId);
     }
 
-    // Get active doctors
+    // 6. Retrieve active doctors
     public List<Doctor> getActiveDoctors() {
         return doctorRepository.findByActiveTrue();
     }
 
-    /** Returns only public doctor fields and resolves the encrypted display name server-side. */
+    // 7. Retrieve public doctor profiles
     @Transactional(readOnly = true)
     public List<DoctorPublicResponse> getPublicDoctors() {
-        return doctorRepository.findByActiveTrue().stream()
-                .filter(doctor -> userRepository.findById(doctor.getUserId())
-                        .map(user -> user.isActive() && user.getRole() == UserRole.DOCTOR)
-                        .orElse(false))
+
+        return doctorRepository.findByActiveTrue()
+                .stream()
+                .filter(doctor -> {
+
+                    User user = userRepository.findById(
+                            doctor.getUserId()
+                    ).orElse(null);
+
+                    return user != null
+                            && user.getRole() == UserRole.DOCTOR
+                            && user.isActive();
+                })
                 .map(this::toPublicResponse)
                 .toList();
     }
 
-    /** Joins the encrypted user name and specialisation into a safe public doctor DTO. */
+    // Convert Doctor entity to public response
     private DoctorPublicResponse toPublicResponse(Doctor doctor) {
-        String name = userRepository.findById(doctor.getUserId())
-                .map(user -> decryptPublicName(user, doctor.getId()))
-                .orElse("Doctor #" + doctor.getId());
-        String specialisationName = specialisations.findById(doctor.getSpecialisationId())
-                .map(Specialisation::getName)
-                .orElse("General practice");
+
+        String doctorName = decryptPublicName(doctor);
+
+        Specialisation specialisation = specialisationRepository
+                .findById(doctor.getSpecialisationId())
+                .orElse(null);
+
+        String specialisationName = specialisation != null
+                ? specialisation.getName()
+                : "General";
+
         return new DoctorPublicResponse(
                 doctor.getId(),
-                name,
+                doctorName,
                 doctor.getSpecialisationId(),
                 specialisationName,
                 doctor.getQualifications(),
@@ -155,136 +194,177 @@ public class DoctorService {
         );
     }
 
-    /**
-     * Public doctor browsing must remain available when an old local fixture
-     * contains placeholder ciphertext. The invalid value is never exposed;
-     * the record gets a safe identifier and the protected server log records
-     * the data-quality problem for a later seed repair.
-     */
-    private String decryptPublicName(User user, Long doctorId) {
+    // Decrypt doctor's public name
+    private String decryptPublicName(Doctor doctor) {
+
         try {
-            return crypto.decrypt(user.getFullNameEncrypted());
-        } catch (IllegalArgumentException exception) {
-            log.warn("Doctor {} has an unreadable encrypted display name for user {}; using a safe fallback",
-                    doctorId, user.getId());
-            return "Doctor #" + doctorId;
+
+            User user = userRepository.findById(doctor.getUserId())
+                    .orElse(null);
+
+            if (user == null) {
+                return "Doctor #" + doctor.getId();
+            }
+
+            return cryptoService.decrypt(
+                    user.getFullNameEncrypted()
+            );
+
+        } catch (IllegalArgumentException ex) {
+
+            logger.warn(
+                    "Could not decrypt public name for doctor ID {}",
+                    doctor.getId()
+            );
+
+            return "Doctor #" + doctor.getId();
         }
     }
 
-    // Deactivate doctor
-    @Transactional
+    // 8. Deactivate doctor
     public Doctor deactivateDoctor(Long id) {
 
         Doctor doctor = getDoctorById(id);
+
         doctor.setActive(false);
 
         return doctorRepository.save(doctor);
     }
 
-    @Transactional
+    // 9. Activate or deactivate doctor
     public Doctor setActive(Long id, boolean active) {
+
         Doctor doctor = getDoctorById(id);
+
         doctor.setActive(active);
+
         return doctorRepository.save(doctor);
     }
 
+    // Validate linked doctor account
     private void validateDoctorAccount(Long userId) {
+
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Doctor account not found with ID: " + userId));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Doctor account not found with ID: " + userId
+                ));
 
         if (user.getRole() != UserRole.DOCTOR || !user.isActive()) {
+
             throw new IllegalArgumentException(
-                    "The linked account must be an active DOCTOR account.");
+                    "The linked account must be an active DOCTOR account."
+            );
         }
     }
 
-    // Search doctors by SLMC number or qualifications
+    // 10. Search doctors by SLMC number or qualifications
     public List<Doctor> searchDoctors(String keyword) {
 
         if (keyword == null || keyword.isBlank()) {
             throw new IllegalArgumentException(
-                    "Search keyword cannot be empty");
+                    "Search keyword cannot be empty"
+            );
         }
 
         String searchKeyword = keyword.trim();
 
         if (searchKeyword.length() > 100) {
             throw new IllegalArgumentException(
-                    "Search keyword cannot exceed 100 characters");
+                    "Search keyword cannot exceed 100 characters"
+            );
         }
 
-        List<Doctor> doctors =
+        List<Doctor> slmcResults =
                 doctorRepository.findBySlmcNumberContainingIgnoreCase(
-                        searchKeyword);
+                        searchKeyword
+                );
 
-        doctors.addAll(
+        List<Doctor> qualificationResults =
                 doctorRepository.findByQualificationsContainingIgnoreCase(
-                        searchKeyword));
+                        searchKeyword
+                );
 
-        return doctors.stream().distinct().toList();
+        // Combine both search results without duplicate doctor IDs
+        Map<Long, Doctor> uniqueDoctors = new LinkedHashMap<>();
+
+        for (Doctor doctor : slmcResults) {
+            uniqueDoctors.put(doctor.getId(), doctor);
+        }
+
+        for (Doctor doctor : qualificationResults) {
+            uniqueDoctors.put(doctor.getId(), doctor);
+        }
+
+        return new ArrayList<>(uniqueDoctors.values());
     }
 
-    // Get consultation fee
+    // 11. Retrieve doctor consultation fee
     public BigDecimal getDoctorFee(Long id) {
-        return getDoctorById(id).getConsultationFee();
+
+        Doctor doctor = getDoctorById(id);
+
+        return doctor.getConsultationFee();
     }
 
-    // Update consultation fee
-    @Transactional
+    // 12. Update doctor consultation fee
     public Doctor updateDoctorFee(Long id, BigDecimal fee) {
+
+        Doctor doctor = getDoctorById(id);
 
         validateFee(fee);
 
-        Doctor doctor = getDoctorById(id);
         doctor.setConsultationFee(fee);
 
         return doctorRepository.save(doctor);
     }
 
-    // Get qualifications
+    // 13. Retrieve doctor qualifications
     public String getDoctorQualifications(Long id) {
-        return getDoctorById(id).getQualifications();
+
+        Doctor doctor = getDoctorById(id);
+
+        return doctor.getQualifications();
     }
 
-    // Update qualifications
-    @Transactional
+    // 14. Update doctor qualifications
     public Doctor updateDoctorQualifications(
-            Long id, String qualifications) {
+            Long id,
+            String qualifications) {
+
+        Doctor doctor = getDoctorById(id);
 
         if (qualifications == null || qualifications.isBlank()) {
             throw new IllegalArgumentException(
-                    "Qualifications cannot be empty");
+                    "Doctor qualifications cannot be empty"
+            );
         }
 
         if (qualifications.length() > 10000) {
             throw new IllegalArgumentException(
-                    "Qualifications cannot exceed 10000 characters");
+                    "Qualifications cannot exceed 10000 characters"
+            );
         }
 
-        Doctor doctor = getDoctorById(id);
         doctor.setQualifications(qualifications.trim());
 
         return doctorRepository.save(doctor);
     }
 
+    // Validate consultation fee
     private void validateFee(BigDecimal fee) {
-        if (fee == null || fee.signum() < 0) {
+
+        if (fee == null || fee.compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException(
-                    "Consultation fee cannot be negative or empty");
+                    "Consultation fee cannot be null or negative"
+            );
         }
 
-        BigDecimal normalized = fee.stripTrailingZeros();
-        int fractionDigits = Math.max(0, normalized.scale());
-        int integerDigits = Math.max(
-                0,
-                normalized.precision() - normalized.scale());
+        if (fee.precision() - fee.scale() > 10
+                || fee.scale() > 2) {
 
-        // Keep service calls consistent with the database NUMERIC(12,2) rule.
-        if (fractionDigits > 2 || integerDigits > 10) {
             throw new IllegalArgumentException(
-                    "Consultation fee must contain at most 10 integer digits and 2 decimals");
+                    "Consultation fee must have maximum 10 integer digits and 2 decimal places"
+            );
         }
     }
-
 }
