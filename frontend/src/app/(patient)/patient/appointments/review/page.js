@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import PatientShell from "../../../../../components/layout/PatientShell";
 import { apiFetch, userApiError } from "../../../../../lib/api";
 
 function PrescriptionList({ prescriptions, legacyPrescription }) {
@@ -34,7 +33,7 @@ export default function ConsultationReviewPage() {
   }
 
   return (
-    <PatientShell title="Consultation summary" subtitle="Read or print your completed consultation record.">
+    <section className="mx-auto max-w-4xl"><header className="mb-6"><p className="text-sm font-semibold uppercase tracking-widest text-teal-700">MediChannel / Patient</p><h1 className="mt-2 text-3xl font-semibold">Consultation summary</h1><p className="mt-1 text-slate-500">Read or print your completed consultation record.</p></header>
       {error && <p className="rounded-lg bg-rose-50 p-4 text-sm text-rose-700">{error}</p>}
       {record && (
         <section className="max-w-3xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -64,6 +63,6 @@ export default function ConsultationReviewPage() {
           </Link>
         </section>
       )}
-    </PatientShell>
+    </section>
   );
 }

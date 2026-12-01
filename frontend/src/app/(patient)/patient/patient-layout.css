@@ -2,10 +2,8 @@
 .patient-layout {
   min-height: 100vh;
   display: flex;
-  background-color: #07191c;
-  background-image: radial-gradient(rgba(45, 212, 191, 0.16) 1px, transparent 1px);
-  background-size: 24px 24px;
-  color: #ffffff;
+  background-color: #f8fafc;
+  color: #0f172a;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -31,6 +29,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
+  background-color: #f8fafc;
 }
 
 /* Mobile Top Header (shown below lg) */
@@ -148,6 +147,14 @@
 .patient-content {
   flex: 1;
   min-width: 0;
+  background-color: #f8fafc;
+  padding: 32px;
+}
+
+@media (max-width: 1023px) {
+  .patient-content {
+    padding: 20px 16px;
+  }
 }
 
 /* Print Support */

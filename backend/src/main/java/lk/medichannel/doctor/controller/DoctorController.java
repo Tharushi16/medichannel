@@ -4,7 +4,9 @@ package lk.medichannel.doctor.controller;
 
 import lk.medichannel.doctor.entity.Doctor;
 import lk.medichannel.doctor.dto.DoctorPublicResponse;
+import lk.medichannel.doctor.dto.DoctorSearchResponse;
 import lk.medichannel.doctor.service.DoctorService;
+import lk.medichannel.session.entity.Session;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
@@ -15,12 +17,15 @@ import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.CacheControl;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.time.Duration;
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/api/doctors")
@@ -66,7 +71,20 @@ public class DoctorController {
     /** Public patient-facing doctor search data without encrypted database fields. */
     @GetMapping("/public")
     public ResponseEntity<List<DoctorPublicResponse>> getPublicDoctors() {
-        return ResponseEntity.ok(doctorService.getPublicDoctors());
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePublic())
+                .body(doctorService.getPublicDoctors());
+    }
+
+    @GetMapping("/public/search")
+    public ResponseEntity<List<DoctorSearchResponse>> searchPublic(
+            @RequestParam(required = false) @Size(max = 100) String name,
+            @RequestParam(required = false) @Positive Long specialisationId,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) Session.SessionType sessionType) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(Duration.ofMinutes(1)).cachePublic())
+                .body(doctorService.searchPublic(name, specialisationId, date, sessionType));
     }
 
     // Get doctor by ID

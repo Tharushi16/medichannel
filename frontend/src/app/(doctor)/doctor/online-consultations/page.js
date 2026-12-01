@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MessageMinus, MessagePlus } from "@deemlol/next-icons";
 import { apiFetch, userApiError } from "../../../../lib/api";
 import { connectRealtime } from "../../../../lib/realtime";
@@ -23,6 +23,9 @@ export default function OnlineConsultationsPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [connectionStatus, setConnectionStatus] = useState("disconnected");
+  const [typing, setTyping] = useState(false);
+  const realtimeRef = useRef(null);
 
   const loadPatients = useCallback(async () => {
     setLoading(true); setError("");
@@ -51,12 +54,17 @@ export default function OnlineConsultationsPage() {
 
   useEffect(() => {
     if (!consultation?.id) return undefined;
-    let close = () => {};
+    let unsubscribe = () => {};
     let timer;
-    connectRealtime()
+    connectRealtime({ onStatus: setConnectionStatus })
       .then((client) => {
-        close = client.subscribe(`/topic/consultations/${consultation.id}`, (incoming) => {
-          setMessages((current) => current.some((item) => item.id === incoming.id) ? current : [...current, incoming]);
+        realtimeRef.current = client;
+        unsubscribe = client.subscribe(`/topic/consultations/${consultation.id}`, (incoming) => {
+          if (Object.prototype.hasOwnProperty.call(incoming, "message")) {
+            setMessages((current) => current.some((item) => item.id === incoming.id) ? current : [...current, incoming]);
+          } else if (incoming.senderUserId !== undefined) {
+            setTyping(Boolean(incoming.typing));
+          }
         });
         return client;
       })
@@ -66,7 +74,7 @@ export default function OnlineConsultationsPage() {
           try { setMessages(await apiFetch(`/doctor/consultations/${consultation.id}/messages`)); } catch { /* keep the current chat visible during a transient failure */ }
         }, 3000);
       });
-    return () => { close(); if (timer) clearInterval(timer); };
+    return () => { unsubscribe(); realtimeRef.current?.close(); realtimeRef.current = null; setTyping(false); if (timer) clearInterval(timer); };
   }, [consultation]);
 
   async function startConsultation() {
@@ -87,9 +95,26 @@ export default function OnlineConsultationsPage() {
     event.preventDefault();
     if (!consultation?.id || !message.trim()) return;
     setBusy(true); setError("");
-    try { const sent = await apiFetch(`/doctor/consultations/${consultation.id}/messages`, { method: "POST", body: JSON.stringify({ message: message.trim() }) }); setMessages((current) => current.some((item) => item.id === sent.id) ? current : [...current, sent]); setMessage(""); }
+    try {
+      if (realtimeRef.current) {
+        realtimeRef.current.send(`/app/consultations/${consultation.id}/send`, { message: message.trim() });
+        realtimeRef.current.send(`/app/consultations/${consultation.id}/typing`, { typing: false });
+      } else {
+        const sent = await apiFetch(`/doctor/consultations/${consultation.id}/messages`, { method: "POST", body: JSON.stringify({ message: message.trim() }) });
+        setMessages((current) => current.some((item) => item.id === sent.id) ? current : [...current, sent]);
+      }
+      setMessage("");
+    }
     catch (requestError) { setError(userApiError(requestError, "Unable to send the message.")); }
     finally { setBusy(false); }
+  }
+
+  function updateMessage(event) {
+    const value = event.target.value;
+    setMessage(value);
+    if (realtimeRef.current) {
+      try { realtimeRef.current.send(`/app/consultations/${consultation.id}/typing`, { typing: Boolean(value.trim()) }); } catch { /* reconnect status is displayed in the room */ }
+    }
   }
 
   async function saveMedicalDetails(complete) {
@@ -131,7 +156,8 @@ export default function OnlineConsultationsPage() {
       <section className="online-layout">
         <aside className="online-patient-list"><div className="online-list-header"><h2>Online Appointments</h2><input type="search" placeholder="Search patients" value={search} onChange={(event) => setSearch(event.target.value)} /></div>{loading ? <p>Loading appointments…</p> : patients.length === 0 ? <p>No online appointments found.</p> : patients.map((patient) => <button type="button" key={patient.appointmentId} className={selected?.appointmentId === patient.appointmentId ? "selected" : ""} onClick={() => loadConsultation(patient)}><strong>#{patient.appointmentNumber} · {patient.name}</strong><span>{patient.sessionDate} {patient.appointmentTime}</span><small>{patient.status}</small></button>)}</aside>
         <section className="online-room">{!selected ? <div className="online-empty"><h2>Select an online appointment</h2><p>Choose a patient to open the secure consultation room.</p></div> : <>
-          <div className="online-room-header"><div><h2>{selected.name}</h2><p>Appointment #{selected.appointmentNumber} · {selected.sessionDate} {selected.appointmentTime}</p></div>{!consultation && <button type="button" className="start-button" disabled={busy} onClick={startConsultation}>{busy ? "Opening…" : "Start Consultation"}</button>}{consultation && !consultation.completedAt && <span className="online-active-status">Room active</span>}</div>
+          <div className="online-room-header"><div><h2>{selected.name}</h2><p>Appointment #{selected.appointmentNumber} · {selected.sessionDate} {selected.appointmentTime}</p></div>{!consultation && <button type="button" className="start-button" disabled={busy} onClick={startConsultation}>{busy ? "Opening…" : "Start Consultation"}</button>}{consultation && !consultation.completedAt && <span className="online-active-status">{connectionStatus === "connected" ? "Live chat connected" : connectionStatus === "reconnecting" ? "Reconnecting…" : "Room active"}</span>}</div>
+          {typing && <p className="chat-empty">Patient is typing…</p>}
           {!consultation ? <div className="online-empty"><p>The room opens only after the appointment is moved to IN_CONSULTATION.</p></div> : <div className="consultation-grid"><div className="consultation-card"><h3>Private Chat</h3><div className="chat-messages">{messages.length === 0 ? <p className="chat-empty">No messages yet.</p> : messages.map((item) => <div key={item.id} className={`chat-message ${item.senderUserId ? "doctor-message" : ""}`}><small>User #{item.senderUserId}</small><p>{item.message || "Encrypted message unavailable"}</p></div>)}</div><form className="chat-form" onSubmit={sendMessage}><input required maxLength={1000} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Type a message..." disabled={Boolean(consultation.completedAt)} /><button type="submit" disabled={busy || Boolean(consultation.completedAt)}>Send</button></form></div><form className="consultation-card medical-form" onSubmit={(event) => { event.preventDefault(); saveMedicalDetails(false); }}><h3>Medical Notes</h3><label htmlFor="online-diagnosis">Diagnosis</label><textarea id="online-diagnosis" required maxLength={5000} value={diagnosis} onChange={(event) => setDiagnosis(event.target.value)} disabled={Boolean(consultation.completedAt)} /><label htmlFor="online-notes">Consultation Notes</label><textarea id="online-notes" required maxLength={20000} value={notes} onChange={(event) => setNotes(event.target.value)} disabled={Boolean(consultation.completedAt)} /><div className="prescription-heading"><div><h3>Prescriptions</h3><p>Add medicine only when the patient needs a prescription.</p></div><button type="button" className="add-medication-button" onClick={addMedication} disabled={Boolean(consultation.completedAt) || noMedication}><MessagePlus size={17} /> Add medication</button></div><label className="consultation-only-option"><input type="checkbox" checked={noMedication} onChange={(event) => { const checked = event.target.checked; setNoMedication(checked); if (!checked && !medications.length) setMedications([emptyMedication()]); }} disabled={Boolean(consultation.completedAt)} /> Consultation only — no medication prescribed</label>{!noMedication && medications.map((medication, index) => <div className="medication-card" key={`online-medication-${index}`}><div className="medication-card-header"><strong>Medication {index + 1}</strong>{medications.length > 1 && <button type="button" className="remove-medication-button" onClick={() => removeMedication(index)} disabled={Boolean(consultation.completedAt)}><MessageMinus size={16} /> Remove</button>}</div><div className="medication-fields"><div><label htmlFor={`online-medication-name-${index}`}>Medication Name *</label><input id={`online-medication-name-${index}`} name="name" required maxLength={500} value={medication.name} onChange={(event) => changeMedication(index, event)} disabled={Boolean(consultation.completedAt)} /></div><div><label htmlFor={`online-medication-dosage-${index}`}>Dosage *</label><input id={`online-medication-dosage-${index}`} name="dosage" required maxLength={200} value={medication.dosage} onChange={(event) => changeMedication(index, event)} disabled={Boolean(consultation.completedAt)} /></div><div><label htmlFor={`online-medication-frequency-${index}`}>Frequency *</label><input id={`online-medication-frequency-${index}`} name="frequency" required maxLength={200} value={medication.frequency} onChange={(event) => changeMedication(index, event)} disabled={Boolean(consultation.completedAt)} /></div><div><label htmlFor={`online-medication-duration-${index}`}>Duration *</label><input id={`online-medication-duration-${index}`} name="duration" required maxLength={200} value={medication.duration} onChange={(event) => changeMedication(index, event)} disabled={Boolean(consultation.completedAt)} /></div></div></div>)}<div className="online-form-actions"><button className="save-btn" type="submit" disabled={busy || Boolean(consultation.completedAt)}>Save Details</button><button className="end-btn" type="button" disabled={busy || Boolean(consultation.completedAt)} onClick={() => saveMedicalDetails(true)}>End Consultation</button></div></form></div>}
         </>}</section>
       </section>
