@@ -19,6 +19,12 @@ export function userApiError(error, fallback = "We could not complete that reque
   if (error.status === 403) return "You do not have permission to perform this action.";
   if (error.status === 404) return "The selected record could not be found.";
   if (error.status === 409) {
+    if (/paid|refund/i.test(raw)) {
+      return "This appointment is already paid. Please ask the cashier or hospital staff to handle cancellation and any refund.";
+    }
+    if (/three hours|at least three/i.test(raw)) {
+      return "This appointment can only be cancelled at least three hours before the session starts.";
+    }
     if (/room|doctor|booked|overlap|schedule/i.test(raw)) {
       return "The selected doctor or room is already booked during that time.";
     }

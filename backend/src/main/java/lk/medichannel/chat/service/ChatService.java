@@ -72,6 +72,12 @@ public class ChatService {
         return response(messages.saveAndFlush(message));
     }
 
+    /** Validates a typing event against the same consultation ownership rule as chat messages. */
+    @Transactional(readOnly = true)
+    public void assertCanAccess(Long consultationId, CurrentUser actor) {
+        assertAccess(consultation(consultationId), actor);
+    }
+
     private Consultation consultation(Long id) {
         return consultations.findById(id).orElseThrow(() -> new IllegalArgumentException("Consultation not found."));
     }

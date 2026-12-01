@@ -7,6 +7,7 @@ import { apiFetch, userApiError } from "../../../lib/api";
 export default function DoctorsPage() {
   const [doctors, setDoctors] = useState([]);
   const [keyword, setKeyword] = useState("");
+  const [specialisationId, setSpecialisationId] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -15,17 +16,17 @@ export default function DoctorsPage() {
     apiFetch("/doctors/public")
       .then(setDoctors)
       .catch((requestError) => setError(userApiError(requestError, "Unable to load doctors.")));
+    setSpecialisationId(new URLSearchParams(window.location.search).get("specialisationId") || "");
   }, []);
 
   const visibleDoctors = useMemo(() => {
     const normalized = keyword.trim().toLowerCase();
-    if (!normalized) return doctors;
-    return doctors.filter((doctor) =>
-      [doctor.fullName, doctor.specialisationName, doctor.qualifications, doctor.bio]
+    return doctors.filter((doctor) => (!specialisationId || String(doctor.specialisationId) === specialisationId) &&
+      (!normalized || [doctor.fullName, doctor.specialisationName, doctor.qualifications, doctor.bio]
         .filter(Boolean)
-        .some((value) => value.toLowerCase().includes(normalized))
+        .some((value) => value.toLowerCase().includes(normalized)))
     );
-  }, [doctors, keyword]);
+  }, [doctors, keyword, specialisationId]);
 
   return (
     <main className="mx-auto max-w-5xl p-8">
@@ -47,7 +48,7 @@ export default function DoctorsPage() {
             <p className="text-sm">{doctor.specialisationName} · {doctor.experienceYears} years' experience</p>
             <p className="mt-2 text-sm">{doctor.qualifications}</p>
             <p className="mt-2 text-sm">Fee: {doctor.consultationFee}</p>
-            <Link className="mt-4 inline-block rounded-lg bg-teal-700 px-3 py-2 text-sm font-semibold text-white" href={`/patient/appointments/session?doctorId=${doctor.id}`}>Choose a session</Link>
+            <Link className="mt-4 inline-block rounded-lg bg-teal-700 px-3 py-2 text-sm font-semibold text-white" href={`/patient/appointments/book_appointment?doctorId=${doctor.id}`}>Choose a session</Link>
           </article>
         ))}
       </div>

@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 
 public final class ManagerOperationDtos {
 
@@ -101,9 +102,20 @@ public final class ManagerOperationDtos {
             String paymentMethod,
             String paymentStatus,
             String sessionType,
-            BigDecimal currentCashBalance
+            BigDecimal currentCashBalance,
+            List<DailyReportRow> appointmentsByDay,
+            long physicalAppointments,
+            long onlineAppointments,
+            BigDecimal noShowPercentage,
+            List<DoctorReportRow> doctorReports
     ) {
     }
+
+    public record DailyReportRow(LocalDate date, long appointments) { }
+
+    public record DoctorReportRow(Long doctorId, String doctorName, long appointments,
+                                  long completedAppointments, long noShowAppointments,
+                                  BigDecimal averageRating) { }
 
     public record CashBalanceResponse(
             BigDecimal currentCashBalance,

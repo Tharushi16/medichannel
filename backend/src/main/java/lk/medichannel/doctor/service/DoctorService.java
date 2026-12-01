@@ -3,6 +3,7 @@ package lk.medichannel.doctor.service;
 
 import lk.medichannel.doctor.entity.Doctor;
 import lk.medichannel.doctor.dto.DoctorPublicResponse;
+import lk.medichannel.doctor.dto.DoctorSearchResponse;
 import lk.medichannel.doctor.repository.DoctorRepository;
 
 import lk.medichannel.crypto.CryptoService;
@@ -14,6 +15,9 @@ import lk.medichannel.user.User;
 import lk.medichannel.user.UserRepository;
 import lk.medichannel.user.UserRole;
 
+import lk.medichannel.session.entity.Session;
+import lk.medichannel.session.service.SessionService;
+
 import lk.medichannel.exception.DoctorNotFoundException;
 import lk.medichannel.exception.ResourceNotFoundException;
 import lk.medichannel.exception.DuplicateResourceException;
@@ -23,8 +27,11 @@ import org.slf4j.LoggerFactory;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -41,17 +48,20 @@ public class DoctorService {
     private final UserRepository userRepository;
     private final SpecialisationRepository specialisationRepository;
     private final CryptoService cryptoService;
+    private final SessionService sessionService;
 
     public DoctorService(
             DoctorRepository doctorRepository,
             UserRepository userRepository,
             SpecialisationRepository specialisationRepository,
-            CryptoService cryptoService) {
+            CryptoService cryptoService,
+            SessionService sessionService) {
 
         this.doctorRepository = doctorRepository;
         this.userRepository = userRepository;
         this.specialisationRepository = specialisationRepository;
         this.cryptoService = cryptoService;
+        this.sessionService = sessionService;
     }
 
     // 1. Retrieve all doctors
@@ -66,6 +76,7 @@ public class DoctorService {
     }
 
     // 3. Create doctor
+    @CacheEvict(value = "publicDoctors", allEntries = true)
     public Doctor createDoctor(Doctor doctor) {
 
         validateDoctorAccount(doctor.getUserId());
@@ -90,6 +101,8 @@ public class DoctorService {
     }
 
     // 4. Update doctor
+    @Transactional
+    @CacheEvict(value = "publicDoctors", allEntries = true)
     public Doctor updateDoctor(Long id, Doctor updatedDoctor) {
 
         Doctor existingDoctor = getDoctorById(id);
@@ -140,7 +153,6 @@ public class DoctorService {
 
     // 5. Filter doctors by specialisation
     public List<Doctor> getDoctorsBySpecialisation(Long specialisationId) {
-
         return doctorRepository.findBySpecialisationId(specialisationId);
     }
 
@@ -151,6 +163,7 @@ public class DoctorService {
 
     // 7. Retrieve public doctor profiles
     @Transactional(readOnly = true)
+    @Cacheable("publicDoctors")
     public List<DoctorPublicResponse> getPublicDoctors() {
 
         return doctorRepository.findByActiveTrue()
@@ -169,7 +182,52 @@ public class DoctorService {
                 .toList();
     }
 
-    // Convert Doctor entity to public response
+    // 8. Search public doctors with available sessions
+    @Transactional(readOnly = true)
+    public List<DoctorSearchResponse> searchPublic(
+            String name,
+            Long specialisationId,
+            LocalDate date,
+            Session.SessionType sessionType) {
+
+        var slots = sessionService.getPublicAvailableSessions(
+                date,
+                sessionType
+        );
+
+        return getPublicDoctors()
+                .stream()
+                .filter(doctor ->
+                        specialisationId == null
+                                || specialisationId.equals(
+                                doctor.specialisationId()
+                        )
+                )
+                .filter(doctor ->
+                        name == null
+                                || name.isBlank()
+                                || doctor.fullName().toLowerCase()
+                                .contains(name.trim().toLowerCase())
+                                || doctor.specialisationName().toLowerCase()
+                                .contains(name.trim().toLowerCase())
+                )
+                .map(doctor ->
+                        new DoctorSearchResponse(
+                                doctor,
+                                slots.stream()
+                                        .filter(slot ->
+                                                slot.getDoctorId().equals(
+                                                        doctor.id()
+                                                )
+                                        )
+                                        .toList()
+                        )
+                )
+                .filter(result -> !result.sessions().isEmpty())
+                .toList();
+    }
+
+    // Convert Doctor entity into public response
     private DoctorPublicResponse toPublicResponse(Doctor doctor) {
 
         String doctorName = decryptPublicName(doctor);
@@ -221,21 +279,23 @@ public class DoctorService {
         }
     }
 
-    // 8. Deactivate doctor
+    // 9. Deactivate doctor
+    @Transactional
+    @CacheEvict(value = "publicDoctors", allEntries = true)
     public Doctor deactivateDoctor(Long id) {
 
         Doctor doctor = getDoctorById(id);
-
         doctor.setActive(false);
 
         return doctorRepository.save(doctor);
     }
 
-    // 9. Activate or deactivate doctor
+    // 10. Activate or deactivate doctor
+    @Transactional
+    @CacheEvict(value = "publicDoctors", allEntries = true)
     public Doctor setActive(Long id, boolean active) {
 
         Doctor doctor = getDoctorById(id);
-
         doctor.setActive(active);
 
         return doctorRepository.save(doctor);
@@ -250,14 +310,13 @@ public class DoctorService {
                 ));
 
         if (user.getRole() != UserRole.DOCTOR || !user.isActive()) {
-
             throw new IllegalArgumentException(
                     "The linked account must be an active DOCTOR account."
             );
         }
     }
 
-    // 10. Search doctors by SLMC number or qualifications
+    // 11. Search doctors by SLMC number or qualifications
     public List<Doctor> searchDoctors(String keyword) {
 
         if (keyword == null || keyword.isBlank()) {
@@ -284,7 +343,6 @@ public class DoctorService {
                         searchKeyword
                 );
 
-        // Combine both search results without duplicate doctor IDs
         Map<Long, Doctor> uniqueDoctors = new LinkedHashMap<>();
 
         for (Doctor doctor : slmcResults) {
@@ -298,15 +356,16 @@ public class DoctorService {
         return new ArrayList<>(uniqueDoctors.values());
     }
 
-    // 11. Retrieve doctor consultation fee
+    // 12. Retrieve doctor consultation fee
     public BigDecimal getDoctorFee(Long id) {
 
         Doctor doctor = getDoctorById(id);
-
         return doctor.getConsultationFee();
     }
 
-    // 12. Update doctor consultation fee
+    // 13. Update doctor consultation fee
+    @Transactional
+    @CacheEvict(value = "publicDoctors", allEntries = true)
     public Doctor updateDoctorFee(Long id, BigDecimal fee) {
 
         Doctor doctor = getDoctorById(id);
@@ -318,15 +377,16 @@ public class DoctorService {
         return doctorRepository.save(doctor);
     }
 
-    // 13. Retrieve doctor qualifications
+    // 14. Retrieve doctor qualifications
     public String getDoctorQualifications(Long id) {
 
         Doctor doctor = getDoctorById(id);
-
         return doctor.getQualifications();
     }
 
-    // 14. Update doctor qualifications
+    // 15. Update doctor qualifications
+    @Transactional
+    @CacheEvict(value = "publicDoctors", allEntries = true)
     public Doctor updateDoctorQualifications(
             Long id,
             String qualifications) {
