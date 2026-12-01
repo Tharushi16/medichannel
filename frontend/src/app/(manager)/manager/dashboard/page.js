@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -92,18 +91,28 @@ export default function ManagerDashboard() {
     setError("");
 
     try {
-      // Dashboard numbers must come from the authenticated Manager API rather
-      // than fixed values that become incorrect after database changes.
+      // Load dashboard data and authenticated manager information.
       const [result, currentUser] = await Promise.all([
         apiFetch("/manager/overview"),
-        fetch("/api/auth/me", { credentials: "include", cache: "no-store" })
-          .then((response) => response.ok ? response.json() : null)
+        fetch("/api/auth/me", {
+          credentials: "include",
+          cache: "no-store"
+        })
+          .then((response) =>
+            response.ok ? response.json() : null
+          )
           .catch(() => null),
       ]);
+
       setOverview(result);
       setUser(currentUser);
     } catch (requestError) {
-      setError(userApiError(requestError, "Unable to load the Manager dashboard."));
+      setError(
+        userApiError(
+          requestError,
+          "Unable to load the Manager dashboard."
+        )
+      );
     } finally {
       setLoading(false);
     }
@@ -114,74 +123,141 @@ export default function ManagerDashboard() {
   }, []);
 
   const statistics = [
-    { label: "Total Doctors", value: overview.totalDoctors, icon: BriefcaseMedical, color: "purple", link: "/manager/doctors" },
-    { label: "Active Doctors", value: overview.activeDoctors, icon: ContactRound, color: "green", link: "/manager/doctors" },
-    { label: "Total Patients", value: overview.totalPatients, icon: ContactRound, color: "blue", link: "/manager/reception" },
-    { label: "Today's Appointments", value: overview.todaysAppointments, icon: CalendarStats, color: "orange", link: "/manager/reception" },
+    {
+      label: "Total Doctors",
+      value: overview.totalDoctors,
+      icon: BriefcaseMedical,
+      color: "purple",
+      link: "/manager/doctors"
+    },
+    {
+      label: "Active Doctors",
+      value: overview.activeDoctors,
+      icon: ContactRound,
+      color: "green",
+      link: "/manager/doctors"
+    },
+    {
+      label: "Total Patients",
+      value: overview.totalPatients,
+      icon: ContactRound,
+      color: "blue",
+      link: "/manager/reception"
+    },
+    {
+      label: "Today's Appointments",
+      value: overview.todaysAppointments,
+      icon: CalendarStats,
+      color: "orange",
+      link: "/manager/reception"
+    },
   ];
+
   const managerName = user?.fullName?.trim() || "Manager";
   const firstName = managerName.split(/\s+/)[0];
+
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+
+  const greeting =
+    hour < 12
+      ? "Good morning"
+      : hour < 18
+        ? "Good afternoon"
+        : "Good evening";
 
   return (
     <main className="manager-dashboard">
+
+      {/* Dashboard Header */}
       <header className="manager-dashboard-header">
         <div>
-          <p className="manager-dashboard-brand">MEDICHANNEL / MANAGER</p>
-          <h1>Manager Dashboard</h1>
-          <p>Manage hospital operations and daily activities.</p>
-        </div>
+          <p className="manager-dashboard-brand">
+            MEDICHANNEL / MANAGER
+          </p>
 
-        <div className="manager-profile">
-          <div className="manager-avatar">{managerName.slice(0, 1).toUpperCase()}</div>
-          <div>
-            <strong>{managerName}</strong>
-            <span>Manager Account</span>
-          </div>
+          <h1>Manager Dashboard</h1>
+
+          <p>
+            Manage hospital operations and daily activities.
+          </p>
         </div>
       </header>
 
+      {/* Welcome Section */}
       <section className="manager-welcome">
-        <h2>{greeting}, {firstName}!</h2>
+        <h2>
+          {greeting}, {firstName}!
+        </h2>
+
         <p>
-          Here&apos;s your live hospital overview. Use the shortcuts below to keep today&apos;s operations moving smoothly.
+          Here&apos;s your live hospital overview. Use the
+          shortcuts below to keep today&apos;s operations
+          moving smoothly.
         </p>
       </section>
 
+      {/* Error Message */}
       {error && (
-        <div className="manager-dashboard-error" role="alert">
+        <div
+          className="manager-dashboard-error"
+          role="alert"
+        >
           <span>{error}</span>
-          <button type="button" onClick={loadOverview} disabled={loading}>
+
+          <button
+            type="button"
+            onClick={loadOverview}
+            disabled={loading}
+          >
             Retry
           </button>
         </div>
       )}
 
+      {/* Statistics Cards */}
       <section className="manager-statistics">
         {statistics.map((item) => {
           const Icon = item.icon;
 
           return (
-            <Link href={item.link} className="manager-stat-card" key={item.label} aria-label={`View ${item.label}`}>
-              <div className={`manager-stat-icon ${item.color}`} aria-hidden="true">
+            <Link
+              href={item.link}
+              className="manager-stat-card"
+              key={item.label}
+              aria-label={`View ${item.label}`}
+            >
+              <div
+                className={`manager-stat-icon ${item.color}`}
+                aria-hidden="true"
+              >
                 <Icon size={24} strokeWidth={1.7} />
               </div>
+
               <div>
                 <p>{item.label}</p>
-                <h2>{loading ? "—" : item.value}</h2>
-                <span className="manager-stat-link">View details →</span>
+
+                <h2>
+                  {loading ? "—" : item.value}
+                </h2>
+
+                <span className="manager-stat-link">
+                  View details →
+                </span>
               </div>
             </Link>
           );
         })}
       </section>
 
+      {/* Hospital Management */}
       <section className="manager-management-section">
         <div className="manager-section-heading">
           <div>
             <h2>Hospital Management</h2>
-            <p>Select a section to manage hospital activities.</p>
+
+            <p>
+              Select a section to manage hospital activities.
+            </p>
           </div>
         </div>
 
@@ -190,31 +266,39 @@ export default function ManagerDashboard() {
             const Icon = item.icon;
 
             return (
-            <Link
-              href={item.link}
-              className="manager-management-card"
-              key={item.title}
-            >
-              <div className="manager-card-icon" aria-hidden="true">
-                <Icon size={23} strokeWidth={1.7} />
-              </div>
+              <Link
+                href={item.link}
+                className="manager-management-card"
+                key={item.title}
+              >
+                <div
+                  className="manager-card-icon"
+                  aria-hidden="true"
+                >
+                  <Icon size={23} strokeWidth={1.7} />
+                </div>
 
-              <h3>{item.title}</h3>
+                <h3>{item.title}</h3>
 
-              <p>{item.description}</p>
+                <p>{item.description}</p>
 
-              <span className="manager-card-link">
-                Open section →
-              </span>
-            </Link>
+                <span className="manager-card-link">
+                  Open section →
+                </span>
+              </Link>
             );
           })}
         </div>
       </section>
 
+      {/* Footer */}
       <footer className="manager-dashboard-footer">
-        <p>© 2026 MediChannel. Hospital Management System.</p>
+        <p>
+          © 2026 MediChannel. Hospital Management System.
+        </p>
       </footer>
+
     </main>
   );
 }
+
