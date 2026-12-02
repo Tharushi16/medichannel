@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -37,16 +36,6 @@ export default function AdminSidebar() {
           <span>ADMIN PANEL</span>
         </div>
       </div>
-
-      <div className="admin-profile">
-        <div className="admin-avatar">A</div>
-        <div>
-          <strong>Administrator</strong>
-          <span>System Admin</span>
-        </div>
-      </div>
-
-      <div className="admin-menu-heading">MAIN MENU</div>
 
       <nav className="admin-navigation">
         {adminMenu.map((item) => {

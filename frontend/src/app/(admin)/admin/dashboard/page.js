@@ -1,4 +1,3 @@
-
 import "./dashboard.css";
 import { ContactRound, FileReport } from "@deemlol/next-icons";
 
@@ -42,6 +41,12 @@ export default function AdminDashboard() {
           </a>
         </div>
       </section>
+            {/* Footer */}
+      <footer className="admin-dashboard-footer">
+        <p>
+          © 2026 MediChannel. Hospital Management System.
+        </p>
+      </footer>
     </main>
   );
 }

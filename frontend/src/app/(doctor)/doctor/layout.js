@@ -1,5 +1,5 @@
-
 import DoctorSidebar from "../../../components/layout/DoctorSidebar";
+import DoctorTopbar from "../../../components/layout/DoctorTopbar";
 import ProtectedPageRefresh from "../../../components/auth/ProtectedPageRefresh";
 import "./doctor-layout.css";
 
@@ -9,8 +9,14 @@ export default function DoctorLayout({ children }) {
       <DoctorSidebar />
 
       <main className="doctor-layout-content">
-        <ProtectedPageRefresh>{children}</ProtectedPageRefresh>
+        <DoctorTopbar />
+
+        <ProtectedPageRefresh>
+          {children}
+        </ProtectedPageRefresh>
       </main>
     </div>
   );
 }
+
+

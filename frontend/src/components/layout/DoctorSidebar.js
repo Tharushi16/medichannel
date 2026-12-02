@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -47,8 +46,10 @@ export default function DoctorSidebar() {
   return (
     <aside className="doctor-sidebar">
       <div className="doctor-sidebar-brand">
-        <div className="doctor-logo">M</div>
-        <div>
+        <div className="doctor-logo">M
+        </div>
+
+        <div className="doctor-brand-info">
           <h2>MediChannel</h2>
           <span>DOCTOR PANEL</span>
         </div>
@@ -59,17 +60,21 @@ export default function DoctorSidebar() {
           const active =
             pathname === item.path ||
             pathname.startsWith(item.path + "/");
+
           const Icon = item.icon;
 
           return (
             <Link
               key={item.path}
               href={item.path}
-              className={`doctor-nav-link ${active ? "active" : ""}`}
+              className={`doctor-nav-link ${
+                active ? "active" : ""
+              }`}
             >
               <span className="doctor-nav-icon" aria-hidden="true">
                 <Icon size={19} strokeWidth={1.7} />
               </span>
+
               <span>{item.title}</span>
             </Link>
           );
@@ -83,3 +88,4 @@ export default function DoctorSidebar() {
     </aside>
   );
 }
+
