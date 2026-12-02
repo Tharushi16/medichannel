@@ -1,21 +1,22 @@
 
 package lk.medichannel.specialisation.controller;
 
-import lk.medichannel.specialisation.entity.Specialisation;
+import lk.medichannel.specialisation.dto.SpecialisationRequest;
+import lk.medichannel.specialisation.dto.SpecialisationResponse;
 import lk.medichannel.specialisation.service.SpecialisationService;
+
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
-import jakarta.validation.constraints.NotBlank;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.CacheControl;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.time.Duration;
 
 @RestController
 @RequestMapping("/api/specialisations")
@@ -27,17 +28,18 @@ public class SpecialisationController {
     // Constructor Injection
     public SpecialisationController(
             SpecialisationService specialisationService) {
+
         this.specialisationService = specialisationService;
     }
 
     // 1. Create Specialisation
     @PostMapping
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
-    public ResponseEntity<Specialisation> createSpecialisation(
-            @Valid @RequestBody Specialisation specialisation) {
+    public ResponseEntity<SpecialisationResponse> createSpecialisation(
+            @Valid @RequestBody SpecialisationRequest request) {
 
-        Specialisation createdSpecialisation =
-                specialisationService.createSpecialisation(specialisation);
+        SpecialisationResponse createdSpecialisation =
+                specialisationService.createSpecialisation(request);
 
         return new ResponseEntity<>(
                 createdSpecialisation,
@@ -48,34 +50,35 @@ public class SpecialisationController {
     // 2. Update Specialisation
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
-    public ResponseEntity<Specialisation> updateSpecialisation(
-            @Positive @PathVariable Long id,
-            @Valid @RequestBody Specialisation specialisation) {
+    public ResponseEntity<SpecialisationResponse> updateSpecialisation(
+            @Positive(message = "Specialisation ID must be positive")
+            @PathVariable Long id,
 
-        Specialisation updatedSpecialisation =
-                specialisationService.updateSpecialisation(id, specialisation);
+            @Valid @RequestBody SpecialisationRequest request) {
+
+        SpecialisationResponse updatedSpecialisation =
+                specialisationService.updateSpecialisation(id, request);
 
         return ResponseEntity.ok(updatedSpecialisation);
     }
 
     // 3. Retrieve All Specialisations
     @GetMapping
-    public ResponseEntity<List<Specialisation>> getAllSpecialisations() {
+    public ResponseEntity<List<SpecialisationResponse>> getAllSpecialisations() {
 
-        List<Specialisation> specialisations =
+        List<SpecialisationResponse> specialisations =
                 specialisationService.getAllSpecialisations();
 
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePublic())
-                .body(specialisations);
+        return ResponseEntity.ok(specialisations);
     }
 
     // 4. Retrieve Specialisation by ID
     @GetMapping("/{id}")
-    public ResponseEntity<Specialisation> getSpecialisationById(
-            @Positive @PathVariable Long id) {
+    public ResponseEntity<SpecialisationResponse> getSpecialisationById(
+            @Positive(message = "Specialisation ID must be positive")
+            @PathVariable Long id) {
 
-        Specialisation specialisation =
+        SpecialisationResponse specialisation =
                 specialisationService.getSpecialisationById(id);
 
         return ResponseEntity.ok(specialisation);
@@ -83,10 +86,12 @@ public class SpecialisationController {
 
     // 5. Search Specialisations by Name
     @GetMapping("/search")
-    public ResponseEntity<List<Specialisation>> searchSpecialisations(
-            @NotBlank @Size(max = 100) @RequestParam String name) {
+    public ResponseEntity<List<SpecialisationResponse>> searchSpecialisations(
+            @NotBlank(message = "Search name is required")
+            @Size(max = 100, message = "Search name cannot exceed 100 characters")
+            @RequestParam String name) {
 
-        List<Specialisation> specialisations =
+        List<SpecialisationResponse> specialisations =
                 specialisationService.searchSpecialisations(name);
 
         return ResponseEntity.ok(specialisations);

@@ -1,25 +1,30 @@
 
-
 package lk.medichannel.doctor.controller;
 
 import lk.medichannel.doctor.entity.Doctor;
 import lk.medichannel.doctor.dto.DoctorPublicResponse;
 import lk.medichannel.doctor.dto.DoctorSearchResponse;
 import lk.medichannel.doctor.service.DoctorService;
+
 import lk.medichannel.session.entity.Session;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.CacheControl;
+
 import org.springframework.security.access.prepost.PreAuthorize;
+
 import org.springframework.validation.annotation.Validated;
+import org.springframework.format.annotation.DateTimeFormat;
+
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
@@ -38,68 +43,113 @@ public class DoctorController {
         this.doctorService = doctorService;
     }
 
-    // Get all doctors
+    // 1. Get all doctors
     @GetMapping
     public ResponseEntity<List<Doctor>> getAllDoctors() {
-        return ResponseEntity.ok(doctorService.getAllDoctors());
+
+        return ResponseEntity.ok(
+                doctorService.getAllDoctors()
+        );
     }
 
-    // Search doctors
+    // 2. Search doctors
     @GetMapping("/search")
     public ResponseEntity<List<Doctor>> searchDoctors(
-            @RequestParam @NotBlank @Size(max = 100) String keyword) {
+
+            @RequestParam
+            @NotBlank(message = "Search keyword cannot be empty")
+            @Size(max = 100, message = "Search keyword cannot exceed 100 characters")
+            String keyword) {
 
         return ResponseEntity.ok(
-                doctorService.searchDoctors(keyword));
+                doctorService.searchDoctors(keyword)
+        );
     }
 
-    // Get doctors by specialisation
+    // 3. Get doctors by specialisation
     @GetMapping("/specialisation/{specialisationId}")
     public ResponseEntity<List<Doctor>> getDoctorsBySpecialisation(
-            @Positive @PathVariable Long specialisationId) {
+
+            @Positive(message = "Specialisation ID must be positive")
+            @PathVariable Long specialisationId) {
 
         return ResponseEntity.ok(
-                doctorService.getDoctorsBySpecialisation(specialisationId));
+                doctorService.getDoctorsBySpecialisation(specialisationId)
+        );
     }
 
-    // Get active doctors
+    // 4. Get active doctors
     @GetMapping("/active")
     public ResponseEntity<List<Doctor>> getActiveDoctors() {
-        return ResponseEntity.ok(doctorService.getActiveDoctors());
+
+        return ResponseEntity.ok(
+                doctorService.getActiveDoctors()
+        );
     }
 
-    /** Public patient-facing doctor search data without encrypted database fields. */
+    // 5. Public doctor profiles
     @GetMapping("/public")
     public ResponseEntity<List<DoctorPublicResponse>> getPublicDoctors() {
+
         return ResponseEntity.ok()
-                .cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePublic())
+                .cacheControl(
+                        CacheControl.maxAge(Duration.ofMinutes(5)).cachePublic()
+                )
                 .body(doctorService.getPublicDoctors());
     }
 
+    // 6. Search public doctors with available sessions
     @GetMapping("/public/search")
     public ResponseEntity<List<DoctorSearchResponse>> searchPublic(
-            @RequestParam(required = false) @Size(max = 100) String name,
-            @RequestParam(required = false) @Positive Long specialisationId,
-            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate date,
-            @RequestParam(required = false) Session.SessionType sessionType) {
+
+            @RequestParam(required = false)
+            @Size(max = 100, message = "Name cannot exceed 100 characters")
+            String name,
+
+            @RequestParam(required = false)
+            @Positive(message = "Specialisation ID must be positive")
+            Long specialisationId,
+
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate date,
+
+            @RequestParam(required = false)
+            Session.SessionType sessionType) {
+
         return ResponseEntity.ok()
-                .cacheControl(CacheControl.maxAge(Duration.ofMinutes(1)).cachePublic())
-                .body(doctorService.searchPublic(name, specialisationId, date, sessionType));
+                .cacheControl(
+                        CacheControl.maxAge(Duration.ofMinutes(1)).cachePublic()
+                )
+                .body(
+                        doctorService.searchPublic(
+                                name,
+                                specialisationId,
+                                date,
+                                sessionType
+                        )
+                );
     }
 
-    // Get doctor by ID
+    // 7. Get doctor by ID
     @GetMapping("/{id}")
     public ResponseEntity<Doctor> getDoctorById(
-            @Positive @PathVariable Long id) {
 
-        return ResponseEntity.ok(doctorService.getDoctorById(id));
+            @Positive(message = "Doctor ID must be positive")
+            @PathVariable Long id) {
+
+        return ResponseEntity.ok(
+                doctorService.getDoctorById(id)
+        );
     }
 
-    // Create doctor
+    // 8. Create doctor
     @PostMapping
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<Doctor> createDoctor(
-            @Valid @RequestBody Doctor doctor) {
+
+            @Valid
+            @RequestBody Doctor doctor) {
 
         Doctor createdDoctor = doctorService.createDoctor(doctor);
 
@@ -107,78 +157,119 @@ public class DoctorController {
                 .body(createdDoctor);
     }
 
-    // Update doctor
+    // 9. Update doctor
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<Doctor> updateDoctor(
-            @Positive @PathVariable Long id,
-            @Valid @RequestBody Doctor doctor) {
+
+            @Positive(message = "Doctor ID must be positive")
+            @PathVariable Long id,
+
+            @Valid
+            @RequestBody Doctor doctor) {
 
         return ResponseEntity.ok(
-                doctorService.updateDoctor(id, doctor));
+                doctorService.updateDoctor(id, doctor)
+        );
     }
 
-    // Deactivate doctor
+    // 10. Deactivate doctor
     @PatchMapping("/{id}/deactivate")
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<Doctor> deactivateDoctor(
-            @Positive @PathVariable Long id) {
+
+            @Positive(message = "Doctor ID must be positive")
+            @PathVariable Long id) {
 
         return ResponseEntity.ok(
-                doctorService.deactivateDoctor(id));
+                doctorService.deactivateDoctor(id)
+        );
     }
 
+    // 11. Activate or deactivate doctor
     @PatchMapping("/{id}/active")
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<Doctor> setActive(
-            @Positive @PathVariable Long id,
-            @RequestParam boolean value) {
-        return ResponseEntity.ok(doctorService.setActive(id, value));
-    }
 
-    // Get consultation fee
-    @GetMapping("/{id}/fee")
-    public ResponseEntity<BigDecimal> getDoctorFee(
-            @Positive @PathVariable Long id) {
+            @Positive(message = "Doctor ID must be positive")
+            @PathVariable Long id,
+
+            @RequestParam
+            @NotNull(message = "Active value is required")
+            Boolean value) {
 
         return ResponseEntity.ok(
-                doctorService.getDoctorFee(id));
+                doctorService.setActive(id, value)
+        );
     }
 
-    // Update consultation fee
+    // 12. Get consultation fee
+    @GetMapping("/{id}/fee")
+    public ResponseEntity<BigDecimal> getDoctorFee(
+
+            @Positive(message = "Doctor ID must be positive")
+            @PathVariable Long id) {
+
+        return ResponseEntity.ok(
+                doctorService.getDoctorFee(id)
+        );
+    }
+
+    // 13. Update consultation fee
     @PutMapping("/{id}/fee")
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<Doctor> updateDoctorFee(
-            @Positive @PathVariable Long id,
+
+            @Positive(message = "Doctor ID must be positive")
+            @PathVariable Long id,
+
             @RequestParam
-            @DecimalMin(value = "0.00")
-            @Digits(integer = 10, fraction = 2)
+            @DecimalMin(value = "0.00", message = "Fee cannot be negative")
+            @Digits(
+                    integer = 10,
+                    fraction = 2,
+                    message = "Fee must have maximum 10 integer digits and 2 decimal places"
+            )
             BigDecimal fee) {
 
         return ResponseEntity.ok(
-                doctorService.updateDoctorFee(id, fee));
+                doctorService.updateDoctorFee(id, fee)
+        );
     }
 
-    // Get qualifications
+    // 14. Get doctor qualifications
     @GetMapping("/{id}/qualifications")
     public ResponseEntity<String> getDoctorQualifications(
-            @Positive @PathVariable Long id) {
+
+            @Positive(message = "Doctor ID must be positive")
+            @PathVariable Long id) {
 
         return ResponseEntity.ok(
-                doctorService.getDoctorQualifications(id));
+                doctorService.getDoctorQualifications(id)
+        );
     }
 
-    // Update qualifications
+    // 15. Update doctor qualifications
     @PutMapping("/{id}/qualifications")
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<Doctor> updateDoctorQualifications(
-            @Positive @PathVariable Long id,
-            @RequestParam @NotBlank @Size(max = 10000)
+
+            @Positive(message = "Doctor ID must be positive")
+            @PathVariable Long id,
+
+            @RequestParam
+            @NotBlank(message = "Qualifications cannot be empty")
+            @Size(
+                    max = 10000,
+                    message = "Qualifications cannot exceed 10000 characters"
+            )
             String qualifications) {
 
         return ResponseEntity.ok(
                 doctorService.updateDoctorQualifications(
-                        id, qualifications));
+                        id,
+                        qualifications
+                )
+        );
     }
-
 }

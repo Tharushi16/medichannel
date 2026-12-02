@@ -21,6 +21,7 @@ import lk.medichannel.session.service.SessionService;
 import lk.medichannel.exception.DoctorNotFoundException;
 import lk.medichannel.exception.ResourceNotFoundException;
 import lk.medichannel.exception.DuplicateResourceException;
+import lk.medichannel.exception.SpecialisationNotFoundException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -65,32 +66,54 @@ public class DoctorService {
     }
 
     // 1. Retrieve all doctors
+    @Transactional(readOnly = true)
     public List<Doctor> getAllDoctors() {
         return doctorRepository.findAll();
     }
 
     // 2. Retrieve doctor by ID
+    @Transactional(readOnly = true)
     public Doctor getDoctorById(Long id) {
+
+        if (id == null || id <= 0) {
+            throw new IllegalArgumentException(
+                    "Doctor ID must be a positive number."
+            );
+        }
+
         return doctorRepository.findById(id)
                 .orElseThrow(() -> new DoctorNotFoundException(id));
     }
 
     // 3. Create doctor
+    @Transactional
     @CacheEvict(value = "publicDoctors", allEntries = true)
     public Doctor createDoctor(Doctor doctor) {
 
+        validateDoctor(doctor);
+
         validateDoctorAccount(doctor.getUserId());
+        validateSpecialisation(doctor.getSpecialisationId());
 
         if (doctorRepository.existsByUserId(doctor.getUserId())) {
             throw new DuplicateResourceException(
-                    "This user is already registered as a doctor"
+                    "This user is already registered as a doctor."
             );
         }
 
-        if (doctorRepository.existsBySlmcNumber(doctor.getSlmcNumber())) {
+        String slmcNumber = doctor.getSlmcNumber().trim();
+
+        if (doctorRepository.existsBySlmcNumber(slmcNumber)) {
             throw new DuplicateResourceException(
-                    "SLMC number already exists"
+                    "SLMC number already exists."
             );
+        }
+
+        doctor.setSlmcNumber(slmcNumber);
+        doctor.setQualifications(doctor.getQualifications().trim());
+
+        if (doctor.getBio() != null) {
+            doctor.setBio(doctor.getBio().trim());
         }
 
         validateFee(doctor.getConsultationFee());
@@ -105,9 +128,12 @@ public class DoctorService {
     @CacheEvict(value = "publicDoctors", allEntries = true)
     public Doctor updateDoctor(Long id, Doctor updatedDoctor) {
 
+        validateDoctor(updatedDoctor);
+
         Doctor existingDoctor = getDoctorById(id);
 
         validateDoctorAccount(updatedDoctor.getUserId());
+        validateSpecialisation(updatedDoctor.getSpecialisationId());
 
         if (!Objects.equals(
                 existingDoctor.getUserId(),
@@ -115,18 +141,19 @@ public class DoctorService {
                 && doctorRepository.existsByUserId(updatedDoctor.getUserId())) {
 
             throw new DuplicateResourceException(
-                    "This user is already registered as a doctor"
+                    "This user is already registered as a doctor."
             );
         }
 
+        String slmcNumber = updatedDoctor.getSlmcNumber().trim();
+
         if (!Objects.equals(
                 existingDoctor.getSlmcNumber(),
-                updatedDoctor.getSlmcNumber())
-                && doctorRepository.existsBySlmcNumber(
-                updatedDoctor.getSlmcNumber())) {
+                slmcNumber)
+                && doctorRepository.existsBySlmcNumber(slmcNumber)) {
 
             throw new DuplicateResourceException(
-                    "SLMC number already exists"
+                    "SLMC number already exists."
             );
         }
 
@@ -136,9 +163,9 @@ public class DoctorService {
         existingDoctor.setSpecialisationId(
                 updatedDoctor.getSpecialisationId()
         );
-        existingDoctor.setSlmcNumber(updatedDoctor.getSlmcNumber());
+        existingDoctor.setSlmcNumber(slmcNumber);
         existingDoctor.setQualifications(
-                updatedDoctor.getQualifications()
+                updatedDoctor.getQualifications().trim()
         );
         existingDoctor.setExperienceYears(
                 updatedDoctor.getExperienceYears()
@@ -146,17 +173,26 @@ public class DoctorService {
         existingDoctor.setConsultationFee(
                 updatedDoctor.getConsultationFee()
         );
-        existingDoctor.setBio(updatedDoctor.getBio());
+        existingDoctor.setBio(
+                updatedDoctor.getBio() == null
+                        ? null
+                        : updatedDoctor.getBio().trim()
+        );
 
         return doctorRepository.save(existingDoctor);
     }
 
     // 5. Filter doctors by specialisation
+    @Transactional(readOnly = true)
     public List<Doctor> getDoctorsBySpecialisation(Long specialisationId) {
+
+        validateSpecialisation(specialisationId);
+
         return doctorRepository.findBySpecialisationId(specialisationId);
     }
 
     // 6. Retrieve active doctors
+    @Transactional(readOnly = true)
     public List<Doctor> getActiveDoctors() {
         return doctorRepository.findByActiveTrue();
     }
@@ -190,10 +226,18 @@ public class DoctorService {
             LocalDate date,
             Session.SessionType sessionType) {
 
+        if (specialisationId != null) {
+            validateSpecialisation(specialisationId);
+        }
+
         var slots = sessionService.getPublicAvailableSessions(
                 date,
                 sessionType
         );
+
+        String searchName = name == null
+                ? ""
+                : name.trim().toLowerCase();
 
         return getPublicDoctors()
                 .stream()
@@ -204,12 +248,11 @@ public class DoctorService {
                         )
                 )
                 .filter(doctor ->
-                        name == null
-                                || name.isBlank()
+                        searchName.isEmpty()
                                 || doctor.fullName().toLowerCase()
-                                .contains(name.trim().toLowerCase())
+                                .contains(searchName)
                                 || doctor.specialisationName().toLowerCase()
-                                .contains(name.trim().toLowerCase())
+                                .contains(searchName)
                 )
                 .map(doctor ->
                         new DoctorSearchResponse(
@@ -301,8 +344,14 @@ public class DoctorService {
         return doctorRepository.save(doctor);
     }
 
-    // Validate linked doctor account
+    // Validate doctor account
     private void validateDoctorAccount(Long userId) {
+
+        if (userId == null || userId <= 0) {
+            throw new IllegalArgumentException(
+                    "User ID must be a positive number."
+            );
+        }
 
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(
@@ -316,12 +365,91 @@ public class DoctorService {
         }
     }
 
+    // Validate specialisation
+    private void validateSpecialisation(Long specialisationId) {
+
+        if (specialisationId == null || specialisationId <= 0) {
+            throw new IllegalArgumentException(
+                    "Specialisation ID must be a positive number."
+            );
+        }
+
+        if (!specialisationRepository.existsById(specialisationId)) {
+            throw new SpecialisationNotFoundException(specialisationId);
+        }
+    }
+
+    // Validate doctor details
+    private void validateDoctor(Doctor doctor) {
+
+        if (doctor == null) {
+            throw new IllegalArgumentException(
+                    "Doctor details cannot be empty."
+            );
+        }
+
+        if (doctor.getUserId() == null || doctor.getUserId() <= 0) {
+            throw new IllegalArgumentException(
+                    "User ID must be a positive number."
+            );
+        }
+
+        if (doctor.getSpecialisationId() == null
+                || doctor.getSpecialisationId() <= 0) {
+            throw new IllegalArgumentException(
+                    "Specialisation ID must be a positive number."
+            );
+        }
+
+        if (doctor.getSlmcNumber() == null
+                || doctor.getSlmcNumber().isBlank()) {
+            throw new IllegalArgumentException(
+                    "SLMC number cannot be empty."
+            );
+        }
+
+        if (doctor.getSlmcNumber().trim().length() > 30) {
+            throw new IllegalArgumentException(
+                    "SLMC number cannot exceed 30 characters."
+            );
+        }
+
+        if (doctor.getQualifications() == null
+                || doctor.getQualifications().isBlank()) {
+            throw new IllegalArgumentException(
+                    "Doctor qualifications cannot be empty."
+            );
+        }
+
+        if (doctor.getQualifications().length() > 10000) {
+            throw new IllegalArgumentException(
+                    "Qualifications cannot exceed 10000 characters."
+            );
+        }
+
+        if (doctor.getExperienceYears() == null
+                || doctor.getExperienceYears() < 0) {
+            throw new IllegalArgumentException(
+                    "Experience years cannot be negative or null."
+            );
+        }
+
+        if (doctor.getBio() != null && doctor.getBio().length() > 10000) {
+            throw new IllegalArgumentException(
+                    "Doctor bio cannot exceed 10000 characters."
+            );
+        }
+
+        validateFee(doctor.getConsultationFee());
+    }
+
     // 11. Search doctors by SLMC number or qualifications
+    @Transactional(readOnly = true)
     public List<Doctor> searchDoctors(String keyword) {
 
         if (keyword == null || keyword.isBlank()) {
             throw new IllegalArgumentException(
-                    "Search keyword cannot be empty"
+                    "Search keyword cannot be empty."
             );
         }
 
@@ -329,7 +457,7 @@ public class DoctorService {
 
         if (searchKeyword.length() > 100) {
             throw new IllegalArgumentException(
-                    "Search keyword cannot exceed 100 characters"
+                    "Search keyword cannot exceed 100 characters."
             );
         }
 
@@ -357,6 +485,7 @@ public class DoctorService {
     }
 
     // 12. Retrieve doctor consultation fee
+    @Transactional(readOnly = true)
     public BigDecimal getDoctorFee(Long id) {
 
         Doctor doctor = getDoctorById(id);
@@ -378,6 +507,7 @@ public class DoctorService {
     }
 
     // 14. Retrieve doctor qualifications
+    @Transactional(readOnly = true)
     public String getDoctorQualifications(Long id) {
 
         Doctor doctor = getDoctorById(id);
@@ -395,13 +525,13 @@ public class DoctorService {
 
         if (qualifications == null || qualifications.isBlank()) {
             throw new IllegalArgumentException(
-                    "Doctor qualifications cannot be empty"
+                    "Doctor qualifications cannot be empty."
             );
         }
 
         if (qualifications.length() > 10000) {
             throw new IllegalArgumentException(
-                    "Qualifications cannot exceed 10000 characters"
+                    "Qualifications cannot exceed 10000 characters."
             );
         }
 
@@ -415,7 +545,7 @@ public class DoctorService {
 
         if (fee == null || fee.compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException(
-                    "Consultation fee cannot be null or negative"
+                    "Consultation fee cannot be null or negative."
             );
         }
 
@@ -423,7 +553,7 @@ public class DoctorService {
                 || fee.scale() > 2) {
 
             throw new IllegalArgumentException(
-                    "Consultation fee must have maximum 10 integer digits and 2 decimal places"
+                    "Consultation fee must have maximum 10 integer digits and 2 decimal places."
             );
         }
     }
