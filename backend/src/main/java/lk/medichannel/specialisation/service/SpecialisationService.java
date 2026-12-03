@@ -2,8 +2,11 @@
 package lk.medichannel.specialisation.service;
 
 import lk.medichannel.specialisation.entity.Specialisation;
+import lk.medichannel.specialisation.dto.SpecialisationRequest;
+import lk.medichannel.specialisation.dto.SpecialisationResponse;
 import lk.medichannel.specialisation.repository.SpecialisationRepository;
-import lk.medichannel.exception.ResourceNotFoundException;
+
+import lk.medichannel.exception.SpecialisationNotFoundException;
 import lk.medichannel.exception.DuplicateResourceException;
 
 import org.springframework.stereotype.Service;
@@ -21,116 +24,208 @@ public class SpecialisationService {
     // Constructor Injection
     public SpecialisationService(
             SpecialisationRepository specialisationRepository) {
+
         this.specialisationRepository = specialisationRepository;
     }
 
     // 1. Create Specialisation
     @Transactional
     @CacheEvict(value = "specialisations", allEntries = true)
-    public Specialisation createSpecialisation(
-            Specialisation specialisation) {
+    public SpecialisationResponse createSpecialisation(
+            SpecialisationRequest request) {
 
-        if (specialisation.getName() == null ||
-                specialisation.getName().isBlank()) {
-            throw new IllegalArgumentException(
-                    "Specialisation name is required");
-        }
+        validateRequest(request);
 
-        validateLengths(specialisation);
+        String name = request.getName().trim();
 
-        String name = specialisation.getName().trim();
+        validateName(name);
 
         if (specialisationRepository.existsByNameIgnoreCase(name)) {
             throw new DuplicateResourceException(
-                    "Specialisation already exists: " + name);
+                    "Specialisation already exists: " + name
+            );
         }
 
-        specialisation.setName(name);
+        Specialisation specialisation = new Specialisation();
 
-        return specialisationRepository.save(specialisation);
+        specialisation.setName(name);
+        specialisation.setDescription(
+                normalizeDescription(request.getDescription())
+        );
+        specialisation.setActive(true);
+
+        Specialisation savedSpecialisation =
+                specialisationRepository.save(specialisation);
+
+        return toResponse(savedSpecialisation);
     }
 
     // 2. Update Specialisation
     @Transactional
     @CacheEvict(value = "specialisations", allEntries = true)
-    public Specialisation updateSpecialisation(
+    public SpecialisationResponse updateSpecialisation(
             Long id,
-            Specialisation updatedSpecialisation) {
+            SpecialisationRequest request) {
+
+        validateId(id);
+        validateRequest(request);
 
         Specialisation existingSpecialisation =
-                specialisationRepository.findById(id)
-                        .orElseThrow(() ->
-                                new ResourceNotFoundException(
-                                        "Specialisation not found with ID: " + id));
+                getSpecialisationEntityById(id);
 
-        if (updatedSpecialisation.getName() == null ||
-                updatedSpecialisation.getName().isBlank()) {
-            throw new IllegalArgumentException(
-                    "Specialisation name is required");
-        }
+        String newName = request.getName().trim();
 
-        validateLengths(updatedSpecialisation);
-
-        String newName = updatedSpecialisation.getName().trim();
+        validateName(newName);
 
         if (specialisationRepository
                 .existsByNameIgnoreCaseAndIdNot(newName, id)) {
+
             throw new DuplicateResourceException(
-                    "Specialisation name already exists: " + newName);
+                    "Specialisation name already exists: " + newName
+            );
         }
 
         existingSpecialisation.setName(newName);
-        existingSpecialisation.setDescription(
-                updatedSpecialisation.getDescription());
-        existingSpecialisation.setActive(
-                updatedSpecialisation.isActive());
 
-        return specialisationRepository.save(existingSpecialisation);
+        existingSpecialisation.setDescription(
+                normalizeDescription(request.getDescription())
+        );
+
+        Specialisation updatedSpecialisation =
+                specialisationRepository.save(existingSpecialisation);
+
+        return toResponse(updatedSpecialisation);
     }
 
     // 3. Retrieve All Specialisations
     @Transactional(readOnly = true)
     @Cacheable("specialisations")
-    public List<Specialisation> getAllSpecialisations() {
+    public List<SpecialisationResponse> getAllSpecialisations() {
 
-        return specialisationRepository.findAll();
+        return specialisationRepository.findAll()
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     // 4. Retrieve Specialisation by ID
     @Transactional(readOnly = true)
-    public Specialisation getSpecialisationById(Long id) {
+    public SpecialisationResponse getSpecialisationById(Long id) {
 
-        return specialisationRepository.findById(id)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Specialisation not found with ID: " + id));
+        validateId(id);
+
+        Specialisation specialisation =
+                getSpecialisationEntityById(id);
+
+        return toResponse(specialisation);
     }
 
     // 5. Search Specialisations by Name
     @Transactional(readOnly = true)
-    public List<Specialisation> searchSpecialisations(String name) {
+    public List<SpecialisationResponse> searchSpecialisations(String name) {
 
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException(
-                    "Search name is required");
+                    "Search name is required."
+            );
+        }
+
+        String keyword = name.trim();
+
+        if (keyword.length() > 100) {
+            throw new IllegalArgumentException(
+                    "Search name cannot exceed 100 characters."
+            );
         }
 
         return specialisationRepository
-                .findByNameContainingIgnoreCase(name.trim());
+                .findByNameContainingIgnoreCase(keyword)
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
-    // Validate field lengths
-    private void validateLengths(Specialisation specialisation) {
+    // 6. Retrieve entity by ID
+    private Specialisation getSpecialisationEntityById(Long id) {
 
-        if (specialisation.getName().trim().length() > 100) {
+        return specialisationRepository.findById(id)
+                .orElseThrow(() ->
+                        new SpecialisationNotFoundException(id)
+                );
+    }
+
+    // 7. Validate request
+    private void validateRequest(SpecialisationRequest request) {
+
+        if (request == null) {
             throw new IllegalArgumentException(
-                    "Specialisation name cannot exceed 100 characters");
+                    "Specialisation request cannot be empty."
+            );
         }
 
-        if (specialisation.getDescription() != null &&
-                specialisation.getDescription().length() > 5000) {
+        if (request.getName() == null ||
+                request.getName().isBlank()) {
+
             throw new IllegalArgumentException(
-                    "Specialisation description cannot exceed 5000 characters");
+                    "Specialisation name is required."
+            );
         }
+
+        if (request.getDescription() != null &&
+                request.getDescription().length() > 5000) {
+
+            throw new IllegalArgumentException(
+                    "Specialisation description cannot exceed 5000 characters."
+            );
+        }
+    }
+
+    // 8. Validate specialisation name
+    private void validateName(String name) {
+
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Specialisation name is required."
+            );
+        }
+
+        if (name.length() > 100) {
+            throw new IllegalArgumentException(
+                    "Specialisation name cannot exceed 100 characters."
+            );
+        }
+    }
+
+    // 9. Validate ID
+    private void validateId(Long id) {
+
+        if (id == null || id <= 0) {
+            throw new IllegalArgumentException(
+                    "Specialisation ID must be a positive number."
+            );
+        }
+    }
+
+    // 10. Normalize description
+    private String normalizeDescription(String description) {
+
+        if (description == null || description.isBlank()) {
+            return null;
+        }
+
+        return description.trim();
+    }
+
+    // 11. Convert Entity into Response DTO
+    private SpecialisationResponse toResponse(
+            Specialisation specialisation) {
+
+        return new SpecialisationResponse(
+                specialisation.getId(),
+                specialisation.getName(),
+                specialisation.getDescription(),
+                specialisation.isActive(),
+                specialisation.getCreatedAt()
+        );
     }
 }
