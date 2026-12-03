@@ -9,6 +9,7 @@ import lk.medichannel.appointment.repository.AppointmentRepository;
 import lk.medichannel.doctor.entity.Doctor;
 import lk.medichannel.doctor.repository.DoctorRepository;
 import lk.medichannel.exception.DoctorNotFoundException;
+import lk.medichannel.exception.DuplicateResourceException;
 import lk.medichannel.exception.ResourceNotFoundException;
 import lk.medichannel.notification.NotificationService;
 import lk.medichannel.patient.PatientRepository;
@@ -566,7 +567,7 @@ public class SessionService {
                 );
 
         if (overlapping) {
-            throw new IllegalStateException(
+            throw new DuplicateResourceException(
                     "Doctor already has another session during this time.");
         }
     }
@@ -595,7 +596,7 @@ public class SessionService {
                 );
 
         if (overlapping) {
-            throw new IllegalStateException(
+            throw new DuplicateResourceException(
                     "Room is already booked during this time.");
         }
     }

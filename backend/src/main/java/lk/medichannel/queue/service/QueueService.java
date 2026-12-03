@@ -16,6 +16,8 @@ import lk.medichannel.patient.PatientRepository;
 import lk.medichannel.websocket.controller.QueueWebSocketController;
 import lk.medichannel.websocket.dto.QueueUpdateMessage;
 
+import lk.medichannel.exception.ResourceNotFoundException;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -47,22 +49,68 @@ public class QueueService {
         this.notificationService = notificationService;
     }
 
-    // Call next arrived patient
-    @Transactional
-    public QueueResponse callNextPatient(Long sessionId) {
+    // Validate IDs
+    private void validateId(Long id, String fieldName) {
 
-        Session session = sessionRepository.findByIdForUpdate(sessionId)
-                .orElseThrow(() ->
-                        new RuntimeException("Session not found")
-                );
+        if (id == null || id <= 0) {
+            throw new IllegalArgumentException(
+                    fieldName + " must be a positive number"
+            );
+        }
+    }
+
+    // Check whether session is OPEN or IN_PROGRESS
+    private void validateActiveSession(Session session) {
 
         if (session.getStatus() != SessionStatus.OPEN &&
                 session.getStatus() != SessionStatus.IN_PROGRESS) {
 
-            throw new RuntimeException(
-                    "Session must be OPEN or IN_PROGRESS"
+            throw new IllegalStateException(
+                    "Session must be OPEN or IN_PROGRESS to perform this operation"
             );
         }
+    }
+
+    // Find session or throw 404
+    private Session getSession(Long sessionId) {
+
+        validateId(sessionId, "Session ID");
+
+        return sessionRepository.findById(sessionId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Session not found with ID: " + sessionId
+                        )
+                );
+    }
+
+    // Find appointment or throw 404
+    private Appointment getAppointment(Long appointmentId) {
+
+        validateId(appointmentId, "Appointment ID");
+
+        return appointmentRepository.findById(appointmentId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Appointment not found with ID: " + appointmentId
+                        )
+                );
+    }
+
+    // Call next arrived patient
+    @Transactional
+    public QueueResponse callNextPatient(Long sessionId) {
+
+        validateId(sessionId, "Session ID");
+
+        Session session = sessionRepository.findByIdForUpdate(sessionId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Session not found with ID: " + sessionId
+                        )
+                );
+
+        validateActiveSession(session);
 
         List<Appointment> currentPatient =
                 appointmentRepository.findBySessionIdAndAppointmentStatus(
@@ -71,7 +119,8 @@ public class QueueService {
                 );
 
         if (!currentPatient.isEmpty()) {
-            throw new RuntimeException(
+
+            throw new IllegalStateException(
                     "Complete the current consultation before calling the next patient"
             );
         }
@@ -84,7 +133,8 @@ public class QueueService {
                         );
 
         if (arrivedPatients.isEmpty()) {
-            throw new RuntimeException(
+
+            throw new IllegalStateException(
                     "No arrived patients waiting in the queue"
             );
         }
@@ -111,30 +161,40 @@ public class QueueService {
         appointmentRepository.save(nextPatient);
         sessionRepository.save(session);
 
-        notifyPatient(nextPatient,
+        notifyPatient(
+                nextPatient,
                 "PATIENT_CALLED",
                 "Patient called",
                 "Your appointment number " + nextPatient.getAppointmentNumber()
-                        + " is now being called.");
-        notifyPatient(nextPatient,
+                        + " is now being called."
+        );
+
+        notifyPatient(
+                nextPatient,
                 "CONSULTATION_STARTED",
                 "Consultation started",
-                "Your doctor has started your consultation. Please enter the consultation room.");
+                "Your doctor has started your consultation. Please enter the consultation room."
+        );
+
         notifyThreePatientsAway(session);
 
         QueueResponse response = toResponse(nextPatient, session);
 
-        // Broadcast the new now-serving value to every active appointment so
-        // each patient's queue view recalculates patients ahead immediately.
+        // Broadcast queue updates
         appointmentRepository.findBySessionIdAndAppointmentStatusInOrderByAppointmentNumberAsc(
                         sessionId,
-                        List.of(AppointmentStatus.BOOKED, AppointmentStatus.ARRIVED,
-                                AppointmentStatus.IN_CONSULTATION))
+                        List.of(
+                                AppointmentStatus.BOOKED,
+                                AppointmentStatus.ARRIVED,
+                                AppointmentStatus.IN_CONSULTATION
+                        )
+                )
                 .forEach(appointment -> publishQueueUpdate(
                         appointment.getId().equals(nextPatient.getId())
                                 ? "NOW_SERVING" : "QUEUE_UPDATED",
                         appointment,
-                        session));
+                        session
+                ));
 
         return response;
     }
@@ -145,19 +205,16 @@ public class QueueService {
 
         Appointment appointment = getAppointment(appointmentId);
 
-        if (appointment.getAppointmentStatus()
-                != AppointmentStatus.BOOKED) {
+        Session session = getSession(appointment.getSessionId());
 
-            throw new RuntimeException(
+        validateActiveSession(session);
+
+        if (appointment.getAppointmentStatus() != AppointmentStatus.BOOKED) {
+
+            throw new IllegalStateException(
                     "Only booked appointments can be marked as arrived"
             );
         }
-
-        Session session = sessionRepository.findById(
-                appointment.getSessionId()
-        ).orElseThrow(() ->
-                new RuntimeException("Session not found")
-        );
 
         appointment.setAppointmentStatus(
                 AppointmentStatus.ARRIVED
@@ -169,7 +226,6 @@ public class QueueService {
 
         QueueResponse response = toResponse(appointment, session);
 
-        // Broadcast PATIENT_ARRIVED event
         publishQueueUpdate(
                 "PATIENT_ARRIVED",
                 appointment,
@@ -185,19 +241,22 @@ public class QueueService {
 
         Appointment appointment = getAppointment(appointmentId);
 
-        if (appointment.getAppointmentStatus()
-                != AppointmentStatus.IN_CONSULTATION) {
+        Session session = getSession(appointment.getSessionId());
 
-            throw new RuntimeException(
-                    "Only patients in consultation can be completed"
+        if (session.getStatus() != SessionStatus.IN_PROGRESS) {
+
+            throw new IllegalStateException(
+                    "Session must be IN_PROGRESS to complete an appointment"
             );
         }
 
-        Session session = sessionRepository.findById(
-                appointment.getSessionId()
-        ).orElseThrow(() ->
-                new RuntimeException("Session not found")
-        );
+        if (appointment.getAppointmentStatus()
+                != AppointmentStatus.IN_CONSULTATION) {
+
+            throw new IllegalStateException(
+                    "Only patients in consultation can be completed"
+            );
+        }
 
         appointment.setAppointmentStatus(
                 AppointmentStatus.COMPLETED
@@ -207,7 +266,6 @@ public class QueueService {
 
         QueueResponse response = toResponse(appointment, session);
 
-        // Broadcast CONSULTATION_COMPLETED event
         publishQueueUpdate(
                 "CONSULTATION_COMPLETED",
                 appointment,
@@ -223,19 +281,17 @@ public class QueueService {
 
         Appointment appointment = getAppointment(appointmentId);
 
+        Session session = getSession(appointment.getSessionId());
+
+        validateActiveSession(session);
+
         if (appointment.getAppointmentStatus() != AppointmentStatus.BOOKED &&
                 appointment.getAppointmentStatus() != AppointmentStatus.ARRIVED) {
 
-            throw new RuntimeException(
+            throw new IllegalStateException(
                     "Only booked or arrived patients can be marked as no-show"
             );
         }
-
-        Session session = sessionRepository.findById(
-                appointment.getSessionId()
-        ).orElseThrow(() ->
-                new RuntimeException("Session not found")
-        );
 
         appointment.setAppointmentStatus(
                 AppointmentStatus.NO_SHOW
@@ -245,7 +301,6 @@ public class QueueService {
 
         QueueResponse response = toResponse(appointment, session);
 
-        // Broadcast PATIENT_NO_SHOW event
         publishQueueUpdate(
                 "PATIENT_NO_SHOW",
                 appointment,
@@ -300,10 +355,7 @@ public class QueueService {
     @Transactional(readOnly = true)
     public List<QueueResponse> getQueue(Long sessionId) {
 
-        Session session = sessionRepository.findById(sessionId)
-                .orElseThrow(() ->
-                        new RuntimeException("Session not found")
-                );
+        Session session = getSession(sessionId);
 
         List<Appointment> appointments =
                 appointmentRepository
@@ -319,15 +371,6 @@ public class QueueService {
         return appointments.stream()
                 .map(appointment -> toResponse(appointment, session))
                 .toList();
-    }
-
-    // Find appointment
-    private Appointment getAppointment(Long appointmentId) {
-
-        return appointmentRepository.findById(appointmentId)
-                .orElseThrow(() ->
-                        new RuntimeException("Appointment not found")
-                );
     }
 
     // Convert entity into response DTO
@@ -348,27 +391,53 @@ public class QueueService {
         );
     }
 
-    private void notifyPatient(Appointment appointment, String type, String title, String message) {
+    // Send notification to patient
+    private void notifyPatient(
+            Appointment appointment,
+            String type,
+            String title,
+            String message
+    ) {
+
         Long userId = patientRepository.findById(appointment.getPatientId())
                 .map(patient -> patient.getUserId())
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Patient not found with ID: " + appointment.getPatientId()));
-        notificationService.notifyUser(userId, type, title, message,
-                "APPOINTMENT", appointment.getId());
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Patient not found with ID: " + appointment.getPatientId()
+                        )
+                );
+
+        notificationService.notifyUser(
+                userId,
+                type,
+                title,
+                message,
+                "APPOINTMENT",
+                appointment.getId()
+        );
     }
 
+    // Notify patient who is approximately three places away
     private void notifyThreePatientsAway(Session session) {
+
         appointmentRepository.findBySessionIdAndAppointmentStatusInOrderByAppointmentNumberAsc(
                         session.getId(),
-                        List.of(AppointmentStatus.BOOKED, AppointmentStatus.ARRIVED))
+                        List.of(
+                                AppointmentStatus.BOOKED,
+                                AppointmentStatus.ARRIVED
+                        )
+                )
                 .stream()
-                .filter(appointment -> appointment.getAppointmentNumber() > session.getNowServingNumber())
+                .filter(appointment ->
+                        appointment.getAppointmentNumber() > session.getNowServingNumber()
+                )
                 .skip(2)
                 .findFirst()
                 .ifPresent(appointment -> notifyPatient(
                         appointment,
                         "PATIENT_THREE_AWAY",
                         "Three patients away",
-                        "There are approximately three patients ahead of you. Please stay ready for your consultation."));
+                        "There are approximately three patients ahead of you. Please stay ready for your consultation."
+                ));
     }
 }
