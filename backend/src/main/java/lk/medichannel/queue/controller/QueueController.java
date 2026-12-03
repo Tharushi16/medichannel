@@ -4,13 +4,18 @@ package lk.medichannel.queue.controller;
 import lk.medichannel.queue.dto.QueueResponse;
 import lk.medichannel.queue.service.QueueService;
 
+import jakarta.validation.constraints.Positive;
+
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/queue")
+@Validated
 public class QueueController {
 
     private final QueueService queueService;
@@ -21,9 +26,12 @@ public class QueueController {
 
     // Call next patient
     @PostMapping("/sessions/{sessionId}/next")
+    @PreAuthorize("hasAnyRole('DOCTOR', 'MANAGER', 'ADMIN')")
     public ResponseEntity<QueueResponse> callNextPatient(
-            @PathVariable Long sessionId
-    ) {
+            @PathVariable
+            @Positive(message = "Session ID must be a positive number")
+            Long sessionId) {
+
         return ResponseEntity.ok(
                 queueService.callNextPatient(sessionId)
         );
@@ -31,19 +39,25 @@ public class QueueController {
 
     // Mark patient as arrived
     @PatchMapping("/appointments/{appointmentId}/arrive")
+    @PreAuthorize("hasAnyRole('CASHIER', 'MANAGER', 'ADMIN')")
     public ResponseEntity<QueueResponse> markPatientArrived(
-            @PathVariable Long appointmentId
-    ) {
+            @PathVariable
+            @Positive(message = "Appointment ID must be a positive number")
+            Long appointmentId) {
+
         return ResponseEntity.ok(
                 queueService.markPatientArrived(appointmentId)
         );
     }
 
-    // Complete consultation
+    // Complete appointment
     @PatchMapping("/appointments/{appointmentId}/complete")
+    @PreAuthorize("hasAnyRole('DOCTOR', 'MANAGER', 'ADMIN')")
     public ResponseEntity<QueueResponse> completeAppointment(
-            @PathVariable Long appointmentId
-    ) {
+            @PathVariable
+            @Positive(message = "Appointment ID must be a positive number")
+            Long appointmentId) {
+
         return ResponseEntity.ok(
                 queueService.completeAppointment(appointmentId)
         );
@@ -51,19 +65,25 @@ public class QueueController {
 
     // Mark patient as no-show
     @PatchMapping("/appointments/{appointmentId}/no-show")
+    @PreAuthorize("hasAnyRole('DOCTOR', 'MANAGER', 'CASHIER', 'ADMIN')")
     public ResponseEntity<QueueResponse> markPatientNoShow(
-            @PathVariable Long appointmentId
-    ) {
+            @PathVariable
+            @Positive(message = "Appointment ID must be a positive number")
+            Long appointmentId) {
+
         return ResponseEntity.ok(
                 queueService.markPatientNoShow(appointmentId)
         );
     }
 
-    // Get current session queue
+    // View queue
     @GetMapping("/sessions/{sessionId}")
+    @PreAuthorize("hasAnyRole('DOCTOR', 'MANAGER', 'CASHIER', 'ADMIN')")
     public ResponseEntity<List<QueueResponse>> getQueue(
-            @PathVariable Long sessionId
-    ) {
+            @PathVariable
+            @Positive(message = "Session ID must be a positive number")
+            Long sessionId) {
+
         return ResponseEntity.ok(
                 queueService.getQueue(sessionId)
         );
