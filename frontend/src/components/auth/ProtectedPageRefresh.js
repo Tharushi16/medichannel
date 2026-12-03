@@ -12,5 +12,5 @@ export default function ProtectedPageRefresh({ children }) {
     return () => window.removeEventListener("pageshow", handlePageShow);
   }, []);
 
-  return children;
+  return <>{children}</>;
 }

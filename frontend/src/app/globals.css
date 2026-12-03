@@ -2,27 +2,51 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { color-scheme: light; }
-* { box-sizing: border-box; }
-body { margin: 0; background: #f8fafc; color: #0f172a; }
+/*
+  MediChannel palette
+  Primary navy      #0B2E6F
+  Accent teal       #00AFA9
+  Deep teal         #006F83
+  Sky blue          #38BDF8
+  Pale blue         #EAF6FF
+  Soft white page   #F8FAFC
+  White surface     #FFFFFF
+*/
 
-
-/* MediChannel global sidebar layout */
-
-.mc-main-content {
-  margin-left: 260px;
-  min-height: 100vh;
-  width: calc(100% - 260px);
+:root {
+  color-scheme: light;
+  --color-navy: #0b2e6f;
+  --color-teal: #00afa9;
+  --color-deep-teal: #006f83;
+  --color-sky: #38bdf8;
+  --color-pale-blue: #eaf6ff;
+  --color-page: #f8fafc;
+  --color-surface: #ffffff;
 }
 
-@media (max-width: 768px) {
-  .mc-sidebar {
-    width: 210px;
-    min-width: 210px;
-  }
+* {
+  box-sizing: border-box;
+}
 
+body {
+  margin: 0;
+  background: var(--color-page);
+  color: var(--color-navy);
+}
+
+::selection {
+  background: var(--color-sky);
+  color: var(--color-navy);
+}
+
+/* Admin layout: the fixed sidebar is 260px wide from the md breakpoint (768px) up. */
+.mc-main-content {
+  min-height: 100vh;
+}
+
+@media (min-width: 768px) {
   .mc-main-content {
-    margin-left: 210px;
-    width: calc(100% - 210px);
+    margin-left: 260px;
+    width: calc(100% - 260px);
   }
 }
