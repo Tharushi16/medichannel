@@ -10,6 +10,7 @@ import lk.medichannel.patient.Patient;
 import lk.medichannel.patient.PatientRepository;
 import lk.medichannel.security.CurrentUser;
 import lk.medichannel.security.JwtService;
+import lk.medichannel.time.TimeZoneService;
 import lk.medichannel.user.User;
 import lk.medichannel.user.UserRepository;
 import lk.medichannel.user.UserRole;
@@ -35,6 +36,7 @@ public class AuthService {
  private final PasswordEncoder passwords;
  private final JwtService jwt;
  private final AuditService audit;
+ private final TimeZoneService timeZones;
 
  private final String cookieName;
  private final boolean secure;
@@ -48,6 +50,7 @@ public class AuthService {
          PasswordEncoder passwords,
          JwtService jwt,
          AuditService audit,
+         TimeZoneService timeZones,
          @Value("${app.auth.cookie-name:medichannel_token}")
          String cookieName,
          @Value("${app.auth.secure-cookie:false}")
@@ -63,6 +66,7 @@ public class AuthService {
   this.passwords = passwords;
   this.jwt = jwt;
   this.audit = audit;
+  this.timeZones = timeZones;
   this.cookieName = cookieName;
   this.secure = secure;
   this.lockThreshold = lockThreshold;
@@ -86,6 +90,8 @@ public class AuthService {
   String nic = request.nic()
           .trim()
           .toUpperCase(Locale.ROOT);
+
+  String timeZone = timeZones.validateUserZone(request.timeZone());
 
   String emailHash = crypto.hmac(email);
   String nicHash = crypto.hmac(nic);
@@ -124,6 +130,7 @@ public class AuthService {
   user.setActive(true);
   user.setFailedLoginAttempts(0);
   user.setPasswordChangeRequired(false);
+  user.setTimeZone(timeZone);
 
   users.saveAndFlush(user);
 
@@ -283,7 +290,21 @@ public class AuthService {
  // USER LOGOUT
  // ==========================================
 
- public void logout(HttpServletResponse response) {
+ public void logout(
+         CurrentUser user,
+         HttpServletRequest request,
+         HttpServletResponse response
+ ) {
+
+  if (user != null) {
+   audit.log(
+           user.id(),
+           "LOGOUT_SUCCEEDED",
+           "USER",
+           user.id(),
+           request
+   );
+  }
 
   response.addHeader(
           "Set-Cookie",
@@ -348,6 +369,15 @@ public class AuthService {
           );
  }
 
+ public AuthDtos.WebSocketTokenResponse websocketToken(CurrentUser actor) {
+  User user = users.findById(actor.id())
+          .filter(User::isActive)
+          .orElseThrow(() -> new IllegalArgumentException("Account not found"));
+  // This short-lived channel token is used only for the browser WebSocket
+  // handshake; the normal session remains in the HTTP-only auth cookie.
+  return new AuthDtos.WebSocketTokenResponse(jwt.createWebSocketToken(user));
+ }
+
  // ==========================================
  // USER RESPONSE
  // ==========================================
@@ -356,12 +386,24 @@ public class AuthService {
 
   return new AuthDtos.UserResponse(
           user.getId(),
-          crypto.decrypt(user.getEmailCiphertext()),
+          decryptForResponse(user.getFullNameEncrypted(), "Staff account " + user.getId()),
+          decryptForResponse(user.getEmailCiphertext(), "Email unavailable"),
           user.getRole(),
           user.isActive(),
           user.isPasswordChangeRequired(),
-          user.getCreatedAt()
+          user.getCreatedAt(),
+          user.getTimeZone()
   );
+ }
+
+ private String decryptForResponse(String ciphertext, String fallback) {
+  try {
+   return crypto.decrypt(ciphertext);
+  } catch (IllegalArgumentException exception) {
+   // Development seed rows may contain documented placeholder ciphertext.
+   // Keep the admin list usable without exposing encrypted database values.
+   return fallback;
+  }
  }
 
  // ==========================================

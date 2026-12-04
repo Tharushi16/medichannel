@@ -1,5 +1,5 @@
 -- Run these read-only checks after schema.sql and seed/seed.sql.
-SET TIME ZONE 'Asia/Colombo';
+SET TIME ZONE 'UTC';
 
 -- 1. Required tables and approximate row counts.
 SELECT table_name FROM information_schema.tables

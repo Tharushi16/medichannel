@@ -2,7 +2,11 @@
   "compilerOptions": {
     "target": "ES2017",
     "lib": ["dom", "dom.iterable", "esnext"],
-    "allowJs": false,
+    // The current frontend uses JavaScript/JSX pages. Allowing those files
+    // keeps Next's generated route types from failing while strict checking
+    // remains enabled for TypeScript files.
+    "allowJs": true,
+    "checkJs": false,
     "skipLibCheck": true,
     "strict": true,
     "noEmit": true,
@@ -16,6 +20,6 @@
     "plugins": [{ "name": "next" }],
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", "src/app/(doctor)/doctor/dashboard/page.js", "src/app/(manager)/manager/dashboard/page.js", "src/app/layout.js", "src/lib/api.js", "next.config.js", "src/app/(admin)/admin/dashboard/page.js"],
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", "src/app/(doctor)/doctor/dashboard/page.js", "src/app/(manager)/manager/(portal)/dashboard/page.js", "src/app/layout.js", "src/lib/api.js", "next.config.js", "src/app/(admin)/admin/(portal)/dashboard/page.js"],
   "exclude": ["node_modules"]
 }

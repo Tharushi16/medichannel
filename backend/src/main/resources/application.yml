@@ -1,6 +1,16 @@
 server:
   port: ${SERVER_PORT:8080}
   forward-headers-strategy: framework
+  compression:
+    enabled: true
+    min-response-size: 1KB
+    mime-types: application/json,application/xml,text/html,text/plain,text/css,application/javascript
+
+logging:
+  file:
+    name: ${LOG_FILE:logs/medichannel-backend.log}
+  level:
+    lk.medichannel: INFO
 
 spring:
   application:
@@ -16,9 +26,9 @@ spring:
     properties:
       hibernate:
         jdbc:
-          time_zone: Asia/Colombo
+          time_zone: ${APP_BUSINESS_TIME_ZONE:UTC}
   jackson:
-    time-zone: Asia/Colombo
+    time-zone: ${APP_BUSINESS_TIME_ZONE:UTC}
 
 management:
   endpoints:
@@ -27,6 +37,8 @@ management:
         include: health,info
 
 app:
+  business-time-zone: ${APP_BUSINESS_TIME_ZONE:UTC}
+  local-fixtures-enabled: ${APP_LOCAL_FIXTURES_ENABLED:false}
   frontend-url: ${FRONTEND_URL:http://localhost:3000}
   jwt:
     secret: ${JWT_SECRET:}

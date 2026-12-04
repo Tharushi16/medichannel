@@ -1,49 +1,184 @@
-/*const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
-export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  if (!API_BASE_URL) throw new Error("NEXT_PUBLIC_API_BASE_URL is not configured");
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    credentials: "include",
-    headers: { "Content-Type": "application/json", ...init.headers }
-  });
-
-  if (!response.ok) {
-    // TODO: map the backend's consistent error response to a safe UI message.
-    throw new Error(`Request failed (${response.status})`);
+export class ApiError extends Error {
+  constructor(message, status = 0, details = {}) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.details = details;
   }
-  if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
 }
-*/
 
+const SESSION_EXPIRED =
+  "Your session has expired. Please sign in again.";
 
+export function userApiError(
+  error,
+  fallback = "We could not complete that request."
+) {
+  if (!error) return fallback;
 
+  const raw = String(error.message || "");
+  const status = error.status;
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
-
-export async function apiFetch(path, init = {}) {
-  if (!API_BASE_URL) {
-    throw new Error("NEXT_PUBLIC_API_BASE_URL is not configured");
+  if (/invalid email or password/i.test(raw)) {
+    return "Your email or password is incorrect.";
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...init.headers
+  if (status === 401) return SESSION_EXPIRED;
+
+  if (status === 403) {
+    return "You do not have permission to perform this action.";
+  }
+
+  if (status === 404) {
+    return "The selected record could not be found.";
+  }
+
+  if (status === 409) {
+    if (/paid|refund/i.test(raw)) {
+      return "This appointment is already paid. Please contact the cashier.";
     }
-  });
 
-  if (!response.ok) {
-    throw new Error(`Request failed (${response.status})`);
+    if (/three hours|at least three/i.test(raw)) {
+      return "This appointment can only be cancelled at least three hours before the session starts.";
+    }
+
+    if (/room|doctor|booked|overlap|schedule/i.test(raw)) {
+      return "The selected doctor or room is already booked.";
+    }
+
+    return "This change conflicts with the current record.";
   }
 
-  if (response.status === 204) {
+  if (status >= 500) {
+    return "Something went wrong on the server. Please try again later.";
+  }
+
+  if (
+    status === 0 ||
+    error.name === "TypeError" ||
+    error.name === "AbortError" ||
+    error.name === "TimeoutError"
+  ) {
+    return "Unable to connect to MediChannel. Please check your connection.";
+  }
+
+  if (status === 400) {
+    if (/decrypt|encrypted|ciphertext|stored data/i.test(raw)) {
+      return "Some stored data could not be read. Please contact support.";
+    }
+
+    return "Please check the submitted information and try again.";
+  }
+
+  return raw || fallback;
+}
+
+async function readResponse(response) {
+  if (response.status === 204 || response.status === 205) {
     return undefined;
   }
 
-  return response.json();
+  const text = await response.text();
+
+  if (!text) return undefined;
+
+  const contentType =
+    response.headers.get("content-type") || "";
+
+  if (contentType.includes("application/json")) {
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new ApiError(
+        "The server returned an invalid JSON response.",
+        response.status
+      );
+    }
+  }
+
+  return text;
 }
 
+export async function apiFetch(path, init = {}) {
+  if (typeof path !== "string" || !path.startsWith("/")) {
+    throw new ApiError(
+      "API path must start with /.",
+      0
+    );
+  }
+
+  const headers = new Headers(init.headers);
+
+  headers.set("Accept", "application/json");
+
+  if (
+    typeof init.body === "string" &&
+    !headers.has("Content-Type")
+  ) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  try {
+    const response = await fetch(
+      `/api/backend${path}`,
+      {
+        ...init,
+        headers,
+        credentials: "same-origin",
+        cache: "no-store",
+      }
+    );
+
+    const data = await readResponse(response);
+
+    if (!response.ok) {
+      const errorMessage =
+        data && typeof data === "object"
+          ? data.message || data.error
+          : typeof data === "string"
+            ? data
+            : null;
+
+      const apiError = new ApiError(
+        errorMessage ||
+          `Request failed (${response.status})`,
+        response.status,
+        {
+          ...(data && typeof data === "object" ? data : {}),
+          path,
+        }
+      );
+
+      if (process.env.NODE_ENV !== "production") {
+        console.warn(
+          `[MediChannel API] ${path} -> ${response.status}`,
+          apiError.message
+        );
+      }
+
+      throw apiError;
+    }
+
+    return data;
+
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+
+    const apiError = new ApiError(
+      error.name === "AbortError"
+        ? "Request was cancelled."
+        : "Unable to connect to MediChannel.",
+      0,
+      { path }
+    );
+
+    if (process.env.NODE_ENV !== "production") {
+      console.error("[MediChannel API]", path, error);
+    }
+
+    throw apiError;
+  }
+}
