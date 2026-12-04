@@ -219,7 +219,7 @@ foreach ($item in $patientRows) {
 # receives five historical and five future appointments; historical records
 # use protected local-fixture endpoints because normal booking correctly
 # rejects past sessions.
-$today = [DateTime]::ParseExact("2026-12-01", "yyyy-MM-dd", $null)
+$today = (Get-Date).Date
 $sessionPlans = @()
 foreach ($doctorIndex in 0..1) {
     $roomName = if ($doctorIndex -eq 0) { "Consultation Room 01" } else { "Consultation Room 02" }

@@ -172,3 +172,17 @@
     color: #0f172a !important;
   }
 }
+
+@media print {
+  .patient-sidebar-desktop,
+  .patient-topbar,
+  .patient-drawer-backdrop {
+    display: none !important;
+  }
+
+  .patient-layout {
+    display: block;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+}

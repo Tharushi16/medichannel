@@ -1,0 +1,23 @@
+### ADMIN LOGIN
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@medichannel.local",
+  "password": "Adminmedi#2026"
+}
+
+### CHECK ADMIN ACCOUNT
+GET http://localhost:8080/api/auth/me
+
+
+### CREATE CASHIER
+POST http://localhost:8080/api/admin/users
+Content-Type: application/json
+
+{
+  "fullName": "MediChannel Cashier",
+  "email": "cashier@medichannel.local",
+  "temporaryPassword": "Cashiermedi#2026",
+  "role": "CASHIER"
+}

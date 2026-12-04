@@ -1,13 +1,20 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
 import { apiFetch, userApiError } from "../../../../lib/api";
 import LogoutButton from "../../../../components/layout/LogoutButton";
 import RoleNotifications from "../../../../components/layout/RoleNotifications";
+import "./dashboard.css";
 
-const emptyForm = { appointmentId: "", amount: "", paymentMethod: "CASH", paymentStatus: "PAID" };
+const emptyForm = {
+  appointmentId: "",
+  amount: "",
+  paymentMethod: "CASH",
+  paymentStatus: "PAID",
+};
 
-/** Cashier workspace backed by payment records, live cash balance and notifications. */
+/** Cashier workspace backed by live payment records and cash balance. */
 export default function CashierDashboardPage() {
   const [balance, setBalance] = useState(null);
   const [payments, setPayments] = useState([]);
@@ -15,53 +22,443 @@ export default function CashierDashboardPage() {
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   async function load() {
     setError("");
+    setLoading(true);
+
     try {
-      const [nextBalance, nextPayments, nextNotifications] = await Promise.all([
-        apiFetch("/cashier/balance"),
-        apiFetch("/cashier/payments"),
-        apiFetch("/notifications/mine")
-      ]);
+      const [nextBalance, nextPayments, nextNotifications] =
+        await Promise.all([
+          apiFetch("/cashier/balance"),
+          apiFetch("/cashier/payments"),
+          apiFetch("/notifications/mine"),
+        ]);
+
       setBalance(nextBalance);
       setPayments(nextPayments);
       setNotifications(nextNotifications);
     } catch (requestError) {
-      setError(userApiError(requestError, "Unable to load cashier records."));
+      setError(
+        userApiError(
+          requestError,
+          "Unable to load cashier records."
+        )
+      );
+    } finally {
+      setLoading(false);
     }
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+  }, []);
 
   async function recordPayment(event) {
     event.preventDefault();
-    setSaving(true); setError("");
+
+    setSaving(true);
+    setError("");
+
     try {
       const saved = await apiFetch("/cashier/payments", {
         method: "POST",
-        body: JSON.stringify({ appointmentId: Number(form.appointmentId), amount: Number(form.amount), paymentMethod: form.paymentStatus === "PAID" ? form.paymentMethod : null, paymentStatus: form.paymentStatus })
+        body: JSON.stringify({
+          appointmentId: Number(form.appointmentId),
+          amount: Number(form.amount),
+          paymentMethod:
+            form.paymentStatus === "PAID"
+              ? form.paymentMethod
+              : null,
+          paymentStatus: form.paymentStatus,
+        }),
       });
+
       setPayments((current) => [saved, ...current]);
       setForm(emptyForm);
+
       await load();
     } catch (requestError) {
-      setError(userApiError(requestError, "Unable to record this payment."));
-    } finally { setSaving(false); }
+      setError(
+        userApiError(
+          requestError,
+          "Unable to record this payment."
+        )
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function updatePayment(item, paymentStatus) {
+    setError("");
+
     try {
-      const updated = await apiFetch(`/cashier/payments/${item.id}`, {
-        method: "PUT",
-        body: JSON.stringify({ appointmentId: item.appointmentId, amount: item.amount, paymentMethod: paymentStatus === "PAID" ? (item.paymentMethod || "CASH") : null, paymentStatus })
-      });
-      setPayments((current) => current.map((row) => row.id === updated.id ? updated : row));
+      const updated = await apiFetch(
+        `/cashier/payments/${item.id}`,
+        {
+          method: "PUT",
+          body: JSON.stringify({
+            appointmentId: item.appointmentId,
+            amount: item.amount,
+            paymentMethod:
+              paymentStatus === "PAID"
+                ? item.paymentMethod || "CASH"
+                : null,
+            paymentStatus,
+          }),
+        }
+      );
+
+      setPayments((current) =>
+        current.map((row) =>
+          row.id === updated.id ? updated : row
+        )
+      );
+
       await load();
-    } catch (requestError) { setError(userApiError(requestError, "Unable to update this payment.")); }
+    } catch (requestError) {
+      setError(
+        userApiError(
+          requestError,
+          "Unable to update this payment."
+        )
+      );
+    }
   }
 
-  const amount = (value) => `Rs. ${Number(value || 0).toLocaleString("en-LK", { minimumFractionDigits: 2 })}`;
+  const amount = (value) =>
+    `Rs. ${Number(value || 0).toLocaleString("en-LK", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
 
-  return <main className="min-h-screen bg-slate-50 px-6 py-8 text-slate-900 md:px-12"><header className="mb-8 flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-bold tracking-[0.25em] text-teal-700">MEDICHANNEL / CASHIER</p><h1 className="mt-2 text-3xl font-semibold">Cashier workspace</h1><p className="mt-2 text-slate-600">Record payments and monitor the live cash balance.</p></div><LogoutButton className="rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white disabled:opacity-60" /></header>{error && <div className="mb-5 rounded-lg bg-rose-50 p-4 text-rose-700">{error}</div>}<RoleNotifications notifications={notifications} setNotifications={setNotifications} tone="amber" /><section className="grid gap-4 md:grid-cols-3"><div className="rounded-2xl bg-white p-5 shadow-sm"><span className="text-sm text-slate-500">Current cash balance</span><strong className="mt-2 block text-2xl text-teal-700">{balance ? amount(balance.currentCashBalance) : "Loading..."}</strong></div><div className="rounded-2xl bg-white p-5 shadow-sm"><span className="text-sm text-slate-500">Cash collected today</span><strong className="mt-2 block text-2xl">{balance ? amount(balance.todayCashCollected) : "Loading..."}</strong></div><div className="rounded-2xl bg-white p-5 shadow-sm"><span className="text-sm text-slate-500">Payment records</span><strong className="mt-2 block text-2xl">{payments.length}</strong></div></section><section className="mt-6 grid gap-6 lg:grid-cols-[360px_1fr]"><form onSubmit={recordPayment} className="rounded-2xl bg-white p-5 shadow-sm"><h2 className="text-lg font-semibold">Record payment</h2><div className="mt-4 space-y-3"><label className="block text-sm font-semibold">Appointment ID<input className="mt-1 w-full rounded-lg border p-2" type="number" min="1" required value={form.appointmentId} onChange={(event) => setForm({ ...form, appointmentId: event.target.value })} /></label><label className="block text-sm font-semibold">Amount (LKR)<input className="mt-1 w-full rounded-lg border p-2" type="number" min="0.01" step="0.01" required value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} /></label><label className="block text-sm font-semibold">Status<select className="mt-1 w-full rounded-lg border p-2" value={form.paymentStatus} onChange={(event) => setForm({ ...form, paymentStatus: event.target.value })}><option value="PAID">Paid</option><option value="PENDING">Pending</option></select></label><label className="block text-sm font-semibold">Method<select className="mt-1 w-full rounded-lg border p-2" value={form.paymentMethod} onChange={(event) => setForm({ ...form, paymentMethod: event.target.value })}><option value="CASH">Cash</option><option value="CARD">Card</option></select></label><button className="w-full rounded-lg bg-teal-700 px-4 py-3 font-semibold text-white disabled:opacity-50" disabled={saving}>{saving ? "Saving..." : "Record payment"}</button></div></form><div className="rounded-2xl bg-white p-5 shadow-sm"><h2 className="text-lg font-semibold">Payment records</h2><div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b text-slate-500"><th className="p-2">Payment</th><th className="p-2">Appointment</th><th className="p-2">Amount</th><th className="p-2">Method</th><th className="p-2">Status</th></tr></thead><tbody>{payments.map((item) => <tr className="border-b" key={item.id}><td className="p-2">#{item.id}</td><td className="p-2">#{item.appointmentId}</td><td className="p-2">{amount(item.amount)}</td><td className="p-2">{item.paymentMethod || "—"}</td><td className="p-2"><select className="rounded border p-1" value={item.paymentStatus} onChange={(event) => updatePayment(item, event.target.value)}><option value="PENDING">Pending</option><option value="PAID">Paid</option></select></td></tr>)}{payments.length === 0 && <tr><td colSpan="5" className="p-4 text-slate-500">No payments found.</td></tr>}</tbody></table></div></div></section></main>;
+  return (
+    <main className="cashier-dashboard">
+      <header className="cashier-header">
+        <div>
+          <p className="cashier-eyebrow">
+            MEDICHANNEL / FINANCE
+          </p>
+
+          <h1>Cashier Dashboard</h1>
+
+          <p className="cashier-subtitle">
+            Record patient payments and monitor daily cash collections.
+          </p>
+        </div>
+
+        <div className="cashier-header-actions">
+          <span className="cashier-role-badge">
+            Cashier
+          </span>
+
+          <button
+            type="button"
+            className="cashier-refresh-button"
+            onClick={load}
+            disabled={loading}
+          >
+            {loading ? "Loading..." : "↻ Refresh"}
+          </button>
+
+          <LogoutButton className="cashier-logout-button" />
+        </div>
+      </header>
+
+      {error && (
+        <div className="cashier-error" role="alert">
+          <span>{error}</span>
+
+          <button type="button" onClick={load}>
+            Retry
+          </button>
+        </div>
+      )}
+
+      <RoleNotifications
+        notifications={notifications}
+        setNotifications={setNotifications}
+        tone="amber"
+      />
+
+      <section className="cashier-welcome">
+        <div>
+          <span className="cashier-welcome-label">
+            PAYMENT MANAGEMENT
+          </span>
+
+          <h2>Welcome to your workspace</h2>
+
+          <p>
+            Manage payment transactions, record collections,
+            and review payment records securely.
+          </p>
+        </div>
+
+        <div className="cashier-welcome-icon" aria-hidden="true">
+          Rs.
+        </div>
+      </section>
+
+      <section className="cashier-overview">
+        <div className="cashier-section-heading">
+          <div>
+            <span className="cashier-section-label">
+              FINANCIAL SUMMARY
+            </span>
+
+            <h2>Cash Overview</h2>
+
+            <p>Current collection information from the backend.</p>
+          </div>
+
+          <span className="cashier-live-indicator">
+            <span />
+            Live data
+          </span>
+        </div>
+
+        <div className="cashier-stat-grid">
+          <article className="cashier-stat-card">
+            <div className="cashier-stat-icon teal">
+              Rs.
+            </div>
+
+            <div>
+              <p>Current Cash Balance</p>
+
+              <h3>
+                {loading
+                  ? "Loading..."
+                  : amount(balance?.currentCashBalance)}
+              </h3>
+
+              <span>Current available cash balance</span>
+            </div>
+          </article>
+
+          <article className="cashier-stat-card">
+            <div className="cashier-stat-icon blue">
+              ↑
+            </div>
+
+            <div>
+              <p>Cash Collected Today</p>
+
+              <h3>
+                {loading
+                  ? "Loading..."
+                  : amount(balance?.todayCashCollected)}
+              </h3>
+
+              <span>Today's cash collections</span>
+            </div>
+          </article>
+
+          <article className="cashier-stat-card">
+            <div className="cashier-stat-icon navy">
+              #
+            </div>
+
+            <div>
+              <p>Payment Records</p>
+
+              <h3>
+                {loading ? "Loading..." : payments.length}
+              </h3>
+
+              <span>Total payment records retrieved</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section className="cashier-workspace">
+        <form
+          onSubmit={recordPayment}
+          className="cashier-form-card"
+        >
+          <div className="cashier-card-heading">
+            <div className="cashier-form-heading-icon">
+              +
+            </div>
+
+            <div>
+              <h2>Record Payment</h2>
+              <p>Enter the appointment payment details.</p>
+            </div>
+          </div>
+
+          <div className="cashier-form-fields">
+            <label>
+              Appointment ID
+
+              <input
+                type="number"
+                min="1"
+                required
+                placeholder="Enter appointment ID"
+                value={form.appointmentId}
+                onChange={(event) =>
+                  setForm({
+                    ...form,
+                    appointmentId: event.target.value,
+                  })
+                }
+              />
+            </label>
+
+            <label>
+              Amount (LKR)
+
+              <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                required
+                placeholder="Enter payment amount"
+                value={form.amount}
+                onChange={(event) =>
+                  setForm({
+                    ...form,
+                    amount: event.target.value,
+                  })
+                }
+              />
+            </label>
+
+            <label>
+              Payment Status
+
+              <select
+                value={form.paymentStatus}
+                onChange={(event) =>
+                  setForm({
+                    ...form,
+                    paymentStatus: event.target.value,
+                  })
+                }
+              >
+                <option value="PAID">Paid</option>
+                <option value="PENDING">Pending</option>
+              </select>
+            </label>
+
+            <label>
+              Payment Method
+
+              <select
+                value={form.paymentMethod}
+                onChange={(event) =>
+                  setForm({
+                    ...form,
+                    paymentMethod: event.target.value,
+                  })
+                }
+              >
+                <option value="CASH">Cash</option>
+                <option value="CARD">Card</option>
+              </select>
+            </label>
+
+            <button
+              type="submit"
+              className="cashier-submit-button"
+              disabled={saving}
+            >
+              {saving ? "Saving Payment..." : "Record Payment →"}
+            </button>
+          </div>
+        </form>
+
+        <section className="cashier-payments-card">
+          <div className="cashier-card-heading payment-heading">
+            <div>
+              <h2>Payment Records</h2>
+              <p>View and update recorded transactions.</p>
+            </div>
+
+            <span className="cashier-record-count">
+              {payments.length} Records
+            </span>
+          </div>
+
+          <div className="cashier-table-wrapper">
+            <table className="cashier-table">
+              <thead>
+                <tr>
+                  <th>Payment ID</th>
+                  <th>Appointment</th>
+                  <th>Amount</th>
+                  <th>Method</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {payments.map((item) => (
+                  <tr key={item.id}>
+                    <td>
+                      <strong>#{item.id}</strong>
+                    </td>
+
+                    <td>#{item.appointmentId}</td>
+
+                    <td className="cashier-amount">
+                      {amount(item.amount)}
+                    </td>
+
+                    <td>
+                      {item.paymentMethod || "—"}
+                    </td>
+
+                    <td>
+                      <select
+                        className={`cashier-status-select ${
+                          item.paymentStatus === "PAID"
+                            ? "paid"
+                            : "pending"
+                        }`}
+                        value={item.paymentStatus}
+                        onChange={(event) =>
+                          updatePayment(
+                            item,
+                            event.target.value
+                          )
+                        }
+                      >
+                        <option value="PENDING">
+                          Pending
+                        </option>
+
+                        <option value="PAID">
+                          Paid
+                        </option>
+                      </select>
+                    </td>
+                  </tr>
+                ))}
+
+                {payments.length === 0 && (
+                  <tr>
+                    <td colSpan="5" className="cashier-empty">
+                      {loading
+                        ? "Loading payment records..."
+                        : "No payment records found."}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <footer className="cashier-footer">
+        © 2026 MediChannel. Hospital Management System.
+      </footer>
+    </main>
+  );
 }

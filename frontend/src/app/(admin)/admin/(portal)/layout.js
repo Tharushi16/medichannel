@@ -1,4 +1,6 @@
 
+import "./admin-layout.css";
+
 import AdminSidebar from "../../../../components/layout/AdminSidebar";
 import AdminTopbar from "../../../../components/layout/AdminTopbar";
 import ProtectedPageRefresh from "../../../../components/auth/ProtectedPageRefresh";

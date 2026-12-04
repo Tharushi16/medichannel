@@ -47,8 +47,12 @@ public class CashierController {
 
     /** Clears the matching review alert only after the payment is persisted as paid. */
     private void clearPaymentNotification(ManagerOperationDtos.PaymentResponse payment) {
-        if (payment.paymentStatus() == lk.medichannel.manager.entity.Payment.PaymentStatus.PAID) {
-            notifications.clearForReference("PAYMENT_REVIEW", "APPOINTMENT", payment.appointmentId());
+        if (payment.paymentStatus() == lk.medichannel.payment.entity.Payment.PaymentStatus.PAID) {
+            notifications.clearForReference(
+                    "PAYMENT_REVIEW",
+                    "APPOINTMENT",
+                    payment.appointmentId()
+            );
         }
     }
 

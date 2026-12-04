@@ -1,0 +1,22 @@
+### CREATE PHARMACY
+POST http://localhost:8080/api/admin/users
+Content-Type: application/json
+
+{
+  "fullName": "MediChannel Pharmacy",
+  "email": "pharmacy@medichannel.local",
+  "temporaryPassword": "Pharmacymedi#2026",
+  "role": "PHARMACY"
+}
+
+### CHECK
+GET http://localhost:8080/api/pharmacy/prescriptions
+
+### PHARMACY LOGIN
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "pharmacy@medichannel.local",
+  "password": "Pharmacymedi#2026"
+}
