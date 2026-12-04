@@ -35,7 +35,8 @@ import java.time.LocalDate;
 @RestController
 @RequestMapping("/api/doctors")
 @Validated
-public class DoctorController {
+public class
+DoctorController {
 
     private final DoctorService doctorService;
 
