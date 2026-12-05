@@ -1,9 +1,30 @@
+
+import Link from "next/link";
 import "./dashboard.css";
 import { ContactRound, FileReport } from "@deemlol/next-icons";
 
-export default function AdminDashboard() {
-  const { user } = useCurrentUser();
+const adminModules = [
+  {
+    title: "User Management",
+    description:
+      "Create staff accounts, manage account status, and reset staff passwords.",
+    href: "/admin/users",
+    action: "Manage staff accounts",
+    icon: ContactRound,
+    tag: "STAFF ADMINISTRATION",
+  },
+  {
+    title: "Audit Logs",
+    description:
+      "Review recorded administrative activities and monitor system events.",
+    href: "/admin/audit-logs",
+    action: "View activity records",
+    icon: FileReport,
+    tag: "SYSTEM MONITORING",
+  },
+];
 
+export default function AdminDashboard() {
   return (
     <main className="admin-dashboard">
       <header className="admin-dashboard-header">
@@ -22,12 +43,21 @@ export default function AdminDashboard() {
         </span>
       </header>
 
-      <section className="admin-welcome">
-        <h2>Welcome, Admin!</h2>
-        <p>
-          Manage staff accounts and monitor administrative activities
-          through the MediChannel system.
-        </p>
+      <section className="admin-dashboard-welcome">
+        <div className="admin-welcome-content">
+          <span className="admin-welcome-label">
+            ADMINISTRATOR WORKSPACE
+          </span>
+          <h2>Welcome to MediChannel</h2>
+          <p>
+            Use this dashboard to manage staff accounts and review
+            important system activities. Select a module below to continue.
+          </p>
+        </div>
+
+        <div className="admin-welcome-symbol" aria-hidden="true">
+          <span>♡</span>
+        </div>
       </section>
 
       <section className="admin-dashboard-modules">

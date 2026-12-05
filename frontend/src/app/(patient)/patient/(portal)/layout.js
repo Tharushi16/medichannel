@@ -5,6 +5,8 @@ import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 
 import PatientSidebar from "../../../../components/layout/PatientSidebar";
+import PatientTopbar from "../../../../components/layout/PatientTopbar";
+
 import "./patient-layout.css";
 
 export default function PatientLayout({ children }) {
@@ -17,9 +19,9 @@ export default function PatientLayout({ children }) {
 
   return (
     <div className="patient-layout">
-      {/* Left Sidebar on Desktop */}
+      {/* Desktop Sidebar */}
       <div className="patient-sidebar-desktop">
-        <PatientSidebar userInitial="N" />
+        <PatientSidebar userInitial="P" />
       </div>
 
       {/* Mobile Sidebar Drawer */}
@@ -36,7 +38,7 @@ export default function PatientLayout({ children }) {
           }}
         >
           <div className="patient-drawer-panel">
-            <PatientSidebar userInitial="N" />
+            <PatientSidebar userInitial="P" />
 
             <button
               type="button"
@@ -58,7 +60,6 @@ export default function PatientLayout({ children }) {
           {children}
         </main>
       </div>
-      </div>
-    </CurrentUserProvider>
+    </div>
   );
 }

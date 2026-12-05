@@ -1,11 +1,8 @@
 "use client";
 
 import "./doctor-topbar.css";
-import { useCurrentUser, userInitials } from "../auth/CurrentUserProvider";
 
 export default function DoctorTopbar() {
-  const { user, loading, config } = useCurrentUser();
-
   return (
     <header className="doctor-topbar">
 
@@ -16,23 +13,23 @@ export default function DoctorTopbar() {
         </div>
 
         <div className="doctor-topbar-brand-info">
-          <h2>{config.appName}</h2>
-          <span>{config.hospitalName}</span>
+          <h2>MediChannel</h2>
+          <span>LANKA CARE HOSPITAL</span>
         </div>
       </div>
 
       {/* Doctor Profile */}
       <div className="doctor-topbar-profile">
         <div className="doctor-topbar-avatar">
-          {userInitials(user)}
+          DR
         </div>
 
         <div className="doctor-topbar-info">
-          <strong>{user?.fullName || (loading ? "Loading account…" : "Account")}</strong>
+          <strong>Doctor</strong>
 
           <span className="doctor-topbar-status">
-            <span className={`doctor-status-dot ${user?.active === false ? "inactive" : ""}`}></span>
-            {user ? (user.active ? "Active" : "Inactive") : "Unavailable"}
+            <span className="doctor-status-dot"></span>
+            Active
           </span>
         </div>
       </div>

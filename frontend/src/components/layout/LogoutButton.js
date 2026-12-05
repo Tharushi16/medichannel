@@ -17,13 +17,18 @@ export default function LogoutButton() {
       const response = await fetch("/api/auth/logout", {
         method: "POST",
         credentials: "include",
-        cache: "no-store"
+        cache: "no-store",
       });
-    } finally {
-      // The server clears the HTTP-only cookie. Redirect even if the request
-      // reports an error so the protected screen is not left visible.
-      router.replace("/login");
-      router.refresh();
+
+      if (!response.ok) {
+        throw new Error("Logout failed. Please try again.");
+      }
+
+      // Redirect to MediChannel home page
+      window.location.replace("/");
+    } catch (err) {
+      setError(err.message || "Something went wrong.");
+      setLoading(false);
     }
   };
 

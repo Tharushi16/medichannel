@@ -18,7 +18,6 @@ import {
 
 import "./patient-sidebar.css";
 import LogoutButton from "./LogoutButton";
-import { useCurrentUser, userInitials } from "../auth/CurrentUserProvider";
 
 const patientMenu = [
   {
@@ -61,9 +60,8 @@ const patientMenu = [
   },
 ];
 
-export default function PatientSidebar() {
+export default function PatientSidebar({ userInitial = "N" }) {
   const pathname = usePathname();
-  const { user } = useCurrentUser();
 
   return (
     <aside
@@ -137,7 +135,10 @@ export default function PatientSidebar() {
 
       {/* User and logout */}
       <div className="patient-sidebar-footer">
-        <div className="patient-user-badge" aria-hidden="true">
+        <div
+          className="patient-user-badge"
+          aria-hidden="true"
+        >
           {userInitial}
         </div>
 

@@ -39,8 +39,7 @@ export default function AdminSidebar() {
 
       <nav className="admin-navigation">
         {adminMenu.map((item) => {
-          const active =
-            pathname === item.path || pathname.startsWith(`${item.path}/`);
+          const active = pathname === item.path;
           const Icon = item.icon;
 
           return (
@@ -48,7 +47,6 @@ export default function AdminSidebar() {
               key={item.path}
               href={item.path}
               className={`admin-nav-link ${active ? "active" : ""}`}
-              aria-current={active ? "page" : undefined}
             >
               <span className="admin-nav-icon" aria-hidden="true">
                 <Icon size={19} strokeWidth={1.7} />

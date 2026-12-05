@@ -39,19 +39,7 @@ function parseFrames(raw) {
 
 /** Opens an authenticated STOMP connection and resubscribes after a network drop. */
 export async function connectRealtime({ onStatus = () => {} } = {}) {
-  let url = process.env.NEXT_PUBLIC_WS_URL || "";
-  if (!url && typeof window !== "undefined") {
-    try {
-      const response = await fetch("/api/config", { cache: "no-store" });
-      if (response.ok) url = (await response.json()).websocketUrl || "";
-    } catch {
-      // The REST polling fallback remains available when runtime config is unavailable.
-    }
-  }
-  if (!url && typeof window !== "undefined") {
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    url = `${protocol}//${window.location.hostname}:8080/ws`;
-  }
+  const url = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8080/ws";
   const subscriptions = new Map();
   let socket = null;
   let connected = false;
