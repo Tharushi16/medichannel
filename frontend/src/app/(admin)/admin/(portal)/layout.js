@@ -4,6 +4,7 @@ import AdminTopbar from "../../../../components/layout/AdminTopbar";
 import ProtectedPageRefresh from "../../../../components/auth/ProtectedPageRefresh";
 import { CurrentUserProvider } from "../../../../components/auth/CurrentUserProvider";
 import "./admin-layout.css";
+import "./audit-logs.css";
 
 export default function AdminPortalLayout({ children }) {
   return (
