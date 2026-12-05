@@ -97,6 +97,7 @@ heroku config:set `
   AUTH_COOKIE_NAME=medichannel_token `
   JWT_EXPIRATION_MINUTES=30 `
   NEXT_PUBLIC_APP_NAME=MediChannel `
+  NEXT_PUBLIC_HOSPITAL_NAME="Lanka Care Hospital" `
   NEXT_PUBLIC_API_BASE_URL=https://sanjaya-dev-30f572bf1f33.herokuapp.com/api `
   NEXT_PUBLIC_WS_URL=wss://sanjaya-dev-30f572bf1f33.herokuapp.com/ws `
   -a sanjaya-dev-web

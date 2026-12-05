@@ -10,6 +10,8 @@ import {
 const FOCUS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2";
 
+const HOSPITAL_NAME = process.env.NEXT_PUBLIC_HOSPITAL_NAME || "Hospital";
+
 const NAV = [
   { label: "Find a doctor", href: "/doctors" },
   { label: "How it works", href: "#how-it-works" },
@@ -355,11 +357,11 @@ function Footer({ year }) {
           <p className="font-bold text-brand-900">MediChannel</p>
 
           <p className="mt-1">
-            Lanka Care Hospital · Connected care for every visit.
+            {HOSPITAL_NAME} · Connected care for every visit.
           </p>
 
           <p className="mt-2 text-xs text-slate-400">
-            © {year} Lanka Care Hospital. All rights reserved.
+            © {year} {HOSPITAL_NAME}. All rights reserved.
           </p>
         </div>
 
@@ -392,7 +394,7 @@ function Logo() {
     >
       <Image
         src="/images/medichannel-logo.png"
-        alt="MediChannel - Lanka Care Hospital"
+        alt={`MediChannel - ${HOSPITAL_NAME}`}
         width={280}
         height={90}
         priority

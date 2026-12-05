@@ -21,7 +21,7 @@ export default function LogoutButton({ className }) {
     } finally {
       // The server clears the HTTP-only cookie. Redirect even if the request
       // reports an error so the protected screen is not left visible.
-      router.replace("/login");
+      router.replace("/");
       router.refresh();
     }
   }
