@@ -1,4 +1,3 @@
-
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 
@@ -32,8 +31,7 @@ export async function POST() {
         }
       );
 
-      backendLogoutSuccessful =
-        backendResponse.ok || backendResponse.status === 204;
+      backendLogoutSuccessful = backendResponse.ok;
 
       if (!backendLogoutSuccessful) {
         console.error(
@@ -46,12 +44,8 @@ export async function POST() {
     console.error("Backend logout error:", error);
   }
 
-  // Always clear the browser's authentication cookie.
   const response = NextResponse.json(
-    {
-      message: "Logged out successfully",
-      backendLogoutSuccessful,
-    },
+    { message: "Logged out successfully" },
     {
       status: 200,
       headers: {

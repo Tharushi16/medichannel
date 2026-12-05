@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { apiFetch, userApiError } from "../../lib/api";
-import { formatSessionRange, readableStatus } from "../../lib/patient";
+import { apiFetch, userApiError } from "../../../../../lib/api";
+import { formatSessionRange, readableStatus } from "../../../../../lib/patient";
 
 /** Shows public sessions from the hospital schedule so navigation never lands on a mock page. */
 export default function PublicSessionsPage() {

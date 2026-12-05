@@ -1,41 +1,104 @@
+
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { ArrowRightOnRectangle as LogOut } from "@deemlol/next-icons";
+import { LogOut } from "lucide-react";
 
-export default function LogoutButton({ className }) {
-  const router = useRouter();
-  const [loggingOut, setLoggingOut] = useState(false);
+export default function LogoutButton() {
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  async function handleLogout() {
-    if (loggingOut) return;
-
-    setLoggingOut(true);
+  const handleLogout = async () => {
     try {
-      await fetch("/api/auth/logout", {
+      setLoading(true);
+      setError("");
+
+      const response = await fetch("/api/auth/logout", {
         method: "POST",
         credentials: "include",
-        cache: "no-store"
+        cache: "no-store",
       });
-    } finally {
-      // The server clears the HTTP-only cookie. Redirect even if the request
-      // reports an error so the protected screen is not left visible.
-      router.replace("/");
-      router.refresh();
+
+      if (!response.ok) {
+        throw new Error("Logout failed. Please try again.");
+      }
+
+      // Redirect to MediChannel home page
+      window.location.replace("/");
+    } catch (err) {
+      setError(err.message || "Something went wrong.");
+      setLoading(false);
     }
-  }
+  };
 
   return (
-    <button
-      type="button"
-      className={className}
-      onClick={handleLogout}
-      disabled={loggingOut}
-      aria-busy={loggingOut}
-    >
-      <LogOut size={18} strokeWidth={1.7} aria-hidden="true" />
-      {loggingOut ? "Logging out..." : "Logout"}
-    </button>
+    <>
+      {/* Logout Button */}
+      <button
+        type="button"
+        onClick={() => {
+          setError("");
+          setShowConfirm(true);
+        }}
+        className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium text-red-600 transition hover:bg-red-50"
+      >
+        <LogOut size={19} />
+        <span>Logout</span>
+      </button>
+
+      {/* Confirmation Modal */}
+      {showConfirm && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-4">
+
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+
+            {/* Icon */}
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-100">
+              <LogOut size={27} className="text-red-600" />
+            </div>
+
+            {/* Title */}
+            <h2 className="text-center text-xl font-bold text-gray-900">
+              Confirm Logout
+            </h2>
+
+           <p className="mt-2 text-center text-sm text-blue-300">
+              Are you sure you want to log out of MediChannel?
+           </p>
+
+            {/* Error */}
+            {error && (
+              <p className="mt-3 text-center text-sm text-red-600">
+                {error}
+              </p>
+            )}
+
+            {/* Actions */}
+            <div className="mt-6 flex gap-3">
+
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => setShowConfirm(false)}
+                className="flex-1 rounded-lg border border-gray-300 px-4 py-2.5 font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                disabled={loading}
+                onClick={handleLogout}
+                className="flex-1 rounded-lg bg-red-600 px-4 py-2.5 font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {loading ? "Logging out..." : "Yes, Logout"}
+              </button>
+
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

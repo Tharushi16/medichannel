@@ -1,0 +1,158 @@
+
+.patient-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  width: 100%;
+  min-height: 82px;
+  box-sizing: border-box;
+  padding: 14px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  background: #ffffff;
+  border-bottom: 1px solid #e5edf5;
+  box-shadow: 0 2px 8px rgba(15, 46, 90, 0.035);
+}
+
+.patient-topbar-left,
+.patient-topbar-right {
+  display: flex;
+  align-items: center;
+}
+
+.patient-topbar-left {
+  gap: 15px;
+  min-width: 0;
+}
+
+.patient-topbar-heading {
+  min-width: 0;
+}
+
+.patient-topbar-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.patient-topbar-breadcrumb svg {
+  color: #00afa9;
+}
+
+.patient-breadcrumb-separator {
+  color: #cbd5e1;
+}
+
+.patient-topbar-heading h1 {
+  margin: 5px 0 0;
+  color: #0b2e6f;
+  font-size: 21px;
+  font-weight: 750;
+  letter-spacing: -0.5px;
+}
+
+.patient-topbar-right {
+  flex-shrink: 0;
+  gap: 13px;
+}
+
+.patient-topbar-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.patient-topbar-welcome span {
+  color: #64748b;
+  font-size: 10px;
+}
+
+.patient-topbar-welcome strong {
+  max-width: 190px;
+  overflow: hidden;
+  color: #0b2e6f;
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.patient-topbar-avatar {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #d8f3f0;
+  border-radius: 50%;
+  background: #e5f8f6;
+  color: #007f79;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.patient-topbar-menu {
+  display: none;
+  width: 39px;
+  height: 39px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #0b2e6f;
+  cursor: pointer;
+}
+
+.patient-topbar-menu:hover {
+  background: #f0fdfa;
+  border-color: #00afa9;
+}
+
+@media (max-width: 1023px) {
+  .patient-topbar {
+    min-height: 72px;
+    padding: 12px 18px;
+  }
+
+  .patient-topbar-menu {
+    display: flex;
+  }
+}
+
+@media (max-width: 520px) {
+  .patient-topbar {
+    padding: 10px 13px;
+    gap: 8px;
+  }
+
+  .patient-topbar-left {
+    gap: 9px;
+  }
+
+  .patient-topbar-heading h1 {
+    font-size: 16px;
+  }
+
+  .patient-topbar-breadcrumb {
+    font-size: 9px;
+    gap: 4px;
+  }
+
+  .patient-topbar-welcome {
+    display: none;
+  }
+
+  .patient-topbar-avatar {
+    width: 35px;
+    height: 35px;
+  }
+}

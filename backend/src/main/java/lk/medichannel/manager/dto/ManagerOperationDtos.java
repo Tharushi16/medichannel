@@ -1,6 +1,7 @@
+
 package lk.medichannel.manager.dto;
 
-import lk.medichannel.manager.entity.Payment;
+import lk.medichannel.payment.entity.Payment;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -64,7 +65,11 @@ public final class ManagerOperationDtos {
     ) {
     }
 
-    public record PatientOption(Long id, String name, String phone) {
+    public record PatientOption(
+            Long id,
+            String name,
+            String phone
+    ) {
     }
 
     public record AppointmentRow(
@@ -111,15 +116,26 @@ public final class ManagerOperationDtos {
     ) {
     }
 
-    public record DailyReportRow(LocalDate date, long appointments) { }
+    public record DailyReportRow(
+            LocalDate date,
+            long appointments
+    ) {
+    }
 
-    public record DoctorReportRow(Long doctorId, String doctorName, long appointments,
-                                  long completedAppointments, long noShowAppointments,
-                                  BigDecimal averageRating) { }
+    public record DoctorReportRow(
+            Long doctorId,
+            String doctorName,
+            long appointments,
+            long completedAppointments,
+            long noShowAppointments,
+            BigDecimal averageRating
+    ) {
+    }
 
     public record CashBalanceResponse(
             BigDecimal currentCashBalance,
             BigDecimal todayCashCollected,
             Instant calculatedAt
-    ) { }
+    ) {
+    }
 }

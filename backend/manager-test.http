@@ -1,0 +1,10 @@
+### CREATE MANAGER
+POST http://localhost:8080/api/admin/users
+Content-Type: application/json
+
+{
+  "fullName": "MediChannel Manager",
+  "email": "manager@medichannel.local",
+  "temporaryPassword": "Managermedi#2026",
+  "role": "MANAGER"
+}

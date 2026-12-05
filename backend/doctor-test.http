@@ -1,0 +1,10 @@
+### CREATE DOCTOR
+POST http://localhost:8080/api/admin/users
+Content-Type: application/json
+
+{
+  "fullName": "MediChannel Doctor",
+  "email": "doctor@medichannel.local",
+  "temporaryPassword": "Doctormedi#2026",
+  "role": "DOCTOR"
+}

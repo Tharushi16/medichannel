@@ -2,8 +2,10 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "MediChannel",
-  description: "Hospital channelling and appointment system",
+  title: "MediChannel | Hospital Management System",
+  description:
+    "MediChannel - Hospital channelling and appointment management system.",
+
   icons: {
     icon: "/Images/logo.png",
     shortcut: "/Images/logo.png",
@@ -14,9 +16,7 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
-      <body>
-        {children}
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

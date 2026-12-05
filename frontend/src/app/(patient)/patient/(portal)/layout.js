@@ -3,28 +3,28 @@
 
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
+
 import PatientSidebar from "../../../../components/layout/PatientSidebar";
-import { CurrentUserProvider } from "../../../../components/auth/CurrentUserProvider";
+import PatientTopbar from "../../../../components/layout/PatientTopbar";
+
 import "./patient-layout.css";
 
 export default function PatientLayout({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
 
-  // Close mobile drawer automatically when navigating to another page
   useEffect(() => {
     setMobileOpen(false);
   }, [pathname]);
 
   return (
-    <CurrentUserProvider>
-      <div className="patient-layout">
-      {/* Left Sidebar on Desktop */}
+    <div className="patient-layout">
+      {/* Desktop Sidebar */}
       <div className="patient-sidebar-desktop">
-        <PatientSidebar />
+        <PatientSidebar userInitial="P" />
       </div>
 
-      {/* Mobile Drawer Sidebar */}
+      {/* Mobile Sidebar Drawer */}
       {mobileOpen && (
         <div
           className="patient-drawer-backdrop"
@@ -38,7 +38,7 @@ export default function PatientLayout({ children }) {
           }}
         >
           <div className="patient-drawer-panel">
-            <PatientSidebar />
+            <PatientSidebar userInitial="P" />
 
             <button
               type="button"
@@ -52,37 +52,14 @@ export default function PatientLayout({ children }) {
         </div>
       )}
 
-      {/* Right Main Content */}
+      {/* Main Content */}
       <div className="patient-main-area">
-        <header className="patient-mobile-bar">
-          <div className="patient-mobile-brand">
-            <div className="patient-mobile-badge">M</div>
+        <PatientTopbar onMenuClick={() => setMobileOpen(true)} />
 
-            <div>
-              <p className="patient-mobile-title">MediChannel</p>
-              <span className="patient-mobile-sub">
-                PATIENT PORTAL
-              </span>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setMobileOpen(true)}
-            aria-label="Open navigation menu"
-            className="patient-menu-toggle"
-          >
-            ☰ Menu
-          </button>
-        </header>
-
-        {/* Main Page Content */}
         <main className="patient-content">
           {children}
         </main>
       </div>
-      </div>
-    </CurrentUserProvider>
+    </div>
   );
 }
-

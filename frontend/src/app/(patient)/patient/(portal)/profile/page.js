@@ -1,6 +1,23 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
+import {
+  UserRound,
+  Mail,
+  CreditCard,
+  CalendarDays,
+  Phone,
+  MapPin,
+  Globe2,
+  ShieldCheck,
+  Save,
+  RotateCcw,
+  CheckCircle2,
+  AlertCircle,
+  LoaderCircle,
+} from "lucide-react";
+
 import { apiFetch, userApiError } from "../../../../../lib/api";
 
 const INITIAL_FORM = {
@@ -21,19 +38,55 @@ function isValidTimeZone(value) {
   }
 }
 
-function ReadOnly({ label, value }) {
-  return (
-    <div>
-      <label className="mb-2 block text-sm font-semibold text-slate-700">
-        {label}
-      </label>
+function formatDate(value) {
+  if (!value) return "Not provided";
 
-      <div className="min-h-12 rounded-xl border border-slate-100 bg-slate-50 p-3 text-slate-600">
-        {value || "—"}
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+
+  return new Intl.DateTimeFormat("en-LK", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  }).format(date);
+}
+
+function ProfileInfoCard({ icon: Icon, label, value }) {
+  return (
+    <div className="flex min-w-0 items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-teal-700 shadow-sm">
+        <Icon size={19} />
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          {label}
+        </p>
+
+        <p className="mt-1 break-words text-sm font-semibold text-slate-800">
+          {value || "Not provided"}
+        </p>
       </div>
     </div>
   );
 }
+
+function FormLabel({ htmlFor, children }) {
+  return (
+    <label
+      htmlFor={htmlFor}
+      className="mb-2 block text-sm font-semibold text-slate-700"
+    >
+      {children}
+    </label>
+  );
+}
+
+const inputClass =
+  "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-teal-600 focus:ring-4 focus:ring-teal-100";
 
 export default function PatientProfilePage() {
   const [profile, setProfile] = useState(null);
@@ -47,7 +100,6 @@ export default function PatientProfilePage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  // Load patient profile
   useEffect(() => {
     let active = true;
 
@@ -64,7 +116,7 @@ export default function PatientProfilePage() {
           timeZone:
             data.timeZone ||
             Intl.DateTimeFormat().resolvedOptions().timeZone ||
-            "UTC",
+            "Asia/Colombo",
         };
 
         setProfile(data);
@@ -89,7 +141,6 @@ export default function PatientProfilePage() {
     };
   }, []);
 
-  // Update form fields
   function handleChange(event) {
     const { name, value } = event.target;
 
@@ -102,7 +153,6 @@ export default function PatientProfilePage() {
     setError("");
   }
 
-  // Reset to the last saved profile
   function resetForm() {
     setForm(originalForm);
     setMessage("");
@@ -112,7 +162,6 @@ export default function PatientProfilePage() {
   const hasChanges =
     JSON.stringify(form) !== JSON.stringify(originalForm);
 
-  // Save profile
   async function saveProfile(event) {
     event.preventDefault();
 
@@ -122,7 +171,6 @@ export default function PatientProfilePage() {
     const address = form.address.trim();
     const timeZone = form.timeZone.trim();
 
-    // Phone validation
     if (!phone) {
       setError("Phone number is required.");
       setMessage("");
@@ -143,14 +191,12 @@ export default function PatientProfilePage() {
       return;
     }
 
-    // Address validation
     if (address.length > 500) {
       setError("Address cannot exceed 500 characters.");
       setMessage("");
       return;
     }
 
-    // Timezone validation
     if (!timeZone || !isValidTimeZone(timeZone)) {
       setError(
         "Please enter a valid timezone, such as Asia/Colombo."
@@ -195,14 +241,16 @@ export default function PatientProfilePage() {
     }
   }
 
-  // Loading state
   if (loading) {
     return (
-      <section className="mx-auto max-w-4xl">
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
-          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-teal-700" />
+      <section className="mx-auto max-w-6xl">
+        <div className="flex min-h-72 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+          <LoaderCircle
+            size={36}
+            className="animate-spin text-teal-700"
+          />
 
-          <p className="mt-4 text-slate-500">
+          <p className="mt-4 text-sm font-medium text-slate-500">
             Loading your profile...
           </p>
         </div>
@@ -210,132 +258,207 @@ export default function PatientProfilePage() {
     );
   }
 
-  // Error state when profile cannot be loaded
-  if (!profile && error) {
+  if (!profile) {
     return (
-      <section className="mx-auto max-w-4xl">
+      <section className="mx-auto max-w-6xl">
         <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6">
-          <h2 className="text-xl font-semibold text-rose-800">
-            Unable to load profile
-          </h2>
+          <div className="flex items-center gap-3">
+            <AlertCircle className="text-rose-600" size={23} />
 
-          <p role="alert" className="mt-3 text-rose-700">
-            {error}
+            <h2 className="text-lg font-bold text-rose-800">
+              Unable to load profile
+            </h2>
+          </div>
+
+          <p role="alert" className="mt-3 text-sm text-rose-700">
+            {error || "Your profile information could not be loaded."}
           </p>
+
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-5 rounded-xl bg-rose-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-800"
+          >
+            Try again
+          </button>
         </div>
       </section>
     );
   }
 
-  return (
-    <section className="mx-auto max-w-4xl">
-      {/* Header */}
-      <div className="mb-6">
-        <p className="text-sm font-semibold uppercase tracking-widest text-teal-700">
-          My profile
-        </p>
+  const initials = profile.fullName
+    ? profile.fullName
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part[0])
+        .join("")
+        .toUpperCase()
+    : "P";
 
-        <h1 className="mt-2 text-3xl font-semibold text-slate-900">
-          Personal information
+  return (
+    <section className="mx-auto max-w-6xl space-y-6">
+
+      {/* Page heading */}
+      <div>
+        <div className="flex items-center gap-2 text-sm font-semibold text-teal-700">
+          <UserRound size={17} />
+          <span>MY ACCOUNT</span>
+        </div>
+
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+          My Profile
         </h1>
 
-        <p className="mt-2 text-slate-500">
-          Manage your contact information and timezone.
-          Identity information is protected.
+        <p className="mt-2 text-sm text-slate-500 sm:text-base">
+          View your personal information and manage your contact details.
         </p>
       </div>
 
-      {/* Profile Form */}
-      <form
-        onSubmit={saveProfile}
-        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7"
-      >
-        {/* Identity Information */}
-        <div>
-          <div className="mb-5">
-            <h2 className="text-lg font-semibold text-slate-900">
+      {/* Profile banner */}
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="h-3 bg-gradient-to-r from-[#0b2e6f] via-[#087f91] to-[#00afa9]" />
+
+        <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-7">
+          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-[#e5f8f6] text-2xl font-bold text-[#007f79] ring-4 ring-white shadow-sm">
+            {initials}
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <h2 className="break-words text-xl font-bold text-slate-900 sm:text-2xl">
+              {profile.fullName || "Patient"}
+            </h2>
+
+            <p className="mt-1 break-all text-sm text-slate-500">
+              {profile.email || "Email not available"}
+            </p>
+
+            <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
+              <ShieldCheck size={15} />
+              Patient account
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
+            <p className="text-xs font-medium text-slate-500">
+              Account information
+            </p>
+
+            <p className="mt-1 text-sm font-bold text-slate-800">
+              Personal profile
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Identity information */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+        <div className="mb-5 flex items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0b2e6f]">
+            <ShieldCheck size={20} />
+          </div>
+
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">
               Identity information
             </h2>
 
             <p className="mt-1 text-sm text-slate-500">
-              These details cannot be edited here.
+              These details are protected and cannot be edited here.
             </p>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <ReadOnly
-              label="Full name"
-              value={profile?.fullName}
-            />
-
-            <ReadOnly
-              label="Email"
-              value={profile?.email}
-            />
-
-            <ReadOnly
-              label="NIC"
-              value={profile?.nic}
-            />
-
-            <ReadOnly
-              label="Date of birth"
-              value={profile?.dateOfBirth}
-            />
           </div>
         </div>
 
-        {/* Editable Information */}
-        <div className="mt-8 border-t border-slate-100 pt-7">
-          <div className="mb-5">
-            <h2 className="text-lg font-semibold text-slate-900">
-              Contact information
-            </h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <ProfileInfoCard
+            icon={UserRound}
+            label="Full name"
+            value={profile.fullName}
+          />
 
-            <p className="mt-1 text-sm text-slate-500">
-              Update the information used for communication.
-            </p>
+          <ProfileInfoCard
+            icon={Mail}
+            label="Email address"
+            value={profile.email}
+          />
+
+          <ProfileInfoCard
+            icon={CreditCard}
+            label="NIC"
+            value={profile.nic}
+          />
+
+          <ProfileInfoCard
+            icon={CalendarDays}
+            label="Date of birth"
+            value={formatDate(profile.dateOfBirth)}
+          />
+        </div>
+      </div>
+
+      {/* Editable profile form */}
+      <form
+        onSubmit={saveProfile}
+        className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+      >
+        <div className="border-b border-slate-100 p-5 sm:p-7">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+              <UserRound size={20} />
+            </div>
+
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">
+                Contact information
+              </h2>
+
+              <p className="mt-1 text-sm text-slate-500">
+                Keep your contact information up to date.
+              </p>
+            </div>
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="mt-7 grid gap-5 sm:grid-cols-2">
+
             {/* Phone */}
             <div>
-              <label
-                htmlFor="phone"
-                className="mb-2 block text-sm font-semibold text-slate-700"
-              >
+              <FormLabel htmlFor="phone">
                 Phone number
-              </label>
+              </FormLabel>
 
-              <input
-                id="phone"
-                name="phone"
-                type="tel"
-                autoComplete="tel"
-                required
-                maxLength={30}
-                value={form.phone}
-                onChange={handleChange}
-                placeholder="+94 77 123 4567"
-                className="w-full rounded-xl border border-slate-200 p-3 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
-              />
+              <div className="relative">
+                <Phone
+                  size={18}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+                />
+
+                <input
+                  id="phone"
+                  name="phone"
+                  type="tel"
+                  autoComplete="tel"
+                  required
+                  maxLength={30}
+                  value={form.phone}
+                  onChange={handleChange}
+                  placeholder="+94 77 123 4567"
+                  className={`${inputClass} pl-11`}
+                />
+              </div>
             </div>
 
             {/* Gender */}
             <div>
-              <label
-                htmlFor="gender"
-                className="mb-2 block text-sm font-semibold text-slate-700"
-              >
+              <FormLabel htmlFor="gender">
                 Gender
-              </label>
+              </FormLabel>
 
               <select
                 id="gender"
                 name="gender"
                 value={form.gender}
                 onChange={handleChange}
-                className="w-full rounded-xl border border-slate-200 bg-white p-3 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                className={inputClass}
               >
                 <option value="">Select an option</option>
                 <option value="MALE">Male</option>
@@ -349,44 +472,57 @@ export default function PatientProfilePage() {
 
             {/* Address */}
             <div className="sm:col-span-2">
-              <label
-                htmlFor="address"
-                className="mb-2 block text-sm font-semibold text-slate-700"
-              >
-                Address
-              </label>
+              <FormLabel htmlFor="address">
+                Residential address
+              </FormLabel>
 
-              <textarea
-                id="address"
-                name="address"
-                value={form.address}
-                onChange={handleChange}
-                maxLength={500}
-                rows={4}
-                placeholder="Enter your address"
-                className="w-full resize-y rounded-xl border border-slate-200 p-3 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
-              />
+              <div className="relative">
+                <MapPin
+                  size={18}
+                  className="absolute left-4 top-4 text-slate-400"
+                />
+
+                <textarea
+                  id="address"
+                  name="address"
+                  value={form.address}
+                  onChange={handleChange}
+                  maxLength={500}
+                  rows={4}
+                  placeholder="Enter your residential address"
+                  className={`${inputClass} resize-y pl-11`}
+                />
+              </div>
 
               <p className="mt-1 text-right text-xs text-slate-400">
-                {form.address.length}/500
+                {form.address.length}/500 characters
               </p>
             </div>
           </div>
         </div>
 
-        {/* Timezone */}
-        <div className="mt-8 border-t border-slate-100 pt-7">
-          <h2 className="text-lg font-semibold text-slate-900">
-            Display settings
-          </h2>
+        {/* Display settings */}
+        <div className="p-5 sm:p-7">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0b2e6f]">
+              <Globe2 size={20} />
+            </div>
 
-          <div className="mt-5">
-            <label
-              htmlFor="timeZone"
-              className="mb-2 block text-sm font-semibold text-slate-700"
-            >
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">
+                Display settings
+              </h2>
+
+              <p className="mt-1 text-sm text-slate-500">
+                Set the timezone used to display appointment times.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-6">
+            <FormLabel htmlFor="timeZone">
               Timezone
-            </label>
+            </FormLabel>
 
             <input
               id="timeZone"
@@ -395,59 +531,72 @@ export default function PatientProfilePage() {
               value={form.timeZone}
               onChange={handleChange}
               placeholder="Asia/Colombo"
-              className="w-full rounded-xl border border-slate-200 p-3 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+              className={inputClass}
             />
 
-            <p className="mt-2 text-sm text-slate-500">
-              Enter a valid IANA timezone, such as
-              Asia/Colombo, Europe/London or America/New_York.
+            <p className="mt-2 text-xs text-slate-500">
+              Enter a valid IANA timezone, for example Asia/Colombo,
+              Europe/London or America/New_York.
             </p>
 
             {form.timeZone && isValidTimeZone(form.timeZone) && (
-              <p className="mt-2 text-sm text-emerald-700">
+              <p className="mt-2 flex items-center gap-2 text-xs font-semibold text-emerald-700">
+                <CheckCircle2 size={15} />
                 Valid timezone
               </p>
             )}
           </div>
         </div>
 
-        {/* Error */}
+        {/* Feedback messages */}
         {error && (
           <div
             role="alert"
-            className="mt-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
+            className="mx-5 mb-5 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 sm:mx-7"
           >
-            {error}
+            <AlertCircle size={19} className="mt-0.5 shrink-0" />
+            <p>{error}</p>
           </div>
         )}
 
-        {/* Success */}
         {message && (
           <div
             role="status"
-            className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700"
+            className="mx-5 mb-5 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700 sm:mx-7"
           >
-            {message}
+            <CheckCircle2 size={19} className="mt-0.5 shrink-0" />
+            <p>{message}</p>
           </div>
         )}
 
-        {/* Buttons */}
-        <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        {/* Action buttons */}
+        <div className="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50 p-5 sm:flex-row sm:justify-end sm:px-7">
           <button
             type="button"
             onClick={resetForm}
             disabled={saving || !hasChanges}
-            className="rounded-xl border border-slate-200 px-5 py-3 font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
           >
+            <RotateCcw size={17} />
             Reset changes
           </button>
 
           <button
             type="submit"
             disabled={saving || !hasChanges}
-            className="rounded-xl bg-teal-700 px-6 py-3 font-semibold text-white transition hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0b2e6f] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#082454] focus:outline-none focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-300"
           >
-            {saving ? "Saving profile..." : "Save changes"}
+            {saving ? (
+              <>
+                <LoaderCircle size={17} className="animate-spin" />
+                Saving profile...
+              </>
+            ) : (
+              <>
+                <Save size={17} />
+                Save changes
+              </>
+            )}
           </button>
         </div>
       </form>

@@ -1,11 +1,8 @@
 "use client";
 
 import "./manager-topbar.css";
-import { useCurrentUser, userInitials } from "../auth/CurrentUserProvider";
 
 export default function ManagerTopbar() {
-  const { user, loading, config } = useCurrentUser();
-
   return (
     <header className="manager-topbar">
 
@@ -16,23 +13,23 @@ export default function ManagerTopbar() {
         </div>
 
         <div className="manager-topbar-brand-info">
-          <h2>{config.appName}</h2>
-          <span>{config.hospitalName}</span>
+          <h2>MediChannel</h2>
+          <span>LANKA CARE HOSPITAL</span>
         </div>
       </div>
 
       {/* Manager Profile */}
       <div className="manager-topbar-profile">
         <div className="manager-topbar-avatar">
-          {userInitials(user)}
+          MG
         </div>
 
         <div className="manager-topbar-info">
-          <strong>{user?.fullName || (loading ? "Loading account…" : "Account")}</strong>
+          <strong>Manager</strong>
 
           <span className="manager-topbar-status">
-            <span className={`manager-status-dot ${user?.active === false ? "inactive" : ""}`}></span>
-            {user ? (user.active ? "Active" : "Inactive") : "Unavailable"}
+            <span className="manager-status-dot"></span>
+            Active
           </span>
         </div>
       </div>

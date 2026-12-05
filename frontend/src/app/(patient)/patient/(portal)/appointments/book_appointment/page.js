@@ -1,26 +1,36 @@
+
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  Search,
+  CalendarDays,
+  Stethoscope,
+  Video,
+  Hospital,
+  ArrowLeft,
+  SlidersHorizontal,
+  RefreshCw,
+  AlertCircle,
+} from "lucide-react";
+
 import { apiFetch, userApiError } from "../../../../../../lib/api";
-import { formatSessionRange, readableStatus } from "../../../../../../lib/patient";
+import { readableStatus } from "../../../../../../lib/patient";
+
+import "./book_appointment.css";
 
 const ACTIVE_SESSION_STATUSES = ["SCHEDULED", "OPEN", "IN_PROGRESS"];
 
-const FOCUS =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2";
+const LOW_SLOT_THRESHOLD = 3;
 
-const CONTROL =
-  "w-full rounded-xl border border-brand-200 bg-surface px-3 py-2.5 text-sm text-brand-900 outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-400/40";
+/* ---------- Helpers ---------- */
 
 function getRemainingSlots(session) {
   const capacity = Number(session.maxPatients);
 
-  if (!Number.isFinite(capacity) || capacity <= 0) {
-    return null;
-  }
+  if (!Number.isFinite(capacity) || capacity <= 0) return null;
 
-  // Prefer an explicit booking count if the API provides one.
   const bookedCount =
     session.bookedCount ??
     session.appointmentCount ??
@@ -31,13 +41,50 @@ function getRemainingSlots(session) {
     return Math.max(0, capacity - Number(bookedCount));
   }
 
-  // Otherwise use the next appointment number if available.
   if (session.nextAppointmentNumber != null) {
-    return Math.max(0, capacity - (Number(session.nextAppointmentNumber) - 1));
+    return Math.max(
+      0,
+      capacity - (Number(session.nextAppointmentNumber) - 1)
+    );
   }
 
-  // Without booking information, capacity cannot be calculated reliably.
   return null;
+}
+
+function getCapacityInfo(session) {
+  const capacity = Number(session.maxPatients);
+  const remaining = getRemainingSlots(session);
+
+  if (remaining === null) {
+    return {
+      level: "unknown",
+      percent: 0,
+      text: "Availability not confirmed",
+    };
+  }
+
+  const percent = Math.min(
+    100,
+    Math.round(((capacity - remaining) / capacity) * 100)
+  );
+
+  if (remaining === 0) {
+    return { level: "full", percent, text: "Fully booked" };
+  }
+
+  if (remaining <= LOW_SLOT_THRESHOLD) {
+    return {
+      level: "low",
+      percent,
+      text: `Only ${remaining} left`,
+    };
+  }
+
+  return {
+    level: "ok",
+    percent,
+    text: `${remaining} slots open`,
+  };
 }
 
 function formatFee(session, doctor) {
@@ -49,21 +96,182 @@ function formatFee(session, doctor) {
   });
 }
 
-/** Loads the public doctor catalogue and session schedule used by booking. */
+/* Format a time without displaying its date. */
+function formatTimeValue(value, timeZone) {
+  if (!value) return "";
+
+  const timeString = String(value).trim();
+
+  // Handles database TIME values such as 02:30:00.
+  const timeMatch = timeString.match(
+    /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/
+  );
+
+  if (timeMatch) {
+    const hours = Number(timeMatch[1]);
+    const minutes = timeMatch[2];
+
+    const period = hours >= 12 ? "PM" : "AM";
+    const hour12 = hours % 12 || 12;
+
+    return `${String(hour12).padStart(2, "0")}:${minutes} ${period}`;
+  }
+
+  // Handles full date-time values as a fallback.
+  const parsedDate = new Date(value);
+
+  if (Number.isNaN(parsedDate.getTime())) return "";
+
+  return parsedDate.toLocaleTimeString("en-LK", {
+    timeZone: timeZone || "Asia/Colombo",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
+/* Display only the session start and end times. */
+function formatSessionTime(session, timeZone) {
+  const start = formatTimeValue(
+    session.startTime ?? session.startAt,
+    timeZone
+  );
+
+  const end = formatTimeValue(
+    session.endTime ?? session.endAt,
+    timeZone
+  );
+
+  if (start && end) {
+    return `${start} – ${end}`;
+  }
+
+  return start || end || "Time unavailable";
+}
+
+function formatGroupDate(value) {
+  if (!value || value === "Unscheduled") return "Date not set";
+
+  const date = new Date(`${value}T00:00:00`);
+
+  if (Number.isNaN(date.getTime())) return value;
+
+  return date.toLocaleDateString("en-LK", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
+function getChipParts(value) {
+  const date = new Date(`${value}T00:00:00`);
+
+  return {
+    weekday: date.toLocaleDateString("en-LK", {
+      weekday: "short",
+    }),
+    month: date.toLocaleDateString("en-LK", {
+      month: "short",
+    }),
+    day: date.toLocaleDateString("en-LK", {
+      day: "numeric",
+    }),
+  };
+}
+
+function plural(count, word) {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
+}
+
+function SessionTypeIcon({ type }) {
+  return type === "ONLINE" ? (
+    <Video size={16} />
+  ) : (
+    <Hospital size={16} />
+  );
+}
+
+/* ---------- Session row ---------- */
+
+function SessionRow({ session, timeZone, onSelect }) {
+  const { level, percent, text } = getCapacityInfo(session);
+  const full = level === "full";
+
+  return (
+    <li className="slot-row">
+      <p className="slot-time">
+        {formatSessionTime(session, timeZone)}
+      </p>
+
+      <div className="slot-doctor">
+        <h4>{session.doctor.fullName || "Doctor"}</h4>
+        <p>
+          {session.doctor.specialisationName || "Medical specialist"}
+        </p>
+      </div>
+
+      <p className="slot-type">
+        <SessionTypeIcon type={session.sessionType} />
+        {readableStatus(session.sessionType)}
+      </p>
+
+      <div className="slot-capacity">
+        {level !== "unknown" && (
+          <div
+            className="capacity-meter"
+            data-level={level}
+            role="meter"
+            aria-label="Slots filled"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent}
+          >
+            <span style={{ width: `${percent}%` }} />
+          </div>
+        )}
+
+        <span className="capacity-text" data-level={level}>
+          {text}
+        </span>
+      </div>
+
+      <p className="slot-fee">
+        <span className="fee-currency">LKR</span>{" "}
+        {formatFee(session, session.doctor)}
+      </p>
+
+      <button
+        type="button"
+        className="slot-action"
+        disabled={full}
+        onClick={() => onSelect(session.id)}
+      >
+        {full ? "Fully booked" : "Book this session"}
+      </button>
+    </li>
+  );
+}
+
+/* ---------- Page ---------- */
+
 export default function BookAppointmentPage() {
   const router = useRouter();
 
   const [doctors, setDoctors] = useState([]);
   const [sessions, setSessions] = useState([]);
+
   const [search, setSearch] = useState("");
   const [specialisation, setSpecialisation] = useState("");
   const [date, setDate] = useState("");
   const [sessionType, setSessionType] = useState("");
   const [doctorFilter, setDoctorFilter] = useState("");
-  const [timeZone, setTimeZone] = useState("UTC");
+
+  const [timeZone, setTimeZone] = useState("Asia/Colombo");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  /* Load doctors, sessions and patient information. */
   useEffect(() => {
     let active = true;
 
@@ -82,14 +290,18 @@ export default function BookAppointmentPage() {
 
         setDoctors(Array.isArray(doctorData) ? doctorData : []);
         setSessions(Array.isArray(sessionData) ? sessionData : []);
-        setTimeZone(patient?.timeZone || "UTC");
+
+        setTimeZone(patient?.timeZone || "Asia/Colombo");
 
         const params = new URLSearchParams(window.location.search);
         setDoctorFilter(params.get("doctorId") || "");
       } catch (requestError) {
         if (active) {
           setError(
-            userApiError(requestError, "Unable to load doctors and sessions. Please try again.")
+            userApiError(
+              requestError,
+              "Unable to load doctors and sessions. Please try again."
+            )
           );
         }
       } finally {
@@ -104,266 +316,455 @@ export default function BookAppointmentPage() {
     };
   }, []);
 
+  /* Get unique specialisations. */
   const specialisations = useMemo(() => {
     const unique = new Map();
 
     doctors.forEach((doctor) => {
       if (doctor.specialisationId && doctor.specialisationName) {
-        unique.set(doctor.specialisationId, doctor.specialisationName);
+        unique.set(
+          doctor.specialisationId,
+          doctor.specialisationName
+        );
       }
     });
 
-    return Array.from(unique.entries()).map(([id, name]) => ({ id, name }));
+    return Array.from(unique.entries()).map(([id, name]) => ({
+      id,
+      name,
+    }));
   }, [doctors]);
 
+  /* Create doctor lookup. */
   const doctorById = useMemo(
     () => new Map(doctors.map((doctor) => [doctor.id, doctor])),
     [doctors]
   );
 
-  const available = useMemo(() => {
-    return sessions
-      .filter((session) => ACTIVE_SESSION_STATUSES.includes(session.status))
-      .filter((session) => !date || session.sessionDate === date)
-      .filter((session) => !sessionType || session.sessionType === sessionType)
-      .map((session) => ({
-        ...session,
-        doctor: doctorById.get(session.doctorId),
-      }))
-      .filter((session) => session.doctor)
-      .filter(({ doctor }) => !doctorFilter || String(doctor.id) === doctorFilter)
-      .filter(
-        ({ doctor }) =>
-          !specialisation || String(doctor.specialisationId) === specialisation
-      )
-      .filter(
-        ({ doctor }) =>
-          !search ||
-          `${doctor.fullName || ""} ${doctor.specialisationName || ""}`
-            .toLowerCase()
-            .includes(search.trim().toLowerCase())
-      )
-      .sort((a, b) =>
-        String(a.startAt || a.sessionDate || "").localeCompare(
-          String(b.startAt || b.sessionDate || "")
+  /* Join active sessions with doctors. */
+  const activeSessions = useMemo(
+    () =>
+      sessions
+        .filter((session) =>
+          ACTIVE_SESSION_STATUSES.includes(session.status)
         )
+        .map((session) => ({
+          ...session,
+          doctor: doctorById.get(session.doctorId),
+        }))
+        .filter((session) => session.doctor),
+    [sessions, doctorById]
+  );
+
+  /* Apply filters except the selected date. */
+  const filtered = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    return activeSessions.filter((session) => {
+      const { doctor } = session;
+
+      if (
+        sessionType &&
+        session.sessionType !== sessionType
+      ) {
+        return false;
+      }
+
+      if (
+        doctorFilter &&
+        String(doctor.id) !== doctorFilter
+      ) {
+        return false;
+      }
+
+      if (
+        specialisation &&
+        String(doctor.specialisationId) !== specialisation
+      ) {
+        return false;
+      }
+
+      if (query) {
+        const searchable =
+          `${doctor.fullName || ""} ${
+            doctor.specialisationName || ""
+          }`.toLowerCase();
+
+        if (!searchable.includes(query)) return false;
+      }
+
+      return true;
+    });
+  }, [
+    activeSessions,
+    sessionType,
+    doctorFilter,
+    specialisation,
+    search,
+  ]);
+
+  /* Calculate session counts for each day. */
+  const dayCounts = useMemo(() => {
+    const counts = new Map();
+
+    filtered.forEach((session) => {
+      if (!session.sessionDate) return;
+
+      counts.set(
+        session.sessionDate,
+        (counts.get(session.sessionDate) || 0) + 1
       );
-  }, [sessions, doctorById, date, sessionType, specialisation, search, doctorFilter]);
+    });
 
-  const hasFilters = Boolean(search || specialisation || date || sessionType || doctorFilter);
+    return Array.from(counts.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([day, count]) => ({ day, count }));
+  }, [filtered]);
 
+  /* Apply date filter and sort by session start time. */
+  const available = useMemo(
+    () =>
+      filtered
+        .filter(
+          (session) =>
+            !date || session.sessionDate === date
+        )
+        .sort((a, b) => {
+          const timeA = String(
+            a.startTime ?? a.startAt ?? ""
+          );
+
+          const timeB = String(
+            b.startTime ?? b.startAt ?? ""
+          );
+
+          return timeA.localeCompare(timeB);
+        }),
+    [filtered, date]
+  );
+
+  /* Group sessions by date. */
+  const dayGroups = useMemo(() => {
+    const groups = new Map();
+
+    available.forEach((session) => {
+      const key = session.sessionDate || "Unscheduled";
+
+      if (!groups.has(key)) {
+        groups.set(key, []);
+      }
+
+      groups.get(key).push(session);
+    });
+
+    return Array.from(groups.entries()).map(([day, items]) => ({
+      day,
+      sessions: items,
+    }));
+  }, [available]);
+
+  const hasFilters = Boolean(
+    search ||
+      specialisation ||
+      date ||
+      sessionType ||
+      doctorFilter
+  );
+
+  const onlineCount = available.filter(
+    (session) => session.sessionType === "ONLINE"
+  ).length;
+
+  const physicalCount = available.length - onlineCount;
+
+  /* Clear all filters. */
   function clearFilters() {
     setSearch("");
     setSpecialisation("");
     setDate("");
     setSessionType("");
-    // Also clear the doctor from the URL, so "Clear filters" really shows everything.
     setDoctorFilter("");
   }
 
-  return (
-    <section className="mx-auto max-w-6xl">
-      {/* Page header */}
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand-600">
-            Patient booking
-          </p>
+  /* Navigate to session booking. */
+  function selectSession(sessionId) {
+    router.push(
+      `/patient/appointments/session_mode?sessionId=${sessionId}`
+    );
+  }
 
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-brand-900">
-            Find a doctor and session
+  return (
+    <main className="booking-page">
+      {/* Page header */}
+      <header className="booking-header">
+        <div>
+          <h1 className="booking-title">
+            Book an appointment
           </h1>
 
-          <p className="mt-1 text-slate-600">
-            Choose an available hospital or online session from the live schedule.
+          <p className="booking-intro">
+            Pick a day, then choose a session with open slots.
           </p>
         </div>
 
         <button
           type="button"
+          className="text-link-button"
           onClick={() => router.push("/patient/dashboard")}
-          className={`rounded-xl bg-brand-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800 ${FOCUS}`}
         >
+          <ArrowLeft size={16} />
           Back to dashboard
         </button>
       </header>
 
-      {/* Filters */}
-      <section className="mb-6 rounded-2xl border border-brand-100 bg-surface p-5 shadow-sm">
-        <div className="mb-4">
-          <h2 className="text-lg font-bold text-brand-900">Filter sessions</h2>
-          <p className="text-sm text-slate-600">
-            Search doctors and find sessions that match your preferences.
-          </p>
-        </div>
-
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search doctor…"
-            aria-label="Search doctor"
-            className={`${CONTROL} placeholder:text-slate-400`}
-          />
-
-          <select
-            value={specialisation}
-            onChange={(event) => setSpecialisation(event.target.value)}
-            aria-label="Filter by specialisation"
-            className={CONTROL}
+      {/* Date selection */}
+      {!loading && dayCounts.length > 0 && (
+        <nav className="day-strip" aria-label="Choose a day">
+          <button
+            type="button"
+            className="day-chip day-chip-all"
+            aria-pressed={!date}
+            onClick={() => setDate("")}
           >
-            <option value="">All specialisations</option>
-            {specialisations.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
+            <span className="chip-day-text">All days</span>
+            <span className="chip-count">
+              {plural(filtered.length, "session")}
+            </span>
+          </button>
 
-          <input
-            type="date"
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
-            aria-label="Filter by date"
-            className={CONTROL}
-          />
-
-          <select
-            value={sessionType}
-            onChange={(event) => setSessionType(event.target.value)}
-            aria-label="Filter by session type"
-            className={CONTROL}
-          >
-            <option value="">All session types</option>
-            <option value="PHYSICAL">Physical</option>
-            <option value="ONLINE">Online</option>
-          </select>
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-center gap-4">
-          {hasFilters && (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className={`rounded text-sm font-semibold text-brand-600 hover:text-brand-800 hover:underline ${FOCUS}`}
-            >
-              Clear filters
-            </button>
-          )}
-
-          {doctorFilter && (
-            <button
-              type="button"
-              onClick={() => setDoctorFilter("")}
-              className={`rounded text-sm font-semibold text-brand-600 hover:text-brand-800 hover:underline ${FOCUS}`}
-            >
-              Showing one doctor. Show all doctors
-            </button>
-          )}
-        </div>
-      </section>
-
-      {/* Errors */}
-      {error && (
-        <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
-          {error}
-        </div>
-      )}
-
-      {/* Sessions */}
-      {loading ? (
-        <div role="status" className="rounded-2xl border border-brand-100 bg-surface p-8 text-slate-600">
-          Loading live sessions…
-        </div>
-      ) : available.length === 0 ? (
-        <div className="rounded-2xl border border-brand-100 bg-surface p-8 text-center">
-          <h3 className="text-lg font-bold text-brand-900">No sessions found</h3>
-          <p className="mt-2 text-slate-600">No available sessions match your filters.</p>
-
-          {hasFilters && (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className={`mt-4 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 ${FOCUS}`}
-            >
-              Clear filters
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {available.map((session) => {
-            const remaining = getRemainingSlots(session);
-            const full = remaining !== null && remaining === 0;
+          {dayCounts.slice(0, 14).map(({ day, count }) => {
+            const parts = getChipParts(day);
+            const pressed = date === day;
 
             return (
-              <article
-                key={session.id}
-                className="rounded-2xl border border-brand-100 bg-surface p-5 shadow-sm transition hover:shadow-md"
+              <button
+                key={day}
+                type="button"
+                className="day-chip"
+                aria-pressed={pressed}
+                onClick={() =>
+                  setDate(pressed ? "" : day)
+                }
               >
-                {/* Doctor */}
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <p className="text-sm font-semibold text-brand-600">
-                      {session.doctor.specialisationName}
-                    </p>
-                    <h2 className="mt-1 text-xl font-bold text-brand-900">
-                      {session.doctor.fullName}
-                    </h2>
-                  </div>
+                <span className="chip-weekday">
+                  {parts.weekday}, {parts.month}
+                </span>
 
-                  <span className="shrink-0 rounded-full border border-brand-100 bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">
-                    {readableStatus(session.sessionType)}
-                  </span>
-                </div>
+                <span className="chip-day">
+                  {parts.day}
+                </span>
 
-                {/* Session details */}
-                <div className="mt-4 space-y-2">
-                  <p className="text-slate-700">{formatSessionRange(session, timeZone)}</p>
-
-                  <p className="text-sm text-slate-600">
-                    {remaining === null
-                      ? "Slot availability not confirmed"
-                      : `${remaining} appointment slot${remaining === 1 ? "" : "s"} remaining`}
-                  </p>
-
-                  <p className="text-sm font-semibold text-brand-900">
-                    Consultation fee: LKR {formatFee(session, session.doctor)}
-                  </p>
-                </div>
-
-                {/* Status */}
-                <div className="mt-4">
-                  {full ? (
-                    <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
-                      This session is fully booked.
-                    </p>
-                  ) : (
-                    <p className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-800">
-                      {remaining === null
-                        ? "Session is listed as available. Capacity has not been confirmed."
-                        : "Appointments are available for this session."}
-                    </p>
-                  )}
-                </div>
-
-                {/* Booking */}
-                <button
-                  type="button"
-                  disabled={full}
-                  onClick={() =>
-                    router.push(`/patient/appointments/session_mode?sessionId=${session.id}`)
-                  }
-                  className={`mt-5 w-full rounded-xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 ${FOCUS}`}
-                >
-                  {full ? "Session fully booked" : "Select session"}
-                </button>
-              </article>
+                <span className="chip-count">
+                  {plural(count, "session")}
+                </span>
+              </button>
             );
           })}
-        </div>
+        </nav>
       )}
-    </section>
+
+      <div className="booking-body">
+        {/* Filters */}
+        <aside className="filter-rail" aria-label="Filters">
+          <div className="filter-rail-head">
+            <h2>
+              <SlidersHorizontal size={16} />
+              Filters
+            </h2>
+
+            {hasFilters && (
+              <button
+                type="button"
+                className="text-link-button text-link-small"
+                onClick={clearFilters}
+              >
+                <RefreshCw size={14} />
+                Clear
+              </button>
+            )}
+          </div>
+
+          <div className="field">
+            <label htmlFor="doctor-search">
+              Doctor or specialisation
+            </label>
+
+            <div className="search-field">
+              <Search size={16} />
+
+              <input
+                id="doctor-search"
+                type="search"
+                value={search}
+                onChange={(event) =>
+                  setSearch(event.target.value)
+                }
+                placeholder="Search by name"
+              />
+            </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="specialisation">
+              Specialisation
+            </label>
+
+            <select
+              id="specialisation"
+              value={specialisation}
+              onChange={(event) =>
+                setSpecialisation(event.target.value)
+              }
+            >
+              <option value="">All specialisations</option>
+
+              {specialisations.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="field">
+            <label htmlFor="session-date">
+              Specific date
+            </label>
+
+            <input
+              id="session-date"
+              type="date"
+              value={date}
+              onChange={(event) =>
+                setDate(event.target.value)
+              }
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="session-type">
+              Session type
+            </label>
+
+            <select
+              id="session-type"
+              value={sessionType}
+              onChange={(event) =>
+                setSessionType(event.target.value)
+              }
+            >
+              <option value="">All session types</option>
+              <option value="PHYSICAL">In person</option>
+              <option value="ONLINE">Online</option>
+            </select>
+          </div>
+
+          {doctorFilter && (
+            <div className="doctor-notice">
+              <Stethoscope size={16} />
+
+              <p>Showing sessions for one doctor.</p>
+
+              <button
+                type="button"
+                className="text-link-button text-link-small"
+                onClick={() => setDoctorFilter("")}
+              >
+                Show all doctors
+              </button>
+            </div>
+          )}
+        </aside>
+
+        {/* Results */}
+        <section className="results" aria-live="polite">
+          {error && (
+            <div className="booking-alert" role="alert">
+              <AlertCircle size={18} />
+              <p>{error}</p>
+            </div>
+          )}
+
+          <div className="results-head">
+            <h2>Available sessions</h2>
+
+            {!loading && (
+              <p className="results-summary">
+                {plural(available.length, "session")}
+                {" · "}
+                {onlineCount} online, {physicalCount} in person
+              </p>
+            )}
+          </div>
+
+          {loading ? (
+            <div
+              className="skeleton-list"
+              aria-label="Loading sessions"
+            >
+              <div className="skeleton-row" />
+              <div className="skeleton-row" />
+              <div className="skeleton-row" />
+            </div>
+          ) : available.length === 0 ? (
+            <div className="empty-state">
+              <CalendarDays size={26} />
+
+              <h3>No sessions match these filters</h3>
+
+              <p>
+                Try another day, or clear the filters to see every
+                session.
+              </p>
+
+              {hasFilters && (
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={clearFilters}
+                >
+                  <RefreshCw size={15} />
+                  Clear filters
+                </button>
+              )}
+            </div>
+          ) : (
+            dayGroups.map((group) => (
+              <div className="day-group" key={group.day}>
+                <h3 className="day-group-title">
+                  {formatGroupDate(group.day)}
+
+                  <span>
+                    {plural(group.sessions.length, "session")}
+                  </span>
+                </h3>
+
+                {/* Table header */}
+                <div className="slot-header" aria-hidden="true">
+                  <span>Time</span>
+                  <span>Doctor</span>
+                  <span>Type</span>
+                  <span>Availability</span>
+                  <span>Consultation fee</span>
+                  <span>Action</span>
+                </div>
+
+                {/* Session rows */}
+                <ul className="slot-list">
+                  {group.sessions.map((session) => (
+                    <SessionRow
+                      key={session.id}
+                      session={session}
+                      timeZone={timeZone}
+                      onSelect={selectSession}
+                    />
+                  ))}
+                </ul>
+              </div>
+            ))
+          )}
+        </section>
+      </div>
+    </main>
   );
 }

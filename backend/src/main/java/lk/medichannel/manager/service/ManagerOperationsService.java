@@ -15,12 +15,13 @@ import lk.medichannel.doctor.repository.DoctorRepository;
 import lk.medichannel.manager.dto.ManagerOperationDtos;
 import lk.medichannel.manager.entity.Feedback;
 import lk.medichannel.manager.entity.Notice;
-import lk.medichannel.manager.entity.Payment;
-import lk.medichannel.manager.entity.Payment.PaymentMethod;
-import lk.medichannel.manager.entity.Payment.PaymentStatus;
+import lk.medichannel.payment.entity.Payment;
+import lk.medichannel.payment.entity.Payment.PaymentMethod;
+import lk.medichannel.payment.entity.Payment.PaymentStatus;
+
+import lk.medichannel.payment.repository.PaymentRepository;
 
 import lk.medichannel.manager.repository.FeedbackRepository;
-import lk.medichannel.manager.repository.ManagerPaymentRepository;
 import lk.medichannel.manager.repository.NoticeRepository;
 
 import lk.medichannel.patient.PatientRepository;
@@ -52,7 +53,7 @@ import java.util.ArrayList;
 @Service
 public class ManagerOperationsService {
 
-    private final ManagerPaymentRepository payments;
+    private final PaymentRepository payments;
     private final NoticeRepository notices;
     private final FeedbackRepository feedback;
     private final AppointmentRepository appointments;
@@ -65,7 +66,7 @@ public class ManagerOperationsService {
 
     // Constructor Injection
     public ManagerOperationsService(
-            ManagerPaymentRepository payments,
+            PaymentRepository payments,
             NoticeRepository notices,
             FeedbackRepository feedback,
             AppointmentRepository appointments,
