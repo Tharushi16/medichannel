@@ -20,8 +20,6 @@ const LOGIN_ROUTES = {
 };
 
 const PUBLIC_PATHS = new Set([
-  "/login",
-  "/register",
   "/patient/login",
   "/patient/register",
   "/admin/login",
@@ -47,7 +45,7 @@ function getRouteRule(pathname) {
 }
 
 function redirectToLogin(request, role) {
-  const loginPath = LOGIN_ROUTES[role] || "/login";
+  const loginPath = LOGIN_ROUTES[role] || "/patient/login";
   const url = new URL(loginPath, request.url);
 
   url.searchParams.set("reason", "session-expired");

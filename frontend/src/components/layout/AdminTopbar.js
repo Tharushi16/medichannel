@@ -1,8 +1,11 @@
 "use client";
 
 import "./admin-topbar.css";
+import { useCurrentUser, userInitials } from "../auth/CurrentUserProvider";
 
 export default function AdminTopbar() {
+  const { user, loading, config } = useCurrentUser();
+
   return (
     <header className="admin-topbar">
 
@@ -13,23 +16,23 @@ export default function AdminTopbar() {
         </div>
 
         <div className="admin-topbar-brand-info">
-          <h2>MediChannel</h2>
-          <span>LANKA CARE HOSPITAL</span>
+          <h2>{config.appName}</h2>
+          <span>{config.hospitalName}</span>
         </div>
       </div>
 
       {/* Admin Profile */}
       <div className="admin-topbar-profile">
         <div className="admin-topbar-avatar">
-          AD
+          {userInitials(user)}
         </div>
 
         <div className="admin-topbar-info">
-          <strong>Administrator</strong>
+          <strong>{user?.fullName || (loading ? "Loading account…" : "Account")}</strong>
 
           <span className="admin-topbar-status">
-            <span className="admin-status-dot"></span>
-            Active
+            <span className={`admin-status-dot ${user?.active === false ? "inactive" : ""}`}></span>
+            {user ? (user.active ? "Active" : "Inactive") : "Unavailable"}
           </span>
         </div>
       </div>

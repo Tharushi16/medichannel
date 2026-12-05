@@ -1,5 +1,6 @@
 server:
-  port: ${SERVER_PORT:8080}
+  # Heroku provides PORT at runtime; SERVER_PORT remains useful for local Docker.
+  port: ${PORT:${SERVER_PORT:8080}}
   forward-headers-strategy: framework
   compression:
     enabled: true
@@ -16,7 +17,8 @@ spring:
   application:
     name: medichannel-api
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/medichannel_db}
+    # Heroku's DATABASE_URL is converted to JDBC by HerokuDatabaseConfig.
+    url: ${JDBC_DATABASE_URL:${DB_URL:jdbc:postgresql://localhost:5432/medichannel_db}}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD:123456}
   jpa:

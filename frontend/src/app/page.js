@@ -11,12 +11,10 @@ import {
 const focus =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky focus-visible:ring-offset-2";
 
-const staffRoles = [
-  { label: "Administrator", href: "/admin/login" },
-  { label: "Hospital Manager", href: "/manager/login" },
-  { label: "Doctor", href: "/doctor/login" },
-  { label: "Cashier", href: "/cashier/login" },
-  { label: "Pharmacy Staff", href: "/pharmacy/login" },
+const NAV = [
+  { label: "Find a doctor", href: "/doctors" },
+  { label: "How it works", href: "#how-it-works" },
+  { label: "Patient services", href: "#services" },
 ];
 
 const services = [
@@ -344,30 +342,15 @@ function HowItWorks() {
       id="how-it-works"
       className="scroll-mt-24 bg-page py-20 sm:py-24"
     >
-      <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-2 lg:gap-16 lg:px-10">
-        <div className="relative overflow-hidden rounded-[2rem] shadow-xl">
-          <div className="relative aspect-[5/4]">
-            <Image
-              src="/images/clinic-reception.jpg"
-              alt="Hospital reception area"
-              fill
-              sizes="(min-width: 1024px) 50vw, 100vw"
-              className="object-cover"
-            />
-          </div>
-          <div className="absolute bottom-5 left-5 right-5 rounded-xl bg-white/95 p-4 shadow-lg backdrop-blur">
-            <div className="flex items-center gap-3">
-              <BriefcaseMedical size={25} className="text-deep-teal" />
-              <div>
-                <p className="text-sm font-bold text-navy">
-                  Connected hospital services
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  A more organised healthcare experience
-                </p>
-              </div>
-            </div>
-          </div>
+      <div className="grid gap-12 lg:grid-cols-[1fr_1.1fr] lg:items-center">
+        <div className="relative aspect-[4/3] overflow-hidden rounded-[2rem] shadow-xl shadow-brand-900/10">
+          <Image
+            src="/images/clinic-reception.jpg"
+            alt="Patients being welcomed at a bright hospital reception desk"
+            fill
+            sizes="(min-width: 1024px) 45vw, 100vw"
+            className="object-cover"
+          />
         </div>
 
         <div>
@@ -412,9 +395,18 @@ function HowItWorks() {
 
 function CallToAction() {
   return (
-    <section className="bg-white px-5 py-16 sm:px-8 sm:py-20">
-      <div className="relative mx-auto max-w-7xl overflow-hidden rounded-[2rem] bg-navy px-7 py-12 sm:px-12 lg:px-16 lg:py-14">
-        <div className="absolute -right-20 -top-28 h-80 w-80 rounded-full bg-teal/20 blur-3xl" />
+    <section
+      aria-labelledby="privacy-heading"
+      className="mx-5 mb-16 overflow-hidden rounded-[2rem] bg-brand-900 sm:mx-8 lg:mx-auto lg:mb-24 lg:max-w-7xl"
+    >
+      <div className="relative">
+        <Image
+          src="/images/care-team.png"
+          alt=""
+          fill
+          sizes="100vw"
+          className="object-cover opacity-25"
+        />
 
         <div className="relative flex flex-col justify-between gap-8 lg:flex-row lg:items-center">
           <div className="max-w-2xl">
@@ -447,13 +439,13 @@ function Footer() {
     <footer className="border-t border-slate-200 bg-white">
       <div className="mx-auto flex max-w-7xl flex-col gap-8 px-5 py-10 sm:px-8 md:flex-row md:items-center md:justify-between lg:px-10">
         <div>
-          <Logo />
-          <p className="mt-3 text-sm text-slate-500">
-            Connected care for every visit.
+          <p className="font-bold text-brand-900">MediChannel</p>
+
+          <p className="mt-1">
+            Lanka Care Hospital · Connected care for every visit.
           </p>
           <p className="mt-2 text-xs text-slate-400">
-            © {new Date().getFullYear()} Lanka Care Hospital. All rights
-            reserved.
+            © {year} Lanka Care Hospital. All rights reserved.
           </p>
         </div>
 
@@ -484,15 +476,75 @@ function Footer() {
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-white text-slate-800 antialiased">
-      <Header />
-      <main>
-        <Hero />
-        <Services />
-        <HowItWorks />
-        <CallToAction />
-      </main>
-      <Footer />
+    <Link
+      href="/"
+      aria-label="MediChannel home"
+      className={`flex items-center rounded-xl ${FOCUS}`}
+    >
+      <Image
+        src="/images/medichannel-logo.png"
+        alt="MediChannel - Lanka Care Hospital"
+        width={280}
+        height={90}
+        priority
+        className="h-10 w-auto object-contain sm:h-12"
+      />
+    </Link>
+  );
+}
+
+function HeroImage() {
+  return (
+    <div className="relative mx-auto w-full max-w-none">
+      <div className="relative aspect-[4/5] overflow-hidden rounded-[2rem] sm:aspect-[5/4]">
+        <Image
+          src="/images/doctor-consultation.png"
+          alt="A doctor in a white coat speaking with a patient during a consultation"
+          fill
+          priority
+          sizes="(min-width: 1024px) 50vw, 100vw"
+          className="object-cover"
+        />
+      </div>
+
+      <div className="absolute -bottom-10 left-4 right-4 rounded-2xl border border-brand-100 bg-white p-4 shadow-xl shadow-brand-900/10 sm:left-auto sm:right-6 sm:w-80">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+            <CalendarStats size={22} strokeWidth={1.7} />
+          </span>
+
+          <div>
+            <p className="text-sm font-bold text-brand-900">
+              Your appointment
+            </p>
+
+            <p className="text-xs leading-5 text-slate-500">
+              Book and manage your next visit in the patient portal.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SectionHeading({ id, eyebrow, title, description }) {
+  return (
+    <div className="max-w-2xl">
+      <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand-600">
+        {eyebrow}
+      </p>
+
+      <h2
+        id={id}
+        className="mt-3 text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl"
+      >
+        {title}
+      </h2>
+
+      {description && (
+        <p className="mt-4 leading-7 text-slate-600">{description}</p>
+      )}
     </div>
   );
 }

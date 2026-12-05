@@ -126,6 +126,10 @@
   background: #22c55e;
 }
 
+.manager-status-dot.inactive {
+  background: #94a3b8;
+}
+
 /* Responsive Design */
 
 @media (max-width: 768px) {
