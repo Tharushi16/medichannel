@@ -16,6 +16,10 @@
 }
 
 @media (max-width: 768px) {
+  .admin-layout-shell {
+    flex-direction: column;
+  }
+
   .admin-layout-content {
     width: 100%;
     margin-left: 0;

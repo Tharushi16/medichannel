@@ -5,6 +5,10 @@ RUN npm ci
 
 FROM node:20-alpine AS build
 WORKDIR /app
+ARG NEXT_PUBLIC_APP_NAME=MediChannel
+ARG NEXT_PUBLIC_HOSPITAL_NAME=Hospital
+ENV NEXT_PUBLIC_APP_NAME=$NEXT_PUBLIC_APP_NAME
+ENV NEXT_PUBLIC_HOSPITAL_NAME=$NEXT_PUBLIC_HOSPITAL_NAME
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY . .
 RUN npm run build

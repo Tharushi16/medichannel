@@ -10,6 +10,8 @@ import {
 const FOCUS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2";
 
+const HOSPITAL_NAME = process.env.NEXT_PUBLIC_HOSPITAL_NAME || "Hospital";
+
 const NAV = [
   { label: "Find a doctor", href: "/doctors" },
   { label: "How it works", href: "#how-it-works" },
@@ -245,7 +247,7 @@ function HowItWorks() {
       <div className="grid gap-12 lg:grid-cols-[1fr_1.1fr] lg:items-center">
         <div className="relative aspect-[4/3] overflow-hidden rounded-[2rem] shadow-xl shadow-brand-900/10">
           <Image
-            src="/images/clinic-reception.jpg"
+            src="/Images/clinic-reception.jpg"
             alt="Patients being welcomed at a bright hospital reception desk"
             fill
             sizes="(min-width: 1024px) 45vw, 100vw"
@@ -297,7 +299,7 @@ function Reassurance() {
     >
       <div className="relative">
         <Image
-          src="/images/care-team.png"
+          src="/Images/care-team.png"
           alt=""
           fill
           sizes="100vw"
@@ -355,11 +357,11 @@ function Footer({ year }) {
           <p className="font-bold text-brand-900">MediChannel</p>
 
           <p className="mt-1">
-            Lanka Care Hospital · Connected care for every visit.
+            {HOSPITAL_NAME} · Connected care for every visit.
           </p>
 
           <p className="mt-2 text-xs text-slate-400">
-            © {year} Lanka Care Hospital. All rights reserved.
+            © {year} {HOSPITAL_NAME}. All rights reserved.
           </p>
         </div>
 
@@ -391,8 +393,8 @@ function Logo() {
       className={`flex items-center rounded-xl ${FOCUS}`}
     >
       <Image
-        src="/images/medichannel-logo.png"
-        alt="MediChannel - Lanka Care Hospital"
+        src="/Images/medichannel-logo.png"
+        alt={`MediChannel - ${HOSPITAL_NAME}`}
         width={280}
         height={90}
         priority
@@ -407,7 +409,7 @@ function HeroImage() {
     <div className="relative mx-auto w-full max-w-none">
       <div className="relative aspect-[4/5] overflow-hidden rounded-[2rem] sm:aspect-[5/4]">
         <Image
-          src="/images/doctor-consultation.png"
+          src="/Images/doctor-consultation.png"
           alt="A doctor in a white coat speaking with a patient during a consultation"
           fill
           priority

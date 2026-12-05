@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import "./patient-sidebar.css";
 import LogoutButton from "./LogoutButton";
+import { useCurrentUser, userInitials } from "../auth/CurrentUserProvider";
 
 const patientMenu = [
   {
@@ -37,8 +38,9 @@ const patientMenu = [
   
 ];
 
-export default function PatientSidebar({ userInitial = "N" }) {
+export default function PatientSidebar() {
   const pathname = usePathname();
+  const { user } = useCurrentUser();
 
   return (
     <aside className="patient-sidebar" aria-label="Patient sidebar">
@@ -69,7 +71,7 @@ export default function PatientSidebar({ userInitial = "N" }) {
 
       <div className="patient-sidebar-footer">
         <div className="patient-user-badge" aria-hidden="true">
-          {userInitial}
+          {userInitials(user)}
         </div>
         <LogoutButton className="patient-logout-btn" />
       </div>

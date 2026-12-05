@@ -1,7 +1,12 @@
+"use client";
+
 import "./dashboard.css";
 import { ContactRound, FileReport } from "@deemlol/next-icons";
+import { useCurrentUser } from "../../../../../components/auth/CurrentUserProvider";
 
 export default function AdminDashboard() {
+  const { user } = useCurrentUser();
+
   return (
     <main className="admin-dashboard">
       <header className="admin-header">
@@ -13,7 +18,7 @@ export default function AdminDashboard() {
       </header>
 
       <section className="admin-welcome">
-        <h2>Welcome, Admin!</h2>
+        <h2>{user?.fullName ? `Welcome, ${user.fullName}!` : "Welcome to the administration workspace"}</h2>
         <p>
           Manage staff accounts and monitor administrative activities
           through the MediChannel system.
