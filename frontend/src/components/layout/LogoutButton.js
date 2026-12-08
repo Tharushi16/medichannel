@@ -4,19 +4,6 @@
 import { useState } from "react";
 import { LogOut } from "lucide-react";
 
-function getCookie(name) {
-  if (typeof document === "undefined") return null;
-
-  const prefix = `${name}=`;
-  const cookie = document.cookie
-    .split("; ")
-    .find((item) => item.startsWith(prefix));
-
-  return cookie
-    ? decodeURIComponent(cookie.substring(prefix.length))
-    : null;
-}
-
 export default function LogoutButton() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -27,20 +14,11 @@ export default function LogoutButton() {
       setLoading(true);
       setError("");
 
-      const csrfToken = getCookie("XSRF-TOKEN");
-
-      if (!csrfToken) {
-        throw new Error(
-          "Security token is missing. Refresh the page and try again."
-        );
-      }
-
       const response = await fetch("/api/auth/logout", {
         method: "POST",
         credentials: "same-origin",
         headers: {
           Accept: "application/json",
-          "X-XSRF-TOKEN": csrfToken,
         },
         cache: "no-store",
       });
@@ -54,8 +32,9 @@ export default function LogoutButton() {
       }
 
       window.location.replace("/");
+
     } catch (err) {
-      setError(err.message || "Something went wrong.");
+      setError(err?.message || "Something went wrong.");
       setLoading(false);
     }
   };
@@ -77,6 +56,7 @@ export default function LogoutButton() {
       {showConfirm && (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-100">
               <LogOut size={27} className="text-red-600" />
             </div>
@@ -96,6 +76,7 @@ export default function LogoutButton() {
             )}
 
             <div className="mt-6 flex gap-3">
+
               <button
                 type="button"
                 disabled={loading}
@@ -113,6 +94,7 @@ export default function LogoutButton() {
               >
                 {loading ? "Logging out..." : "Yes, Logout"}
               </button>
+
             </div>
           </div>
         </div>
