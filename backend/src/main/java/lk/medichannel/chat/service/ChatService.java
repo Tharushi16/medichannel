@@ -7,7 +7,6 @@ import lk.medichannel.chat.entity.ChatMessage;
 import lk.medichannel.chat.repository.ChatMessageRepository;
 import lk.medichannel.consultation.entity.Consultation;
 import lk.medichannel.consultation.repository.ConsultationRepository;
-import lk.medichannel.consultation.service.ConsultationService;
 import lk.medichannel.crypto.CryptoService;
 import lk.medichannel.doctor.entity.Doctor;
 import lk.medichannel.doctor.repository.DoctorRepository;
@@ -85,6 +84,11 @@ public class ChatService {
     private void assertAccess(Consultation consultation, CurrentUser actor) {
         Appointment appointment = appointments.findById(consultation.getAppointmentId())
                 .orElseThrow(() -> new IllegalArgumentException("Appointment not found for consultation."));
+        Session session = sessions.findById(appointment.getSessionId())
+                .orElseThrow(() -> new IllegalArgumentException("Session not found for consultation."));
+        if (session.getSessionType() != Session.SessionType.ONLINE) {
+            throw new AccessDeniedException("Chat is available only for online consultations.");
+        }
         if (actor == null) throw new AccessDeniedException("Authenticated user is required.");
         if (actor.role() == UserRole.CUSTOMER) {
             Patient patient = patients.findByUserId(actor.id()).orElseThrow(() -> new AccessDeniedException("Patient profile not found."));
@@ -92,7 +96,6 @@ public class ChatService {
             return;
         }
         if (actor.role() == UserRole.DOCTOR) {
-            Session session = sessions.findById(appointment.getSessionId()).orElseThrow(() -> new IllegalArgumentException("Session not found."));
             Doctor doctor = doctors.findById(session.getDoctorId()).orElseThrow(() -> new IllegalArgumentException("Doctor not found."));
             if (actor.id().equals(doctor.getUserId())) return;
         }

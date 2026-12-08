@@ -27,6 +27,8 @@ import java.util.Optional;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    private static final String ACCESS_CHANNEL = "access";
+
     private final JwtService jwt;
     private final UserRepository users;
     private final String cookieName;
@@ -65,6 +67,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             try {
                 JwtService.JwtPayload payload = jwt.parse(token);
 
+                // Browser requests must use access tokens.
+                if (!ACCESS_CHANNEL.equals(payload.channel())) {
+                    SecurityContextHolder.clearContext();
+                    chain.doFilter(req, res);
+                    return;
+                }
+
                 Optional<User> optionalUser =
                         users.findById(payload.userId())
                                 .filter(User::isActive);
@@ -73,14 +82,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
                     User user = optionalUser.get();
 
-                    // Check that JWT role matches the database role.
-                    if (user.getRole() == payload.role()) {
+                    boolean validRole =
+                            user.getRole() == payload.role();
 
-                        CurrentUser principal =
-                                new CurrentUser(
-                                        user.getId(),
-                                        user.getRole()
-                                );
+                    boolean validTokenVersion =
+                            user.getTokenVersion() == payload.tokenVersion();
+
+                    if (validRole && validTokenVersion) {
+
+                        CurrentUser principal = new CurrentUser(
+                                user.getId(),
+                                user.getRole()
+                        );
 
                         UsernamePasswordAuthenticationToken authentication =
                                 new UsernamePasswordAuthenticationToken(
@@ -102,10 +115,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     }
 
                 } else {
+                    // Account is missing or deactivated.
                     SecurityContextHolder.clearContext();
                 }
 
             } catch (JwtException | IllegalArgumentException ex) {
+                // Invalid, expired or malformed token.
                 SecurityContextHolder.clearContext();
             }
         }

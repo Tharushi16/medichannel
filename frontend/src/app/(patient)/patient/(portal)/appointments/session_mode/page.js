@@ -3,10 +3,74 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { apiFetch, userApiError } from "../../../../../../lib/api";
-import { formatSessionRange, readableStatus } from "../../../../../../lib/patient";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  CheckCircle2,
+  Clock3,
+  CreditCard,
+  Stethoscope,
+  UserRound,
+  FileText,
+  AlertCircle,
+  LoaderCircle,
+} from "lucide-react";
 
-/** Creates the appointment against the selected live session after validating the reason. */
+import { apiFetch, userApiError } from "../../../../../../lib/api";
+import {
+  formatSessionRange,
+  readableStatus,
+} from "../../../../../../lib/patient";
+
+import "./session_mode.css";
+
+// Extract a useful message from the API error.
+// Handles common response formats used by fetch wrappers.
+function getBookingErrorMessage(error) {
+  const status =
+    error?.status ??
+    error?.statusCode ??
+    error?.response?.status;
+
+  const serverMessage =
+    error?.response?.data?.message ??
+    error?.data?.message ??
+    error?.body?.message ??
+    error?.message;
+
+  // Duplicate appointment
+  if (Number(status) === 409) {
+    if (
+      typeof serverMessage === "string" &&
+      serverMessage.trim() &&
+      !/^request failed with status code 409$/i.test(
+        serverMessage.trim()
+      )
+    ) {
+      return serverMessage.trim();
+    }
+
+    return "You have already booked this appointment.";
+  }
+
+  // Use a useful backend message for other errors too.
+  if (
+    typeof serverMessage === "string" &&
+    serverMessage.trim() &&
+    !/^request failed with status code \d+$/i.test(
+      serverMessage.trim()
+    )
+  ) {
+    return serverMessage.trim();
+  }
+
+  return userApiError(
+    error,
+    "Unable to book this appointment. Please try again."
+  );
+}
+
 function SessionModeContent() {
   const router = useRouter();
   const params = useSearchParams();
@@ -16,11 +80,11 @@ function SessionModeContent() {
   const [doctor, setDoctor] = useState(null);
   const [timeZone, setTimeZone] = useState("UTC");
   const [reason, setReason] = useState("");
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  // Load the selected session, doctor and patient's timezone.
   useEffect(() => {
     if (!sessionId) {
       setError("Choose a session before continuing.");
@@ -75,7 +139,6 @@ function SessionModeContent() {
     };
   }, [sessionId]);
 
-  // Submit the booking request.
   async function handleSubmit(event) {
     event.preventDefault();
 
@@ -109,19 +172,16 @@ function SessionModeContent() {
       });
 
       if (!appointment?.id) {
-        throw new Error("The booking response did not contain an appointment ID.");
+        throw new Error(
+          "The booking response did not contain an appointment ID."
+        );
       }
 
       router.push(
         `/patient/appointments/receipt?appointmentId=${appointment.id}`
       );
     } catch (requestError) {
-      setError(
-        userApiError(
-          requestError,
-          "Unable to book this appointment. Please try again."
-        )
-      );
+      setError(getBookingErrorMessage(requestError));
     } finally {
       setSaving(false);
     }
@@ -131,155 +191,288 @@ function SessionModeContent() {
     session?.consultationFee ?? doctor?.consultationFee ?? 0
   );
 
-  return (
-    <section className="mx-auto max-w-3xl">
-      {/* Header */}
-      <header className="mb-6">
-        <p className="text-sm font-semibold uppercase tracking-widest text-teal-700">
-          Confirm booking
-        </p>
-
-        <h1 className="mt-2 text-3xl font-semibold text-slate-900">
-          Session details and reason
-        </h1>
-
-        <p className="mt-1 text-slate-500">
-          Review your selected session and enter the reason for your visit.
-        </p>
-      </header>
-
-      {/* Loading */}
-      {loading ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-slate-500 shadow-sm">
-          Loading session details...
+  if (loading) {
+    return (
+      <main className="session-mode-page">
+        <div className="session-loading-card">
+          <LoaderCircle className="session-loading-icon" size={38} />
+          <h2>Loading session details</h2>
+          <p>Please wait while we retrieve your selected appointment.</p>
         </div>
-      ) : !session || !doctor ? (
-        <div
-          role="alert"
-          className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-rose-700"
-        >
-          {error || "This session is no longer available."}
+      </main>
+    );
+  }
+
+  if (!session || !doctor) {
+    return (
+      <main className="session-mode-page">
+        <div className="session-unavailable-card" role="alert">
+          <div className="session-unavailable-icon">
+            <AlertCircle size={30} />
+          </div>
+
+          <h1>Session unavailable</h1>
+
+          <p>
+            {error || "This session is no longer available."}
+          </p>
 
           <button
             type="button"
-            onClick={() => router.push("/patient/appointments/book_appointment")}
-            className="mt-4 block font-semibold underline"
+            className="session-primary-button"
+            onClick={() =>
+              router.push("/patient/appointments/book_appointment")
+            }
           >
+            <ArrowLeft size={17} />
             Find another session
           </button>
         </div>
-      ) : (
-        <form
-          onSubmit={handleSubmit}
-          className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
-        >
-          {/* Selected session */}
-          <section className="rounded-xl border border-slate-100 bg-slate-50 p-4">
-            <p className="text-sm font-semibold text-teal-700">
-              {doctor.specialisationName}
-            </p>
+      </main>
+    );
+  }
 
-            <h2 className="mt-1 text-xl font-semibold text-slate-900">
-              {doctor.fullName}
-            </h2>
+  return (
+    <main className="session-mode-page">
+      {/* Page heading */}
+      <header className="session-page-header">
+        <div className="session-step-label">
+          <span className="session-step-number">02</span>
+          APPOINTMENT BOOKING
+        </div>
 
-            <p className="mt-3 text-slate-600">
-              {formatSessionRange(session, timeZone)}
-            </p>
+        <h1>Confirm your appointment</h1>
 
-            <p className="mt-1 text-sm text-slate-500">
-              {readableStatus(session.sessionType)}
-            </p>
+        <p>
+          Review your selected session and provide the reason for your visit.
+        </p>
 
-            <div className="mt-4 border-t border-slate-200 pt-3">
-              <p className="text-sm text-slate-500">
-                Consultation fee
-              </p>
+        <div className="session-progress">
+          <div className="session-progress-step completed">
+            <span><CheckCircle2 size={15} /></span>
+            Select session
+          </div>
 
-              <p className="mt-1 text-xl font-bold text-slate-900">
+          <div className="session-progress-line active" />
+
+          <div className="session-progress-step current">
+            <span>2</span>
+            Confirm details
+          </div>
+
+          <div className="session-progress-line" />
+
+          <div className="session-progress-step">
+            <span>3</span>
+            Receipt
+          </div>
+        </div>
+      </header>
+
+      <div className="session-mode-layout">
+        {/* Appointment information */}
+        <section className="session-information-card">
+          <div className="session-card-heading">
+            <div className="session-heading-icon">
+              <CalendarDays size={21} />
+            </div>
+
+            <div>
+              <h2>Selected session</h2>
+              <p>Review your appointment information</p>
+            </div>
+          </div>
+
+          <div className="session-doctor-profile">
+            <div className="session-doctor-avatar">
+              <UserRound size={30} />
+            </div>
+
+            <div className="session-doctor-details">
+              <span className="session-doctor-speciality">
+                {doctor.specialisationName || "Medical specialist"}
+              </span>
+
+              <h3>{doctor.fullName || "Doctor"}</h3>
+
+              <span className="session-doctor-role">
+                <Stethoscope size={14} />
+                Medical professional
+              </span>
+            </div>
+          </div>
+
+          <div className="session-information-divider" />
+
+          <div className="session-detail-list">
+            <div className="session-information-item">
+              <div className="session-detail-icon">
+                <CalendarDays size={19} />
+              </div>
+
+              <div>
+                <span className="session-detail-label">Date and time</span>
+                <strong>
+                  {formatSessionRange(session, timeZone)}
+                </strong>
+              </div>
+            </div>
+
+            <div className="session-information-item">
+              <div className="session-detail-icon">
+                <Clock3 size={19} />
+              </div>
+
+              <div>
+                <span className="session-detail-label">Session type</span>
+                <strong>
+                  {readableStatus(session.sessionType)}
+                </strong>
+              </div>
+            </div>
+
+            <div className="session-information-item">
+              <div className="session-detail-icon">
+                <CheckCircle2 size={19} />
+              </div>
+
+              <div>
+                <span className="session-detail-label">Session status</span>
+                <strong className="session-status-text">
+                  {readableStatus(session.status)}
+                </strong>
+              </div>
+            </div>
+          </div>
+
+          <div className="session-fee-box">
+            <div className="session-fee-icon">
+              <CreditCard size={22} />
+            </div>
+
+            <div>
+              <span>Consultation fee</span>
+              <strong>
                 LKR {fee.toLocaleString("en-LK")}
+              </strong>
+            </div>
+          </div>
+        </section>
+
+        {/* Booking form */}
+        <section className="session-form-card">
+          <div className="session-card-heading">
+            <div className="session-heading-icon">
+              <FileText size={21} />
+            </div>
+
+            <div>
+              <h2>Reason for visit</h2>
+              <p>Tell the doctor why you need a consultation</p>
+            </div>
+          </div>
+
+          <form onSubmit={handleSubmit}>
+            <div className="session-form-field">
+              <label htmlFor="reason">
+                Describe your reason
+                <span className="required-mark">*</span>
+              </label>
+
+              <p className="session-field-description">
+                Briefly explain your symptoms or the medical assistance
+                you need.
+              </p>
+
+              <textarea
+                id="reason"
+                name="reason"
+                required
+                minLength={3}
+                maxLength={2000}
+                value={reason}
+                onChange={(event) => {
+                  setReason(event.target.value);
+                  if (error) setError("");
+                }}
+                placeholder="Example: I have been experiencing headaches and dizziness..."
+                className="session-reason-input"
+                disabled={saving}
+              />
+
+              <div className="session-character-count">
+                <span>Minimum 3 characters</span>
+                <span>{reason.length}/2000</span>
+              </div>
+            </div>
+
+            {error && (
+              <div className="session-form-error" role="alert">
+                <AlertCircle size={18} />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <div className="session-form-note">
+              <AlertCircle size={17} />
+              <p>
+                Please provide accurate information to help the doctor
+                understand your medical concern.
               </p>
             </div>
-          </section>
 
-          {/* Reason */}
-          <div className="mt-6">
-            <label
-              htmlFor="reason"
-              className="block font-semibold text-slate-800"
-            >
-              Reason for visit <span className="text-rose-600">*</span>
-            </label>
+            <div className="session-form-actions">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => router.back()}
+                className="session-back-button"
+              >
+                <ArrowLeft size={17} />
+                Back
+              </button>
 
-            <p className="mt-1 text-sm text-slate-500">
-              Briefly explain why you need this consultation.
-            </p>
-
-            <textarea
-              id="reason"
-              required
-              minLength={3}
-              maxLength={2000}
-              value={reason}
-              onChange={(event) => {
-                setReason(event.target.value);
-                if (error) setError("");
-              }}
-              className="mt-3 min-h-36 w-full resize-y rounded-lg border border-slate-200 p-3 text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-              placeholder="Describe your symptoms or reason for consultation..."
-            />
-
-            <div className="mt-1 flex justify-between text-xs text-slate-400">
-              <span>Minimum 3 characters</span>
-              <span>{reason.length}/2000</span>
+              <button
+                type="submit"
+                disabled={saving || reason.trim().length < 3}
+                className="session-confirm-button"
+              >
+                {saving ? (
+                  <>
+                    <LoaderCircle className="session-button-spinner" size={18} />
+                    Booking...
+                  </>
+                ) : (
+                  <>
+                    Confirm appointment
+                    <ArrowRight size={18} />
+                  </>
+                )}
+              </button>
             </div>
-          </div>
+          </form>
+        </section>
+      </div>
 
-          {/* Error */}
-          {error && (
-            <div
-              role="alert"
-              className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700"
-            >
-              {error}
-            </div>
-          )}
-
-          {/* Actions */}
-          <div className="mt-6 flex flex-wrap justify-between gap-3">
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => router.back()}
-              className="rounded-lg border border-slate-200 px-4 py-3 font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
-            >
-              Back
-            </button>
-
-            <button
-              type="submit"
-              disabled={saving || reason.trim().length < 3}
-              className="rounded-lg bg-teal-700 px-5 py-3 font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500"
-            >
-              {saving ? "Booking appointment..." : "Confirm appointment"}
-            </button>
-          </div>
-        </form>
-      )}
-    </section>
+      <div className="session-security-note">
+        <CheckCircle2 size={16} />
+        Your appointment information is submitted securely.
+      </div>
+    </main>
   );
 }
 
-/** Suspense is required when using useSearchParams in the page. */
 export default function SessionModePage() {
   return (
     <Suspense
       fallback={
-        <section className="mx-auto max-w-3xl">
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-slate-500">
-            Loading session...
+        <main className="session-mode-page">
+          <div className="session-loading-card">
+            <LoaderCircle className="session-loading-icon" size={38} />
+            <h2>Loading session</h2>
+            <p>Please wait...</p>
           </div>
-        </section>
+        </main>
       }
     >
       <SessionModeContent />

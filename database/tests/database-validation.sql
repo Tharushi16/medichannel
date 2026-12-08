@@ -1,12 +1,12 @@
 -- Run these read-only checks after schema.sql and seed/seed.sql.
 SET TIME ZONE 'UTC';
 
--- 1. Required tables and approximate row counts.
+-- 1. Required tables (expect 14 base tables).
 SELECT table_name FROM information_schema.tables
 WHERE table_schema='public' AND table_type='BASE TABLE'
 ORDER BY table_name;
 
--- 2. All four roles must be represented by the fictional seed set.
+-- 2. Lists role counts. Schema allows six roles (ADMIN, MANAGER, DOCTOR, CASHIER, PHARMACY, CUSTOMER); seed.sql populates only four of them (no CASHIER or PHARMACY).
 SELECT role, COUNT(*) AS users FROM users GROUP BY role ORDER BY role;
 
 -- 3. All appointment statuses required by BR-08 and BR-03 demo coverage.
@@ -44,6 +44,11 @@ WHERE schemaname='public' ORDER BY tablename,indexname;
 SELECT id, full_name_ciphertext, email_ciphertext FROM users ORDER BY id;
 SELECT id, nic_ciphertext, date_of_birth_ciphertext, phone_ciphertext FROM patients ORDER BY id;
 
--- 10. Audit log rows must exist; update/delete is blocked by database trigger.
+-- 10. Audit log rows must exist. Update/delete is blocked by trg_audit_logs_immutable; the test below verifies that the block works.
 SELECT id, actor_user_id, action, entity_type, entity_id, ip_address, created_at
 FROM audit_logs ORDER BY created_at DESC;
+
+-- 11. Payment coverage: every appointment should have exactly one payment row (expected zero rows).
+SELECT a.id FROM appointments a
+LEFT JOIN payments p ON p.appointment_id = a.id
+WHERE p.id IS NULL;

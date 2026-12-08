@@ -12,25 +12,33 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "full_name_ciphertext",
+    @Column(
+            name = "full_name_ciphertext",
             nullable = false,
-            columnDefinition = "TEXT")
+            columnDefinition = "TEXT"
+    )
     private String fullNameEncrypted;
 
-    @Column(name = "email_ciphertext",
+    @Column(
+            name = "email_ciphertext",
             nullable = false,
-            columnDefinition = "TEXT")
+            columnDefinition = "TEXT"
+    )
     private String emailCiphertext;
 
-    @Column(name = "email_lookup_hash",
+    @Column(
+            name = "email_lookup_hash",
             nullable = false,
             unique = true,
-            length = 64)
+            length = 64
+    )
     private String emailLookupHash;
 
-    @Column(name = "password_hash",
+    @Column(
+            name = "password_hash",
             nullable = false,
-            length = 100)
+            length = 100
+    )
     private String passwordHash;
 
     @Enumerated(EnumType.STRING)
@@ -52,9 +60,14 @@ public class User {
     @Column(name = "time_zone", nullable = false, length = 64)
     private String timeZone = "UTC";
 
-    @Column(name = "created_at",
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion = 0;
+
+    @Column(
+            name = "created_at",
             nullable = false,
-            updatable = false)
+            updatable = false
+    )
     private Instant createdAt;
 
     @Column(name = "updated_at", nullable = false)
@@ -160,6 +173,24 @@ public class User {
 
     public void setTimeZone(String value) {
         this.timeZone = value;
+    }
+
+    public int getTokenVersion() {
+        return tokenVersion;
+    }
+
+    public void setTokenVersion(int tokenVersion) {
+        if (tokenVersion < 0) {
+            throw new IllegalArgumentException(
+                    "Token version cannot be negative."
+            );
+        }
+
+        this.tokenVersion = tokenVersion;
+    }
+
+    public void incrementTokenVersion() {
+        this.tokenVersion++;
     }
 
     public Instant getCreatedAt() {

@@ -11,6 +11,8 @@ export class ApiError extends Error {
 const SESSION_EXPIRED =
   "Your session has expired. Please sign in again.";
 
+const API_BASE = "/api/backend";
+
 export function userApiError(
   error,
   fallback = "We could not complete that request."
@@ -100,6 +102,70 @@ async function readResponse(response) {
   return text;
 }
 
+function getCookie(name) {
+  if (typeof document === "undefined") {
+    return null;
+  }
+
+  const prefix = `${name}=`;
+
+  const cookie = document.cookie
+    .split("; ")
+    .find((item) => item.startsWith(prefix));
+
+  if (!cookie) return null;
+
+  const value = cookie.substring(prefix.length);
+
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+async function initializeCsrfToken() {
+  const response = await fetch(
+    `${API_BASE}/auth/csrf`,
+    {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: {
+        Accept: "application/json",
+      },
+    }
+  );
+
+  if (!response.ok) {
+    throw new ApiError(
+      "Unable to initialize the security token.",
+      response.status
+    );
+  }
+
+  const token = getCookie("XSRF-TOKEN");
+
+  if (!token) {
+    throw new ApiError(
+      "The security token cookie was not received.",
+      0
+    );
+  }
+
+  return token;
+}
+
+async function getCsrfToken() {
+  const existingToken = getCookie("XSRF-TOKEN");
+
+  if (existingToken) {
+    return existingToken;
+  }
+
+  return initializeCsrfToken();
+}
+
 export async function apiFetch(path, init = {}) {
   if (typeof path !== "string" || !path.startsWith("/")) {
     throw new ApiError(
@@ -108,6 +174,7 @@ export async function apiFetch(path, init = {}) {
     );
   }
 
+  const method = (init.method || "GET").toUpperCase();
   const headers = new Headers(init.headers);
 
   headers.set("Accept", "application/json");
@@ -119,11 +186,21 @@ export async function apiFetch(path, init = {}) {
     headers.set("Content-Type", "application/json");
   }
 
+  const safeMethods = ["GET", "HEAD", "OPTIONS"];
+
   try {
+    // Obtain a CSRF token before state-changing requests.
+    if (!safeMethods.includes(method) &&
+        !headers.has("X-XSRF-TOKEN")) {
+      const csrfToken = await getCsrfToken();
+      headers.set("X-XSRF-TOKEN", csrfToken);
+    }
+
     const response = await fetch(
-      `/api/backend${path}`,
+      `${API_BASE}${path}`,
       {
         ...init,
+        method,
         headers,
         credentials: "same-origin",
         cache: "no-store",

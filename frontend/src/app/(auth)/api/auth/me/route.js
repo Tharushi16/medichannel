@@ -5,35 +5,41 @@ import { cookies } from "next/headers";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const NO_CACHE_HEADERS = {
+  "Cache-Control": "no-store, no-cache, must-revalidate, private",
+  Pragma: "no-cache",
+  Vary: "Cookie",
+};
+
 export async function GET() {
   const backendUrl = process.env.BACKEND_API_URL;
   const cookieName =
     process.env.AUTH_COOKIE_NAME || "medichannel_token";
-
-  const cookieStore = await cookies();
-  const token = cookieStore.get(cookieName)?.value;
 
   if (!backendUrl) {
     return NextResponse.json(
       { message: "Backend API URL is not configured" },
       {
         status: 500,
-        headers: { "Cache-Control": "no-store" },
-      }
-    );
-  }
-
-  if (!token) {
-    return NextResponse.json(
-      { message: "Authentication required" },
-      {
-        status: 401,
-        headers: { "Cache-Control": "no-store" },
+        headers: NO_CACHE_HEADERS,
       }
     );
   }
 
   try {
+    const cookieStore = await cookies();
+    const token = cookieStore.get(cookieName)?.value;
+
+    if (!token) {
+      return NextResponse.json(
+        { message: "Authentication required" },
+        {
+          status: 401,
+          headers: NO_CACHE_HEADERS,
+        }
+      );
+    }
+
     const baseUrl = backendUrl.replace(/\/+$/, "");
 
     const backendResponse = await fetch(
@@ -59,29 +65,34 @@ export async function GET() {
         },
         {
           status: backendResponse.status,
-          headers: { "Cache-Control": "no-store" },
+          headers: NO_CACHE_HEADERS,
         }
       );
     }
 
-    if (!data || !data.id || !data.role) {
+    if (
+      !data ||
+      typeof data !== "object" ||
+      !data.id ||
+      typeof data.role !== "string"
+    ) {
       return NextResponse.json(
         { message: "Invalid user response from backend" },
-        { status: 502 }
+        {
+          status: 502,
+          headers: NO_CACHE_HEADERS,
+        }
       );
     }
 
     return NextResponse.json(data, {
       status: 200,
-      headers: {
-        "Cache-Control": "no-store, private",
-      },
+      headers: NO_CACHE_HEADERS,
     });
-
   } catch (error) {
     console.error("Auth session check error:", error);
 
-    const isTimeout = error.name === "TimeoutError";
+    const isTimeout = error?.name === "TimeoutError";
 
     return NextResponse.json(
       {
@@ -91,7 +102,7 @@ export async function GET() {
       },
       {
         status: isTimeout ? 504 : 502,
-        headers: { "Cache-Control": "no-store" },
+        headers: NO_CACHE_HEADERS,
       }
     );
   }

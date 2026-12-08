@@ -1,387 +1,731 @@
-/* Page & Dot Background */
-.session-page-bg {
-  background-color: #07191c;
-  background-image: radial-gradient(rgba(45, 212, 191, 0.16) 1px, transparent 1px);
-  background-size: 24px 24px;
-  color: #ffffff;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-}
 
-.session-center-screen {
+/* =========================================
+   MEDICHANNEL - SESSION MODE PAGE
+========================================= */
+
+.session-mode-page {
+  width: 100%;
+  max-width: 1250px;
   min-height: 100vh;
-  display: flex;
-  flex-direction: column;
+  margin: 0 auto;
+  padding: 30px;
+  box-sizing: border-box;
+  background: #f8fafc;
+  color: #1e293b;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.session-mode-page * {
+  box-sizing: border-box;
+}
+
+/* =========================================
+   PAGE HEADER
+========================================= */
+
+.session-page-header {
+  margin-bottom: 28px;
+}
+
+.session-step-label {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  padding: 24px;
-  text-align: center;
-  box-sizing: border-box;
-}
-
-.session-closed-card {
-  background-color: rgba(16, 39, 43, 0.95);
-  border: 1px solid rgba(20, 184, 166, 0.2);
-  border-radius: 24px;
-  padding: 24px;
-  max-width: 448px;
-  width: 100%;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-  box-sizing: border-box;
-}
-
-.session-closed-title {
-  font-size: 18px;
+  gap: 9px;
+  color: #0f766e;
+  font-size: 12px;
   font-weight: 800;
-  color: #ffffff;
-  margin: 0;
+  letter-spacing: 1.2px;
 }
 
-.session-closed-sub {
-  font-size: 13px;
-  color: #cbd5e1;
-  margin: 12px 0 18px;
-}
-
-.session-closed-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px;
-}
-
-/* Modal Backdrop & Dialog */
-.session-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  background-color: rgba(7, 25, 28, 0.9);
+.session-step-number {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
-  overflow-y: auto;
-  box-sizing: border-box;
+  width: 29px;
+  height: 29px;
+  border-radius: 9px;
+  background: #ccfbf1;
+  color: #0f766e;
+  font-size: 12px;
 }
 
-.session-dialog {
-  width: 100%;
-  max-width: 576px;
-  background-color: rgba(16, 39, 43, 0.95);
-  color: #ffffff;
-  border-radius: 24px;
-  border: 1px solid rgba(20, 184, 166, 0.2);
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.55);
-  overflow: hidden;
-  margin: auto;
-}
-
-/* Header & Progress */
-.session-header {
-  background-color: #08191e;
-  color: #ffffff;
-  padding: 20px 24px 16px;
-  border-bottom: 1px solid rgba(20, 184, 166, 0.15);
-}
-
-.session-header-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.session-eyebrow {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: #2dd4bf;
-  margin: 0;
-}
-
-.session-title {
-  font-size: 20px;
+.session-page-header h1 {
+  margin: 14px 0 8px;
+  color: #0f172a;
+  font-size: 30px;
   font-weight: 800;
-  color: #ffffff;
-  margin: 4px 0 0;
   line-height: 1.3;
 }
 
-@media (min-width: 640px) {
-  .session-title {
-    font-size: 24px;
-  }
-}
-
-.session-close-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  background-color: rgba(30, 41, 59, 0.9);
-  border: 1px solid rgba(51, 65, 85, 0.8);
-  color: #cbd5e1;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.session-close-btn:hover {
-  background-color: #334155;
-  color: #ffffff;
-}
-
-.session-progress-track {
-  margin-top: 16px;
-  height: 4px;
-  width: 100%;
-  background-color: #1e293b;
-  border-radius: 9999px;
-  overflow: hidden;
-}
-
-.session-progress-fill {
-  height: 100%;
-  background-color: #0d9488;
-  transition: width 0.3s ease;
-}
-
-/* Modal Body */
-.session-body {
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-
-.doctor-summary-box {
-  border-radius: 16px;
-  border: 1px solid rgba(20, 184, 166, 0.2);
-  background-color: rgba(7, 25, 28, 0.75);
-  padding: 16px 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.doctor-spec-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: #5eead4;
+.session-page-header > p {
   margin: 0;
-}
-
-.doctor-name-label {
-  font-size: 16px;
-  font-weight: 800;
-  color: #ffffff;
-  margin: 2px 0 0;
-}
-
-.doctor-fee-label {
+  color: #64748b;
   font-size: 15px;
-  font-weight: 800;
-  color: #ffffff;
-  margin: 0;
+  line-height: 1.6;
 }
 
-.session-section-label {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #5eead4;
-  margin: 0 0 10px;
-}
+/* =========================================
+   PROGRESS
+========================================= */
 
-/* Session List */
-.session-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.session-option-btn {
-  width: 100%;
-  text-align: left;
-  border-radius: 16px;
-  border: 1px solid rgba(20, 184, 166, 0.2);
-  background-color: rgba(7, 25, 28, 0.65);
-  padding: 16px 20px;
-  cursor: pointer;
+.session-progress {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  color: #ffffff;
+  gap: 12px;
+  margin-top: 27px;
+  max-width: 650px;
 }
 
-.session-option-btn:hover {
-  border-color: rgba(20, 184, 166, 0.4);
-}
-
-.session-option-btn.selected {
-  border-color: #2dd4bf;
-  background-color: #07191c;
-  box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.3);
-}
-
-.session-date-text {
-  font-size: 14px;
-  font-weight: 800;
-  color: #ffffff;
-  margin: 0;
-}
-
-.session-meta-text {
-  font-size: 12px;
-  color: #cbd5e1;
-  margin: 4px 0 0;
-}
-
-.slots-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 12px;
-  border-radius: 9999px;
-  font-size: 12px;
-  font-weight: 700;
-  background-color: rgba(6, 78, 59, 0.8);
-  color: #6ee7b7;
-  border: 1px solid rgba(16, 185, 129, 0.3);
-  flex-shrink: 0;
-}
-
-/* Mode Grid */
-.mode-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 14px;
-}
-
-@media (min-width: 640px) {
-  .mode-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-.mode-card-btn {
-  text-align: left;
-  border-radius: 16px;
-  border: 1px solid rgba(20, 184, 166, 0.2);
-  background-color: rgba(7, 25, 28, 0.65);
-  padding: 16px;
-  cursor: pointer;
-  color: #ffffff;
-}
-
-.mode-card-btn:hover {
-  border-color: rgba(20, 184, 166, 0.4);
-}
-
-.mode-card-btn.selected {
-  border-color: #2dd4bf;
-  background-color: #07191c;
-  box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.3);
-}
-
-.mode-top-row {
+.session-progress-step {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  align-items: center;
   gap: 8px;
-}
-
-.mode-icon-box {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.mode-icon-box.physical {
-  background-color: rgba(4, 47, 46, 0.8);
-  border: 1px solid rgba(20, 184, 166, 0.3);
-  color: #5eead4;
-}
-
-.mode-icon-box.online {
-  background-color: rgba(8, 47, 73, 0.8);
-  border: 1px solid rgba(14, 165, 233, 0.3);
-  color: #7dd3fc;
-}
-
-.mode-check-circle {
-  width: 20px;
-  height: 20px;
-  border-radius: 9999px;
-  border: 1px solid #2dd4bf;
-  color: #5eead4;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.mode-name {
+  flex-shrink: 0;
+  color: #94a3b8;
   font-size: 12px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #ffffff;
-  margin: 10px 0 0;
-}
-
-.mode-desc {
-  font-size: 12px;
-  color: #cbd5e1;
-  margin: 2px 0 0;
-}
-
-/* Footer Action Bar */
-.session-footer {
-  padding-top: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.session-back-btn {
-  font-size: 13px;
   font-weight: 600;
-  color: #cbd5e1;
-  background: none;
-  border: none;
-  display: inline-flex;
+}
+
+.session-progress-step > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 27px;
+  height: 27px;
+  border: 1px solid #cbd5e1;
+  border-radius: 50%;
+  background: #fff;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.session-progress-step.completed {
+  color: #047857;
+}
+
+.session-progress-step.completed > span {
+  border-color: #a7f3d0;
+  background: #d1fae5;
+  color: #047857;
+}
+
+.session-progress-step.current {
+  color: #0f766e;
+  font-weight: 800;
+}
+
+.session-progress-step.current > span {
+  border-color: #0f766e;
+  background: #0f766e;
+  color: #fff;
+}
+
+.session-progress-line {
+  flex: 1;
+  min-width: 20px;
+  height: 2px;
+  background: #e2e8f0;
+}
+
+.session-progress-line.active {
+  background: #0d9488;
+}
+
+/* =========================================
+   MAIN LAYOUT
+========================================= */
+
+.session-mode-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  align-items: start;
+  gap: 22px;
+}
+
+/* =========================================
+   CARDS
+========================================= */
+
+.session-information-card,
+.session-form-card {
+  min-width: 0;
+  padding: 25px;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, .045);
+}
+
+.session-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 23px;
+}
+
+.session-heading-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 45px;
+  height: 45px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: #ccfbf1;
+  color: #0f766e;
+}
+
+.session-card-heading h2 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 18px;
+  font-weight: 750;
+}
+
+.session-card-heading p {
+  margin: 5px 0 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* =========================================
+   DOCTOR PROFILE
+========================================= */
+
+.session-doctor-profile {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 18px;
+  border: 1px solid #ccfbf1;
+  border-radius: 14px;
+  background: #f0fdfa;
+}
+
+.session-doctor-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 62px;
+  height: 62px;
+  flex-shrink: 0;
+  border-radius: 16px;
+  background: #ccfbf1;
+  color: #0f766e;
+}
+
+.session-doctor-details {
+  min-width: 0;
+}
+
+.session-doctor-speciality {
+  display: block;
+  margin-bottom: 5px;
+  color: #0f766e;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .5px;
+  text-transform: uppercase;
+}
+
+.session-doctor-details h3 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 18px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.session-doctor-role {
+  display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 4px;
-  cursor: pointer;
+  margin-top: 7px;
+  color: #64748b;
+  font-size: 12px;
 }
 
-.session-back-btn:hover {
-  color: #ffffff;
+/* =========================================
+   SESSION INFORMATION
+========================================= */
+
+.session-information-divider {
+  height: 1px;
+  margin: 22px 0;
+  background: #e2e8f0;
 }
 
-.session-continue-btn {
-  background-color: #0d9488;
-  color: #ffffff;
+.session-detail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 19px;
+}
+
+.session-information-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+}
+
+.session-detail-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 39px;
+  height: 39px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  background: #f1f5f9;
+  color: #0f766e;
+}
+
+.session-information-item > div:last-child {
+  min-width: 0;
+}
+
+.session-detail-label {
+  display: block;
+  margin-bottom: 5px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.session-information-item strong {
+  display: block;
+  color: #1e293b;
   font-size: 13px;
-  font-weight: 600;
-  padding: 12px 20px;
+  font-weight: 700;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.session-information-item .session-status-text {
+  color: #047857;
+}
+
+/* =========================================
+   CONSULTATION FEE
+========================================= */
+
+.session-fee-box {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 17px;
+  margin-top: 25px;
+  border: 1px solid #bfdbfe;
+  border-radius: 13px;
+  background: #eff6ff;
+}
+
+.session-fee-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 43px;
+  height: 43px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.session-fee-box > div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.session-fee-box span {
+  color: #475569;
+  font-size: 12px;
+}
+
+.session-fee-box strong {
+  color: #0f172a;
+  font-size: 21px;
+  font-weight: 800;
+}
+
+/* =========================================
+   FORM
+========================================= */
+
+.session-form-field {
+  margin-top: 5px;
+}
+
+.session-form-field label {
+  display: block;
+  margin-bottom: 8px;
+  color: #1e293b;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.required-mark {
+  margin-left: 4px;
+  color: #e11d48;
+}
+
+.session-field-description {
+  margin: 0 0 13px;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.session-reason-input {
+  display: block;
+  width: 100%;
+  min-height: 190px;
+  padding: 14px;
+  border: 1px solid #cbd5e1;
   border-radius: 12px;
-  border: none;
+  outline: none;
+  resize: vertical;
+  background: #fff;
+  color: #1e293b;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.7;
+  transition: .2s ease;
+}
+
+.session-reason-input::placeholder {
+  color: #94a3b8;
+}
+
+.session-reason-input:focus {
+  border-color: #0d9488;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, .12);
+}
+
+.session-reason-input:disabled {
+  background: #f8fafc;
+  cursor: not-allowed;
+}
+
+.session-character-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 9px;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+/* =========================================
+   FORM ERROR
+========================================= */
+
+.session-form-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px;
+  margin-top: 17px;
+  border: 1px solid #fecdd3;
+  border-radius: 11px;
+  background: #fff1f2;
+  color: #be123c;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.session-form-error svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* =========================================
+   INFORMATION NOTE
+========================================= */
+
+.session-form-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px;
+  margin-top: 20px;
+  border-radius: 11px;
+  background: #f0fdfa;
+  color: #0f766e;
+}
+
+.session-form-note svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.session-form-note p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* =========================================
+   FORM ACTIONS
+========================================= */
+
+.session-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 22px;
+  margin-top: 22px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.session-back-button,
+.session-confirm-button,
+.session-primary-button {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: 9px;
+  min-height: 45px;
+  padding: 12px 17px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
   cursor: pointer;
+  transition: .2s ease;
 }
 
-.session-continue-btn:hover {
-  background-color: #14b8a6;
+.session-back-button {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #475569;
+}
+
+.session-back-button:hover:not(:disabled) {
+  border-color: #94a3b8;
+  background: #f8fafc;
+}
+
+.session-confirm-button,
+.session-primary-button {
+  border: none;
+  background: #0f766e;
+  color: #fff;
+}
+
+.session-confirm-button:hover:not(:disabled),
+.session-primary-button:hover {
+  background: #115e59;
+  box-shadow: 0 4px 12px rgba(15, 118, 110, .18);
+}
+
+.session-confirm-button:disabled,
+.session-back-button:disabled {
+  background: #e2e8f0;
+  color: #94a3b8;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.session-button-spinner,
+.session-loading-icon {
+  animation: session-spin 1s linear infinite;
+}
+
+@keyframes session-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* =========================================
+   SECURITY NOTE
+========================================= */
+
+.session-security-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 23px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.session-security-note svg {
+  color: #0f766e;
+}
+
+/* =========================================
+   LOADING STATE
+========================================= */
+
+.session-loading-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  max-width: 500px;
+  min-height: 280px;
+  padding: 35px;
+  margin: 80px auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  background: #fff;
+  text-align: center;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, .045);
+}
+
+.session-loading-icon {
+  color: #0f766e;
+}
+
+.session-loading-card h2 {
+  margin: 18px 0 7px;
+  color: #0f172a;
+  font-size: 19px;
+  font-weight: 750;
+}
+
+.session-loading-card p {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* =========================================
+   UNAVAILABLE STATE
+========================================= */
+
+.session-unavailable-card {
+  max-width: 500px;
+  padding: 35px;
+  margin: 80px auto;
+  border: 1px solid #fecdd3;
+  border-radius: 18px;
+  background: #fff;
+  text-align: center;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, .045);
+}
+
+.session-unavailable-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 62px;
+  height: 62px;
+  margin: 0 auto 18px;
+  border-radius: 16px;
+  background: #fff1f2;
+  color: #e11d48;
+}
+
+.session-unavailable-card h1 {
+  margin: 0 0 10px;
+  color: #0f172a;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.session-unavailable-card p {
+  margin: 0 0 22px;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.session-primary-button {
+  margin: 0 auto;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 950px) {
+  .session-mode-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .session-information-card,
+  .session-form-card {
+    padding: 22px;
+  }
+}
+
+@media (max-width: 600px) {
+  .session-mode-page {
+    padding: 18px 14px;
+  }
+
+  .session-page-header h1 {
+    font-size: 25px;
+  }
+
+  .session-page-header > p {
+    font-size: 13px;
+  }
+
+  .session-progress {
+    gap: 6px;
+    justify-content: space-between;
+  }
+
+  .session-progress-step {
+    gap: 5px;
+    font-size: 10px;
+  }
+
+  .session-progress-step > span {
+    width: 24px;
+    height: 24px;
+  }
+
+  .session-progress-line {
+    min-width: 8px;
+  }
+
+  .session-information-card,
+  .session-form-card {
+    padding: 18px;
+    border-radius: 15px;
+  }
+
+  .session-doctor-profile {
+    padding: 14px;
+  }
+
+  .session-doctor-avatar {
+    width: 52px;
+    height: 52px;
+  }
+
+  .session-doctor-details h3 {
+    font-size: 16px;
+  }
+
+  .session-form-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .session-back-button,
+  .session-confirm-button {
+    width: 100%;
+  }
+
+  .session-security-note {
+    align-items: flex-start;
+    text-align: center;
+    line-height: 1.5;
+  }
+
+  .session-loading-card,
+  .session-unavailable-card {
+    padding: 25px 18px;
+    margin: 45px auto;
+  }
 }

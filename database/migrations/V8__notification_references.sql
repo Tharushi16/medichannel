@@ -1,3 +1,5 @@
+BEGIN;
+
 -- Link operational notifications to the appointment or consultation that
 -- requires action. This lets payment and dispensing workflows clear only the
 -- notification that was completed, instead of clearing unrelated alerts.
@@ -25,3 +27,5 @@ WHERE n.notification_type = 'PAYMENT_REVIEW'
 
 CREATE INDEX IF NOT EXISTS idx_notifications_reference
     ON notifications(notification_type, reference_type, reference_id, is_read);
+
+COMMIT;

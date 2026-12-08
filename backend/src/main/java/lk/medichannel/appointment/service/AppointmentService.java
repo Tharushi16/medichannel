@@ -167,8 +167,7 @@ public class AppointmentService {
 
         if (alreadyBooked) {
             throw new DuplicateResourceException(
-                    "This patient already has an active appointment "
-                            + "for this session"
+                    "You have already booked this appointment."
             );
         }
 

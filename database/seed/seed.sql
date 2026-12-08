@@ -4,7 +4,7 @@
 -- clearly marked demo placeholders and are NOT decryptable.
 -- Replace them through the application's CryptoService before
 -- using these rows for an authenticated demo.
--- Demo password for seeded rows: DemoOnly!2026 (BCrypt below).
+-- Demo password for seeded rows: DemoOnly!2026 (bcrypt hash below).
 -- =============================================================
 
 BEGIN;
@@ -50,7 +50,7 @@ INSERT INTO sessions (id,doctor_id,room_id,session_date,start_time,end_time,sess
                       max_patients,minutes_per_patient,delay_minutes,consultation_fee,status,
                       next_appointment_number,now_serving_number)
 VALUES
-    (1,1,1,CURRENT_DATE,'08:00','17:00','PHYSICAL',20,15,0,2500.00,'IN_PROGRESS',5,2),
+    (1,1,1,CURRENT_DATE,'08:00','17:00','PHYSICAL',20,15,0,2500.00,'IN_PROGRESS',4,2),
     (2,2,NULL,CURRENT_DATE - 1,'08:00','17:00','ONLINE',20,15,10,3000.00,'COMPLETED',3,2),
     (3,1,2,CURRENT_DATE + 2,'09:00','12:00','PHYSICAL',10,15,0,2500.00,'SCHEDULED',2,0);
 

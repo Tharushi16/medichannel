@@ -4,15 +4,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Search,
-  CalendarDays,
-  Stethoscope,
-  Video,
-  Hospital,
-  ArrowLeft,
-  SlidersHorizontal,
-  RefreshCw,
   AlertCircle,
+  ArrowLeft,
+  CalendarDays,
+  Hospital,
+  Search,
+  Video,
+  X,
 } from "lucide-react";
 
 import { apiFetch, userApiError } from "../../../../../../lib/api";
@@ -21,15 +19,110 @@ import { readableStatus } from "../../../../../../lib/patient";
 import "./book_appointment.css";
 
 const ACTIVE_SESSION_STATUSES = ["SCHEDULED", "OPEN", "IN_PROGRESS"];
-
 const LOW_SLOT_THRESHOLD = 3;
+const CAPACITY_TICKS = 10;
+const DEFAULT_TIME_ZONE = "Asia/Colombo";
+const LOCALE = "en-LK";
+const MAX_DAY_CHIPS = 14;
 
-/* ---------- Helpers ---------- */
+/* ---------- Date and time helpers ---------- */
+
+/* Get the current date and time in Sri Lankan time. */
+function getCurrentDateTime(timeZone = DEFAULT_TIME_ZONE) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+
+  const values = {};
+
+  parts.forEach((part) => {
+    if (part.type !== "literal") {
+      values[part.type] = part.value;
+    }
+  });
+
+  return {
+    date: `${values.year}-${values.month}-${values.day}`,
+    minutes: Number(values.hour) * 60 + Number(values.minute),
+  };
+}
+
+/* Convert a session time into minutes after midnight. */
+function getTimeInMinutes(value) {
+  if (!value) return null;
+
+  const match = String(value)
+    .trim()
+    .match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+
+  if (!match) return null;
+
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+
+  if (
+    hours < 0 ||
+    hours > 23 ||
+    minutes < 0 ||
+    minutes > 59
+  ) {
+    return null;
+  }
+
+  return hours * 60 + minutes;
+}
+
+/* Check whether a session is still in the future. */
+function isUpcomingSession(session, currentDateTime) {
+  if (!session.sessionDate) return false;
+
+  const sessionDate = String(session.sessionDate).slice(0, 10);
+
+  // Hide sessions without a valid date.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(sessionDate)) {
+    return false;
+  }
+
+  // Hide all previous dates.
+  if (sessionDate < currentDateTime.date) {
+    return false;
+  }
+
+  // Keep all sessions scheduled for future dates.
+  if (sessionDate > currentDateTime.date) {
+    return true;
+  }
+
+  // For today's sessions, only show sessions that have not started.
+  const startTime = getTimeInMinutes(
+    session.startTime ?? session.startAt
+  );
+
+  if (startTime === null) {
+    return false;
+  }
+
+  return startTime > currentDateTime.minutes;
+}
+
+/* ---------- Capacity helpers ---------- */
+
+function plural(count, word) {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
+}
 
 function getRemainingSlots(session) {
   const capacity = Number(session.maxPatients);
 
-  if (!Number.isFinite(capacity) || capacity <= 0) return null;
+  if (!Number.isFinite(capacity) || capacity <= 0) {
+    return null;
+  }
 
   const bookedCount =
     session.bookedCount ??
@@ -38,14 +131,23 @@ function getRemainingSlots(session) {
     session.currentBookings;
 
   if (bookedCount !== undefined && bookedCount !== null) {
-    return Math.max(0, capacity - Number(bookedCount));
+    const booked = Number(bookedCount);
+
+    if (!Number.isFinite(booked)) {
+      return null;
+    }
+
+    return Math.max(0, capacity - booked);
   }
 
   if (session.nextAppointmentNumber != null) {
-    return Math.max(
-      0,
-      capacity - (Number(session.nextAppointmentNumber) - 1)
-    );
+    const nextNumber = Number(session.nextAppointmentNumber);
+
+    if (!Number.isFinite(nextNumber)) {
+      return null;
+    }
+
+    return Math.max(0, capacity - (nextNumber - 1));
   }
 
   return null;
@@ -58,51 +160,56 @@ function getCapacityInfo(session) {
   if (remaining === null) {
     return {
       level: "unknown",
-      percent: 0,
+      filledTicks: 0,
       text: "Availability not confirmed",
     };
   }
 
-  const percent = Math.min(
-    100,
-    Math.round(((capacity - remaining) / capacity) * 100)
-  );
-
   if (remaining === 0) {
-    return { level: "full", percent, text: "Fully booked" };
+    return {
+      level: "full",
+      filledTicks: CAPACITY_TICKS,
+      text: "Fully booked",
+    };
   }
+
+  const filledTicks = Math.round(
+    ((capacity - remaining) / capacity) * CAPACITY_TICKS
+  );
 
   if (remaining <= LOW_SLOT_THRESHOLD) {
     return {
       level: "low",
-      percent,
-      text: `Only ${remaining} left`,
+      filledTicks,
+      text: `Only ${remaining} ${
+        remaining === 1 ? "place" : "places"
+      } left`,
     };
   }
 
   return {
     level: "ok",
-    percent,
-    text: `${remaining} slots open`,
+    filledTicks,
+    text: `${remaining} places open`,
   };
 }
+
+/* ---------- Display helpers ---------- */
 
 function formatFee(session, doctor) {
   const fee = session.consultationFee ?? doctor?.consultationFee ?? 0;
 
-  return Number(fee).toLocaleString("en-LK", {
+  return Number(fee).toLocaleString(LOCALE, {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   });
 }
 
-/* Format a time without displaying its date. */
 function formatTimeValue(value, timeZone) {
   if (!value) return "";
 
   const timeString = String(value).trim();
 
-  // Handles database TIME values such as 02:30:00.
   const timeMatch = timeString.match(
     /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/
   );
@@ -110,27 +217,26 @@ function formatTimeValue(value, timeZone) {
   if (timeMatch) {
     const hours = Number(timeMatch[1]);
     const minutes = timeMatch[2];
-
     const period = hours >= 12 ? "PM" : "AM";
     const hour12 = hours % 12 || 12;
 
     return `${String(hour12).padStart(2, "0")}:${minutes} ${period}`;
   }
 
-  // Handles full date-time values as a fallback.
   const parsedDate = new Date(value);
 
-  if (Number.isNaN(parsedDate.getTime())) return "";
+  if (Number.isNaN(parsedDate.getTime())) {
+    return "";
+  }
 
-  return parsedDate.toLocaleTimeString("en-LK", {
-    timeZone: timeZone || "Asia/Colombo",
+  return parsedDate.toLocaleTimeString(LOCALE, {
+    timeZone: timeZone || DEFAULT_TIME_ZONE,
     hour: "2-digit",
     minute: "2-digit",
     hour12: true,
   });
 }
 
-/* Display only the session start and end times. */
 function formatSessionTime(session, timeZone) {
   const start = formatTimeValue(
     session.startTime ?? session.startAt,
@@ -150,17 +256,20 @@ function formatSessionTime(session, timeZone) {
 }
 
 function formatGroupDate(value) {
-  if (!value || value === "Unscheduled") return "Date not set";
+  if (!value || value === "Unscheduled") {
+    return "Date not set";
+  }
 
   const date = new Date(`${value}T00:00:00`);
 
-  if (Number.isNaN(date.getTime())) return value;
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
 
-  return date.toLocaleDateString("en-LK", {
+  return date.toLocaleDateString(LOCALE, {
     weekday: "long",
     day: "numeric",
     month: "long",
-    year: "numeric",
   });
 }
 
@@ -168,86 +277,108 @@ function getChipParts(value) {
   const date = new Date(`${value}T00:00:00`);
 
   return {
-    weekday: date.toLocaleDateString("en-LK", {
+    weekday: date.toLocaleDateString(LOCALE, {
       weekday: "short",
     }),
-    month: date.toLocaleDateString("en-LK", {
+    month: date.toLocaleDateString(LOCALE, {
       month: "short",
     }),
-    day: date.toLocaleDateString("en-LK", {
+    day: date.toLocaleDateString(LOCALE, {
       day: "numeric",
     }),
   };
 }
 
-function plural(count, word) {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
-}
+function getInitials(name) {
+  const initials = String(name || "")
+    .replace(/^dr\.?\s+/i, "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0].toUpperCase())
+    .join("");
 
-function SessionTypeIcon({ type }) {
-  return type === "ONLINE" ? (
-    <Video size={16} />
-  ) : (
-    <Hospital size={16} />
-  );
+  return initials || "Dr";
 }
 
 /* ---------- Session row ---------- */
 
+function CapacityTicks({ filledTicks, label }) {
+  return (
+    <div className="bk-ticks" role="img" aria-label={label}>
+      {Array.from({ length: CAPACITY_TICKS }, (_, index) => (
+        <span
+          key={index}
+          className="bk-tick"
+          data-on={index < filledTicks ? "true" : "false"}
+        />
+      ))}
+    </div>
+  );
+}
+
 function SessionRow({ session, timeZone, onSelect }) {
-  const { level, percent, text } = getCapacityInfo(session);
-  const full = level === "full";
+  const info = getCapacityInfo(session);
+  const isOnline = session.sessionType === "ONLINE";
+  const doctorName = session.doctor.fullName || "Doctor";
 
   return (
-    <li className="slot-row">
-      <p className="slot-time">
+    <li className="bk-row">
+      <p className="bk-time">
         {formatSessionTime(session, timeZone)}
       </p>
 
-      <div className="slot-doctor">
-        <h4>{session.doctor.fullName || "Doctor"}</h4>
-        <p>
-          {session.doctor.specialisationName || "Medical specialist"}
-        </p>
+      <div className="bk-doctor">
+        <span className="bk-avatar" aria-hidden="true">
+          {getInitials(doctorName)}
+        </span>
+
+        <div>
+          <h4 className="bk-doctor-name">
+            {doctorName}
+          </h4>
+
+          <p className="bk-doctor-spec">
+            {session.doctor.specialisationName || "Medical specialist"}
+          </p>
+
+          <div className="bk-facts">
+            <span className="bk-fact">
+              {isOnline ? (
+                <Video size={14} aria-hidden="true" />
+              ) : (
+                <Hospital size={14} aria-hidden="true" />
+              )}
+
+              {readableStatus(session.sessionType)}
+            </span>
+
+            <span className="bk-fact bk-fact-fee">
+              LKR {formatFee(session, session.doctor)}
+            </span>
+          </div>
+        </div>
       </div>
 
-      <p className="slot-type">
-        <SessionTypeIcon type={session.sessionType} />
-        {readableStatus(session.sessionType)}
-      </p>
-
-      <div className="slot-capacity">
-        {level !== "unknown" && (
-          <div
-            className="capacity-meter"
-            data-level={level}
-            role="meter"
-            aria-label="Slots filled"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percent}
-          >
-            <span style={{ width: `${percent}%` }} />
-          </div>
+      <div className="bk-avail" data-level={info.level}>
+        {info.level !== "unknown" && (
+          <CapacityTicks
+            filledTicks={info.filledTicks}
+            label={info.text}
+          />
         )}
 
-        <span className="capacity-text" data-level={level}>
-          {text}
+        <span className="bk-avail-text">
+          {info.text}
         </span>
       </div>
 
-      <p className="slot-fee">
-        <span className="fee-currency">LKR</span>{" "}
-        {formatFee(session, session.doctor)}
-      </p>
-
       <button
         type="button"
-        className="slot-action"
-        disabled={full}
+        className="bk-btn"
         onClick={() => onSelect(session.id)}
       >
-        {full ? "Fully booked" : "Book this session"}
+        Book session
       </button>
     </li>
   );
@@ -267,11 +398,18 @@ export default function BookAppointmentPage() {
   const [sessionType, setSessionType] = useState("");
   const [doctorFilter, setDoctorFilter] = useState("");
 
-  const [timeZone, setTimeZone] = useState("Asia/Colombo");
+  const [timeZone, setTimeZone] = useState(DEFAULT_TIME_ZONE);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  /* Load doctors, sessions and patient information. */
+  /* Current hospital date and time.
+     Recalculated when the component renders. */
+  const currentDateTime = useMemo(
+    () => getCurrentDateTime(DEFAULT_TIME_ZONE),
+    []
+  );
+
+  /* Load doctors, sessions and patient details. */
   useEffect(() => {
     let active = true;
 
@@ -288,13 +426,23 @@ export default function BookAppointmentPage() {
 
         if (!active) return;
 
-        setDoctors(Array.isArray(doctorData) ? doctorData : []);
-        setSessions(Array.isArray(sessionData) ? sessionData : []);
+        setDoctors(
+          Array.isArray(doctorData) ? doctorData : []
+        );
 
-        setTimeZone(patient?.timeZone || "Asia/Colombo");
+        setSessions(
+          Array.isArray(sessionData) ? sessionData : []
+        );
+
+        setTimeZone(
+          patient?.timeZone || DEFAULT_TIME_ZONE
+        );
 
         const params = new URLSearchParams(window.location.search);
-        setDoctorFilter(params.get("doctorId") || "");
+
+        setDoctorFilter(
+          params.get("doctorId") || ""
+        );
       } catch (requestError) {
         if (active) {
           setError(
@@ -305,7 +453,9 @@ export default function BookAppointmentPage() {
           );
         }
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }
 
@@ -316,12 +466,15 @@ export default function BookAppointmentPage() {
     };
   }, []);
 
-  /* Get unique specialisations. */
+  /* Unique specialisations. */
   const specialisations = useMemo(() => {
     const unique = new Map();
 
     doctors.forEach((doctor) => {
-      if (doctor.specialisationId && doctor.specialisationName) {
+      if (
+        doctor.specialisationId &&
+        doctor.specialisationName
+      ) {
         unique.set(
           doctor.specialisationId,
           doctor.specialisationName
@@ -329,34 +482,51 @@ export default function BookAppointmentPage() {
       }
     });
 
-    return Array.from(unique.entries()).map(([id, name]) => ({
-      id,
-      name,
-    }));
+    return Array.from(unique.entries()).map(
+      ([id, name]) => ({ id, name })
+    );
   }, [doctors]);
 
-  /* Create doctor lookup. */
+  /* Doctor lookup by ID. */
   const doctorById = useMemo(
-    () => new Map(doctors.map((doctor) => [doctor.id, doctor])),
+    () =>
+      new Map(
+        doctors.map((doctor) => [
+          String(doctor.id),
+          doctor,
+        ])
+      ),
     [doctors]
   );
 
-  /* Join active sessions with doctors. */
+  /* Upcoming sessions only.
+     Hide previous dates and sessions that have already started.
+     Also hide fully booked sessions. */
   const activeSessions = useMemo(
     () =>
       sessions
         .filter((session) =>
           ACTIVE_SESSION_STATUSES.includes(session.status)
         )
+        .filter((session) =>
+          isUpcomingSession(session, currentDateTime)
+        )
         .map((session) => ({
           ...session,
-          doctor: doctorById.get(session.doctorId),
+          doctor: doctorById.get(String(session.doctorId)),
         }))
-        .filter((session) => session.doctor),
-    [sessions, doctorById]
+        .filter((session) => session.doctor)
+        .filter((session) => {
+          const remaining = getRemainingSlots(session);
+
+          // Keep unknown availability visible.
+          // Hide sessions with no remaining places.
+          return remaining === null || remaining > 0;
+        }),
+    [sessions, doctorById, currentDateTime]
   );
 
-  /* Apply filters except the selected date. */
+  /* Search and other filters. */
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
 
@@ -385,12 +555,13 @@ export default function BookAppointmentPage() {
       }
 
       if (query) {
-        const searchable =
-          `${doctor.fullName || ""} ${
-            doctor.specialisationName || ""
-          }`.toLowerCase();
+        const searchable = `${doctor.fullName || ""} ${
+          doctor.specialisationName || ""
+        }`.toLowerCase();
 
-        if (!searchable.includes(query)) return false;
+        if (!searchable.includes(query)) {
+          return false;
+        }
       }
 
       return true;
@@ -403,7 +574,7 @@ export default function BookAppointmentPage() {
     search,
   ]);
 
-  /* Calculate session counts for each day. */
+  /* Day counts for upcoming sessions only. */
   const dayCounts = useMemo(() => {
     const counts = new Map();
 
@@ -418,10 +589,13 @@ export default function BookAppointmentPage() {
 
     return Array.from(counts.entries())
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([day, count]) => ({ day, count }));
+      .map(([day, count]) => ({
+        day,
+        count,
+      }));
   }, [filtered]);
 
-  /* Apply date filter and sort by session start time. */
+  /* Apply date filter and sort by start time. */
   const available = useMemo(
     () =>
       filtered
@@ -429,17 +603,11 @@ export default function BookAppointmentPage() {
           (session) =>
             !date || session.sessionDate === date
         )
-        .sort((a, b) => {
-          const timeA = String(
-            a.startTime ?? a.startAt ?? ""
-          );
-
-          const timeB = String(
-            b.startTime ?? b.startAt ?? ""
-          );
-
-          return timeA.localeCompare(timeB);
-        }),
+        .sort((a, b) =>
+          String(a.startTime ?? a.startAt ?? "").localeCompare(
+            String(b.startTime ?? b.startAt ?? "")
+          )
+        ),
     [filtered, date]
   );
 
@@ -448,27 +616,35 @@ export default function BookAppointmentPage() {
     const groups = new Map();
 
     available.forEach((session) => {
-      const key = session.sessionDate || "Unscheduled";
+      const day = session.sessionDate;
 
-      if (!groups.has(key)) {
-        groups.set(key, []);
+      if (!groups.has(day)) {
+        groups.set(day, []);
       }
 
-      groups.get(key).push(session);
+      groups.get(day).push(session);
     });
 
-    return Array.from(groups.entries()).map(([day, items]) => ({
-      day,
-      sessions: items,
-    }));
+    return Array.from(groups.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([day, sessions]) => ({
+        day,
+        sessions,
+      }));
   }, [available]);
+
+  const focusedDoctorName = doctorFilter
+    ? doctors.find(
+        (doctor) => String(doctor.id) === doctorFilter
+      )?.fullName
+    : "";
 
   const hasFilters = Boolean(
     search ||
-      specialisation ||
-      date ||
-      sessionType ||
-      doctorFilter
+    specialisation ||
+    date ||
+    sessionType ||
+    doctorFilter
   );
 
   const onlineCount = available.filter(
@@ -477,7 +653,6 @@ export default function BookAppointmentPage() {
 
   const physicalCount = available.length - onlineCount;
 
-  /* Clear all filters. */
   function clearFilters() {
     setSearch("");
     setSpecialisation("");
@@ -486,137 +661,127 @@ export default function BookAppointmentPage() {
     setDoctorFilter("");
   }
 
-  /* Navigate to session booking. */
   function selectSession(sessionId) {
     router.push(
       `/patient/appointments/session_mode?sessionId=${sessionId}`
     );
   }
 
+  /* ---------- Render ---------- */
+
   return (
-    <main className="booking-page">
-      {/* Page header */}
-      <header className="booking-header">
-        <div>
-          <h1 className="booking-title">
-            Book an appointment
-          </h1>
+    <main className="bk">
+      <div className="bk-wrap">
+        <header className="bk-head">
+          <div>
+            <h1 className="bk-title">
+              Book an appointment
+            </h1>
 
-          <p className="booking-intro">
-            Pick a day, then choose a session with open slots.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          className="text-link-button"
-          onClick={() => router.push("/patient/dashboard")}
-        >
-          <ArrowLeft size={16} />
-          Back to dashboard
-        </button>
-      </header>
-
-      {/* Date selection */}
-      {!loading && dayCounts.length > 0 && (
-        <nav className="day-strip" aria-label="Choose a day">
-          <button
-            type="button"
-            className="day-chip day-chip-all"
-            aria-pressed={!date}
-            onClick={() => setDate("")}
-          >
-            <span className="chip-day-text">All days</span>
-            <span className="chip-count">
-              {plural(filtered.length, "session")}
-            </span>
-          </button>
-
-          {dayCounts.slice(0, 14).map(({ day, count }) => {
-            const parts = getChipParts(day);
-            const pressed = date === day;
-
-            return (
-              <button
-                key={day}
-                type="button"
-                className="day-chip"
-                aria-pressed={pressed}
-                onClick={() =>
-                  setDate(pressed ? "" : day)
-                }
-              >
-                <span className="chip-weekday">
-                  {parts.weekday}, {parts.month}
-                </span>
-
-                <span className="chip-day">
-                  {parts.day}
-                </span>
-
-                <span className="chip-count">
-                  {plural(count, "session")}
-                </span>
-              </button>
-            );
-          })}
-        </nav>
-      )}
-
-      <div className="booking-body">
-        {/* Filters */}
-        <aside className="filter-rail" aria-label="Filters">
-          <div className="filter-rail-head">
-            <h2>
-              <SlidersHorizontal size={16} />
-              Filters
-            </h2>
-
-            {hasFilters && (
-              <button
-                type="button"
-                className="text-link-button text-link-small"
-                onClick={clearFilters}
-              >
-                <RefreshCw size={14} />
-                Clear
-              </button>
-            )}
+            <p className="bk-lede">
+              Choose a day, then pick a session with open places.
+            </p>
           </div>
 
-          <div className="field">
-            <label htmlFor="doctor-search">
+          <button
+            type="button"
+            className="bk-back"
+            onClick={() => router.push("/patient/dashboard")}
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            Back to dashboard
+          </button>
+        </header>
+
+        {!loading && dayCounts.length > 0 && (
+          <nav className="bk-days" aria-label="Choose a day">
+            <button
+              type="button"
+              className="bk-day"
+              aria-pressed={!date}
+              onClick={() => setDate("")}
+            >
+              <span className="bk-day-all-label">
+                All days
+              </span>
+
+              <span className="bk-day-count">
+                {plural(filtered.length, "session")}
+              </span>
+            </button>
+
+            {dayCounts
+              .slice(0, MAX_DAY_CHIPS)
+              .map(({ day, count }) => {
+                const parts = getChipParts(day);
+                const pressed = date === day;
+
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    className="bk-day"
+                    aria-pressed={pressed}
+                    onClick={() =>
+                      setDate(pressed ? "" : day)
+                    }
+                  >
+                    <span className="bk-day-dow">
+                      {parts.weekday}, {parts.month}
+                    </span>
+
+                    <span className="bk-day-num">
+                      {parts.day}
+                    </span>
+
+                    <span className="bk-day-count">
+                      {plural(count, "session")}
+                    </span>
+                  </button>
+                );
+              })}
+          </nav>
+        )}
+
+        <section
+          className="bk-toolbar"
+          aria-label="Filter sessions"
+        >
+          <div className="bk-field bk-field--search">
+            <label htmlFor="bk-search">
               Doctor or specialisation
             </label>
 
-            <div className="search-field">
-              <Search size={16} />
+            <div className="bk-search">
+              <Search size={16} aria-hidden="true" />
 
               <input
-                id="doctor-search"
+                id="bk-search"
                 type="search"
                 value={search}
                 onChange={(event) =>
                   setSearch(event.target.value)
                 }
-                placeholder="Search by name"
+                placeholder="Doctor name or specialisation"
               />
             </div>
           </div>
 
-          <div className="field">
-            <label htmlFor="specialisation">
+          <div className="bk-field">
+            <label htmlFor="bk-specialisation">
               Specialisation
             </label>
 
             <select
-              id="specialisation"
+              id="bk-specialisation"
               value={specialisation}
               onChange={(event) =>
                 setSpecialisation(event.target.value)
               }
             >
-              <option value="">All specialisations</option>
+              <option value="">
+                All specialisations
+              </option>
 
               {specialisations.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -626,14 +791,15 @@ export default function BookAppointmentPage() {
             </select>
           </div>
 
-          <div className="field">
-            <label htmlFor="session-date">
+          <div className="bk-field">
+            <label htmlFor="bk-date">
               Specific date
             </label>
 
             <input
-              id="session-date"
+              id="bk-date"
               type="date"
+              min={currentDateTime.date}
               value={date}
               onChange={(event) =>
                 setDate(event.target.value)
@@ -641,129 +807,144 @@ export default function BookAppointmentPage() {
             />
           </div>
 
-          <div className="field">
-            <label htmlFor="session-type">
+          <div className="bk-field">
+            <label htmlFor="bk-type">
               Session type
             </label>
 
             <select
-              id="session-type"
+              id="bk-type"
               value={sessionType}
               onChange={(event) =>
                 setSessionType(event.target.value)
               }
             >
-              <option value="">All session types</option>
-              <option value="PHYSICAL">In person</option>
-              <option value="ONLINE">Online</option>
+              <option value="">
+                All session types
+              </option>
+
+              <option value="PHYSICAL">
+                In person
+              </option>
+
+              <option value="ONLINE">
+                Online
+              </option>
             </select>
           </div>
+        </section>
 
-          {doctorFilter && (
-            <div className="doctor-notice">
-              <Stethoscope size={16} />
+        <div className="bk-meta">
+          <div className="bk-meta-left">
+            {focusedDoctorName && (
+              <span className="bk-chip">
+                {focusedDoctorName}
 
-              <p>Showing sessions for one doctor.</p>
-
-              <button
-                type="button"
-                className="text-link-button text-link-small"
-                onClick={() => setDoctorFilter("")}
-              >
-                Show all doctors
-              </button>
-            </div>
-          )}
-        </aside>
-
-        {/* Results */}
-        <section className="results" aria-live="polite">
-          {error && (
-            <div className="booking-alert" role="alert">
-              <AlertCircle size={18} />
-              <p>{error}</p>
-            </div>
-          )}
-
-          <div className="results-head">
-            <h2>Available sessions</h2>
+                <button
+                  type="button"
+                  onClick={() => setDoctorFilter("")}
+                  aria-label={`Remove filter for ${focusedDoctorName}`}
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </span>
+            )}
 
             {!loading && (
-              <p className="results-summary">
-                {plural(available.length, "session")}
-                {" · "}
-                {onlineCount} online, {physicalCount} in person
+              <p className="bk-summary">
+                <strong>
+                  {plural(available.length, "session")}
+                </strong>
+
+                {`, ${onlineCount} online and ${physicalCount} in person`}
               </p>
             )}
           </div>
 
-          {loading ? (
-            <div
-              className="skeleton-list"
-              aria-label="Loading sessions"
+          {hasFilters && (
+            <button
+              type="button"
+              className="bk-clear"
+              onClick={clearFilters}
             >
-              <div className="skeleton-row" />
-              <div className="skeleton-row" />
-              <div className="skeleton-row" />
+              Clear all filters
+            </button>
+          )}
+        </div>
+
+        {error && (
+          <div className="bk-alert" role="alert">
+            <AlertCircle size={18} aria-hidden="true" />
+            <p>{error}</p>
+          </div>
+        )}
+
+        {loading ? (
+          <div
+            className="bk-skeleton"
+            role="status"
+            aria-label="Loading sessions"
+          >
+            <div className="bk-skel-row" />
+            <div className="bk-skel-row" />
+            <div className="bk-skel-row" />
+          </div>
+        ) : available.length === 0 ? (
+          <div className="bk-empty">
+            <div className="bk-empty-icon">
+              <CalendarDays size={26} aria-hidden="true" />
             </div>
-          ) : available.length === 0 ? (
-            <div className="empty-state">
-              <CalendarDays size={26} />
 
-              <h3>No sessions match these filters</h3>
+            <h3>No upcoming sessions available</h3>
 
-              <p>
-                Try another day, or clear the filters to see every
-                session.
-              </p>
+            <p>
+              There are no upcoming sessions matching your filters.
+              Please try another specialisation or session type.
+            </p>
 
-              {hasFilters && (
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={clearFilters}
+            {hasFilters && (
+              <button
+                type="button"
+                className="bk-btn"
+                onClick={clearFilters}
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+        ) : (
+          dayGroups.map((group) => (
+            <section
+              className="bk-group"
+              key={group.day}
+              aria-labelledby={`day-${group.day}`}
+            >
+              <div className="bk-group-head">
+                <h3
+                  className="bk-group-title"
+                  id={`day-${group.day}`}
                 >
-                  <RefreshCw size={15} />
-                  Clear filters
-                </button>
-              )}
-            </div>
-          ) : (
-            dayGroups.map((group) => (
-              <div className="day-group" key={group.day}>
-                <h3 className="day-group-title">
                   {formatGroupDate(group.day)}
-
-                  <span>
-                    {plural(group.sessions.length, "session")}
-                  </span>
                 </h3>
 
-                {/* Table header */}
-                <div className="slot-header" aria-hidden="true">
-                  <span>Time</span>
-                  <span>Doctor</span>
-                  <span>Type</span>
-                  <span>Availability</span>
-                  <span>Consultation fee</span>
-                  <span>Action</span>
-                </div>
-
-                {/* Session rows */}
-                <ul className="slot-list">
-                  {group.sessions.map((session) => (
-                    <SessionRow
-                      key={session.id}
-                      session={session}
-                      timeZone={timeZone}
-                      onSelect={selectSession}
-                    />
-                  ))}
-                </ul>
+                <span className="bk-group-count">
+                  {plural(group.sessions.length, "session")}
+                </span>
               </div>
-            ))
-          )}
-        </section>
+
+              <ul className="bk-list">
+                {group.sessions.map((session) => (
+                  <SessionRow
+                    key={session.id}
+                    session={session}
+                    timeZone={timeZone}
+                    onSelect={selectSession}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))
+        )}
       </div>
     </main>
   );

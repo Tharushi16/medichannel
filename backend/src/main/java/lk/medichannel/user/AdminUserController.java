@@ -1,3 +1,4 @@
+
 package lk.medichannel.user;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -6,6 +7,7 @@ import jakarta.validation.constraints.*;
 
 import lk.medichannel.audit.AuditLogRepository;
 import lk.medichannel.audit.AuditService;
+import lk.medichannel.audit.AuditLog;
 import lk.medichannel.auth.AuthDtos;
 import lk.medichannel.auth.AuthService;
 import lk.medichannel.crypto.CryptoService;
@@ -14,7 +16,6 @@ import lk.medichannel.doctor.repository.DoctorRepository;
 import lk.medichannel.specialisation.entity.Specialisation;
 import lk.medichannel.specialisation.repository.SpecialisationRepository;
 import lk.medichannel.security.CurrentUser;
-import lk.medichannel.audit.AuditLog;
 
 import org.springframework.data.domain.*;
 import org.springframework.http.HttpStatus;
@@ -98,6 +99,10 @@ public class AdminUserController {
  ) {
  }
 
+ // ==========================================
+ // CREATE STAFF ACCOUNT
+ // ==========================================
+
  @PostMapping("/users")
  @Transactional
  @ResponseStatus(HttpStatus.CREATED)
@@ -153,20 +158,35 @@ public class AdminUserController {
   users.saveAndFlush(user);
 
   if (request.role() == UserRole.DOCTOR) {
-   Specialisation defaultSpecialisation = specialisations.findAll().stream()
-           .filter(Specialisation::isActive)
-           .findFirst()
-           .orElseThrow(() -> new IllegalStateException(
-                   "Create an active specialisation before creating a Doctor account."));
+
+   Specialisation defaultSpecialisation =
+           specialisations.findAll().stream()
+                   .filter(Specialisation::isActive)
+                   .findFirst()
+                   .orElseThrow(() ->
+                           new IllegalStateException(
+                                   "Create an active specialisation before creating a Doctor account."
+                           )
+                   );
 
    Doctor doctor = new Doctor();
+
    doctor.setUserId(user.getId());
-   doctor.setSpecialisationId(defaultSpecialisation.getId());
-   doctor.setSlmcNumber("PENDING-" + user.getId());
-   doctor.setQualifications("Profile pending manager setup");
+   doctor.setSpecialisationId(
+           defaultSpecialisation.getId()
+   );
+   doctor.setSlmcNumber(
+           "PENDING-" + user.getId()
+   );
+   doctor.setQualifications(
+           "Profile pending manager setup"
+   );
    doctor.setExperienceYears(0);
    doctor.setConsultationFee(BigDecimal.ZERO);
-   doctor.setBio("Doctor profile pending manager setup.");
+   doctor.setBio(
+           "Doctor profile pending manager setup."
+   );
+
    doctors.saveAndFlush(doctor);
   }
 
@@ -180,6 +200,10 @@ public class AdminUserController {
 
   return auth.toResponse(user);
  }
+
+ // ==========================================
+ // LIST USERS
+ // ==========================================
 
  @GetMapping("/users")
  public Page<AuthDtos.UserResponse> list(
@@ -206,12 +230,20 @@ public class AdminUserController {
   return result.map(auth::toResponse);
  }
 
+ // ==========================================
+ // ACTIVATE / DEACTIVATE ACCOUNT
+ // ==========================================
+
  @PatchMapping("/users/{id}/active")
  @Transactional
  public AuthDtos.UserResponse active(
          @AuthenticationPrincipal CurrentUser actor,
-         @jakarta.validation.constraints.Positive @PathVariable Long id,
+
+         @Positive
+         @PathVariable Long id,
+
          @RequestParam boolean value,
+
          HttpServletRequest http
  ) {
 
@@ -223,35 +255,56 @@ public class AdminUserController {
 
   User user = users.findById(id)
           .orElseThrow(() ->
-                  new IllegalArgumentException("Account not found")
+                  new IllegalArgumentException(
+                          "Account not found"
+                  )
           );
 
-  user.setActive(value);
+  // Invalidate existing tokens only when the status changes.
+  if (user.isActive() != value) {
 
-  audit.log(
-          actor.id(),
-          value ? "ACCOUNT_ACTIVATED" : "ACCOUNT_DEACTIVATED",
-          "USER",
-          id,
-          http
-  );
+   user.setActive(value);
+
+   user.incrementTokenVersion();
+
+   audit.log(
+           actor.id(),
+           value
+                   ? "ACCOUNT_ACTIVATED"
+                   : "ACCOUNT_DEACTIVATED",
+           "USER",
+           id,
+           http
+   );
+  }
 
   return auth.toResponse(user);
  }
+
+ // ==========================================
+ // RESET STAFF PASSWORD
+ // ==========================================
 
  @PostMapping("/users/{id}/reset-password")
  @Transactional
  @ResponseStatus(HttpStatus.NO_CONTENT)
  public void resetPassword(
          @AuthenticationPrincipal CurrentUser actor,
-         @jakarta.validation.constraints.Positive @PathVariable Long id,
-         @Valid @RequestBody ResetPasswordRequest request,
+
+         @Positive
+         @PathVariable Long id,
+
+         @Valid
+         @RequestBody ResetPasswordRequest request,
+
          HttpServletRequest http
  ) {
 
   User user = users.findById(id)
           .orElseThrow(() ->
-                  new IllegalArgumentException("Account not found")
+                  new IllegalArgumentException(
+                          "Account not found"
+                  )
           );
 
   if (user.getRole() == UserRole.ADMIN) {
@@ -268,6 +321,9 @@ public class AdminUserController {
   user.setFailedLoginAttempts(0);
   user.setLockedUntil(null);
 
+  // Invalidate all existing access and WebSocket tokens.
+  user.incrementTokenVersion();
+
   audit.log(
           actor.id(),
           "PASSWORD_RESET",
@@ -276,6 +332,10 @@ public class AdminUserController {
           http
   );
  }
+
+ // ==========================================
+ // AUDIT LOGS
+ // ==========================================
 
  @GetMapping("/audit-logs")
  public Page<AuditLog> audit(

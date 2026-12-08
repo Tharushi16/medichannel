@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useCurrentUser } from "./CurrentUserProvider";
 import { userApiError } from "../../lib/api";
 import {
   loginSchema,
@@ -12,6 +13,48 @@ import {
 const FOCUS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2";
 
+const ROLE_DASHBOARDS = {
+  ADMIN: "/admin/dashboard",
+  MANAGER: "/manager/dashboard",
+  DOCTOR: "/doctor/dashboard",
+  CUSTOMER: "/patient/dashboard",
+  CASHIER: "/cashier/dashboard",
+  PHARMACY: "/pharmacy/dashboard",
+};
+
+function getCookie(name) {
+  if (typeof document === "undefined") return null;
+
+  const prefix = `${name}=`;
+  const cookie = document.cookie
+    .split("; ")
+    .find((item) => item.startsWith(prefix));
+
+  return cookie
+    ? decodeURIComponent(cookie.substring(prefix.length))
+    : null;
+}
+
+async function clearWrongRoleSession() {
+  const csrfToken = getCookie("XSRF-TOKEN");
+
+  if (!csrfToken) return;
+
+  try {
+    await fetch("/api/auth/logout", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        Accept: "application/json",
+        "X-XSRF-TOKEN": csrfToken,
+      },
+      cache: "no-store",
+    });
+  } catch {
+    // Do not expose cleanup errors as login errors.
+  }
+}
+
 export default function StaffLoginForm({
   role,
   title,
@@ -19,6 +62,7 @@ export default function StaffLoginForm({
   dashboard,
 }) {
   const router = useRouter();
+  const { refreshUser, clearUser } = useCurrentUser();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -32,17 +76,25 @@ export default function StaffLoginForm({
     validateForm(loginSchema, values);
 
   const handleBlur = (field) => {
-    setTouched((prev) => ({ ...prev, [field]: true }));
+    setTouched((previous) => ({
+      ...previous,
+      [field]: true,
+    }));
+
     setFieldErrors(validate({ email, password }));
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
     setAuthError("");
 
     const errors = validate({ email, password });
 
-    setTouched({ email: true, password: true });
+    setTouched({
+      email: true,
+      password: true,
+    });
+
     setFieldErrors(errors);
 
     if (Object.keys(errors).length > 0) {
@@ -55,13 +107,16 @@ export default function StaffLoginForm({
     try {
       const response = await fetch("/api/auth/login", {
         method: "POST",
+        credentials: "same-origin",
         headers: {
           "Content-Type": "application/json",
+          Accept: "application/json",
         },
         body: JSON.stringify({
           email: email.trim(),
           password,
         }),
+        cache: "no-store",
       });
 
       const data = await response.json().catch(() => ({}));
@@ -74,14 +129,37 @@ export default function StaffLoginForm({
         throw error;
       }
 
-      if (data.user?.role !== role) {
+      const authenticatedRole = data.user?.role;
+      const destination = ROLE_DASHBOARDS[authenticatedRole];
+
+      if (authenticatedRole !== role || !destination) {
+        await clearWrongRoleSession();
+        clearUser();
+
         setAuthError(
-          `This account does not have ${title} access. Please use the correct portal.`
+          authenticatedRole !== role
+            ? `This account is not authorized for the ${title} portal. Please use the correct login page.`
+            : "Your account has an unsupported role. Please contact the administrator."
         );
+
         return;
       }
 
-      router.replace(dashboard);
+      // Load the authenticated user into the shared React context.
+      const currentUser = await refreshUser();
+
+      if (!currentUser || currentUser.role !== role) {
+        await clearWrongRoleSession();
+        clearUser();
+
+        setAuthError(
+          "Your session could not be verified. Please try signing in again."
+        );
+
+        return;
+      }
+
+      router.replace(dashboard || destination);
       router.refresh();
     } catch (error) {
       setAuthError(
@@ -95,16 +173,17 @@ export default function StaffLoginForm({
     }
   };
 
-  const emailInvalid =
-    Boolean(touched.email && fieldErrors.email);
+  const emailInvalid = Boolean(
+    touched.email && fieldErrors.email
+  );
 
-  const passwordInvalid =
-    Boolean(touched.password && fieldErrors.password);
+  const passwordInvalid = Boolean(
+    touched.password && fieldErrors.password
+  );
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-page px-4 py-12 text-brand-900 sm:px-6">
       <div className="w-full max-w-lg overflow-hidden rounded-3xl border border-brand-100 bg-surface shadow-lg">
-
         <div className="border-b border-brand-100 bg-page px-6 py-5 text-center">
           <h1 className="text-xl font-extrabold text-brand-900">
             MediChannel
@@ -152,8 +231,8 @@ export default function StaffLoginForm({
                 autoComplete="username"
                 value={email}
                 onBlur={() => handleBlur("email")}
-                onChange={(e) => {
-                  const value = e.target.value;
+                onChange={(event) => {
+                  const value = event.target.value;
                   setEmail(value);
                   setAuthError("");
 
@@ -166,7 +245,9 @@ export default function StaffLoginForm({
                 placeholder="you@example.com"
                 aria-invalid={emailInvalid}
                 aria-describedby={
-                  emailInvalid ? "staff-email-error" : undefined
+                  emailInvalid
+                    ? "staff-email-error"
+                    : undefined
                 }
                 className={`w-full rounded-xl border bg-surface px-4 py-3 text-sm text-brand-900 placeholder:text-slate-400 transition focus:outline-none focus:ring-2 focus:ring-brand-400/40 ${
                   emailInvalid
@@ -197,12 +278,14 @@ export default function StaffLoginForm({
                 <button
                   type="button"
                   onClick={() =>
-                    setShowPassword((prev) => !prev)
+                    setShowPassword((previous) => !previous)
                   }
                   aria-pressed={showPassword}
                   className={`text-[11px] font-semibold text-brand-600 hover:underline ${FOCUS}`}
                 >
-                  {showPassword ? "Hide password" : "Show password"}
+                  {showPassword
+                    ? "Hide password"
+                    : "Show password"}
                 </button>
               </div>
 
@@ -212,8 +295,8 @@ export default function StaffLoginForm({
                 autoComplete="current-password"
                 value={password}
                 onBlur={() => handleBlur("password")}
-                onChange={(e) => {
-                  const value = e.target.value;
+                onChange={(event) => {
+                  const value = event.target.value;
                   setPassword(value);
                   setAuthError("");
 
