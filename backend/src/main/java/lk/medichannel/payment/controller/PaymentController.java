@@ -12,12 +12,14 @@ import lk.medichannel.security.CurrentUser;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
 import java.util.List;
 
+@PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
 @RestController
 @RequestMapping("/api/payments")
 public class PaymentController {

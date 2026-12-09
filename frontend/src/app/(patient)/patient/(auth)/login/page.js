@@ -3,8 +3,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useCurrentUser } from "../../../../../components/auth/CurrentUserProvider";
 import { userApiError } from "../../../../../lib/api";
-import { loginSchema, validateForm } from "../../../../../lib/validation/schemas";
+import {
+  loginSchema,
+  validateForm,
+} from "../../../../../lib/validation/schemas";
 
 const FOCUS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2";
@@ -13,8 +17,42 @@ function validateLoginForm({ email, password }) {
   return validateForm(loginSchema, { email, password });
 }
 
+function getCookie(name) {
+  if (typeof document === "undefined") return null;
+
+  const prefix = `${name}=`;
+  const cookie = document.cookie
+    .split("; ")
+    .find((item) => item.startsWith(prefix));
+
+  return cookie
+    ? decodeURIComponent(cookie.substring(prefix.length))
+    : null;
+}
+
+async function clearWrongRoleSession() {
+  const csrfToken = getCookie("XSRF-TOKEN");
+
+  if (!csrfToken) return;
+
+  try {
+    await fetch("/api/auth/logout", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        Accept: "application/json",
+        "X-XSRF-TOKEN": csrfToken,
+      },
+      cache: "no-store",
+    });
+  } catch {
+    // Do not expose cleanup errors as login errors.
+  }
+}
+
 export default function PatientLoginPage() {
   const router = useRouter();
+  const { refreshUser, clearUser } = useCurrentUser();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -57,7 +95,9 @@ export default function PatientLoginPage() {
     setFieldErrors(errors);
 
     if (Object.keys(errors).length > 0) {
-      setAuthError("Please correct the highlighted fields before signing in.");
+      setAuthError(
+        "Please correct the highlighted fields before signing in."
+      );
       return;
     }
 
@@ -66,42 +106,75 @@ export default function PatientLoginPage() {
     try {
       const response = await fetch("/api/auth/login", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password }),
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+        }),
+        cache: "no-store",
       });
 
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        const apiError = new Error(data.message || "Unable to sign in.");
+        const apiError = new Error(
+          data.message || "Unable to sign in."
+        );
         apiError.status = response.status;
         throw apiError;
       }
 
       if (data.user?.role !== "CUSTOMER") {
+        await clearWrongRoleSession();
+        clearUser();
+
         setAuthError(
-          "This login is for patient accounts. Please use the staff login."
+          "This login is for patient accounts. Please use the correct staff login."
         );
         return;
       }
 
-      router.push("/patient/dashboard");
+      const currentUser = await refreshUser();
+
+      if (!currentUser || currentUser.role !== "CUSTOMER") {
+        await clearWrongRoleSession();
+        clearUser();
+
+        setAuthError(
+          "Your session could not be verified. Please try signing in again."
+        );
+        return;
+      }
+
+      router.replace("/patient/dashboard");
+      router.refresh();
     } catch (error) {
-      setAuthError(userApiError(error, "Unable to sign in. Please try again."));
+      setAuthError(
+        userApiError(
+          error,
+          "Unable to sign in. Please try again."
+        )
+      );
     } finally {
       setSubmitting(false);
     }
   };
 
-  const emailInvalid = Boolean(touched.email && fieldErrors.email);
-  const passwordInvalid = Boolean(touched.password && fieldErrors.password);
+  const emailInvalid = Boolean(
+    touched.email && fieldErrors.email
+  );
+
+  const passwordInvalid = Boolean(
+    touched.password && fieldErrors.password
+  );
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-page px-4 py-12 text-brand-900 sm:px-6">
-      {/* Login Card */}
       <div className="w-full max-w-lg overflow-hidden rounded-3xl border border-brand-100 bg-surface shadow-lg">
-
-        {/* Tabs */}
         <div className="grid grid-cols-2 border-b border-brand-100 bg-page">
           <div
             aria-current="page"
@@ -146,7 +219,6 @@ export default function PatientLoginPage() {
           </a>
         </div>
 
-        {/* Form */}
         <div className="p-6 sm:p-8">
           <h1 className="text-[28px] font-extrabold leading-tight tracking-tight text-brand-900 sm:text-[32px]">
             Welcome Back
@@ -156,7 +228,6 @@ export default function PatientLoginPage() {
             Sign in to manage appointments, track live queues, and join online consultations.
           </p>
 
-          {/* Authentication Error */}
           {authError && (
             <div
               role="alert"
@@ -171,7 +242,11 @@ export default function PatientLoginPage() {
                 aria-hidden="true"
               >
                 <circle cx="12" cy="12" r="9" />
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01" />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 8v4m0 4h.01"
+                />
               </svg>
 
               <p className="text-[13px] font-medium leading-snug sm:text-sm">
@@ -180,9 +255,11 @@ export default function PatientLoginPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
-
-            {/* Email */}
+          <form
+            onSubmit={handleSubmit}
+            noValidate
+            className="mt-6 space-y-5"
+          >
             <div>
               <label
                 htmlFor="login-email"
@@ -200,7 +277,9 @@ export default function PatientLoginPage() {
                 onChange={(e) => handleEmailChange(e.target.value)}
                 placeholder="you@example.com"
                 aria-invalid={emailInvalid}
-                aria-describedby={emailInvalid ? "login-email-error" : undefined}
+                aria-describedby={
+                  emailInvalid ? "login-email-error" : undefined
+                }
                 className={`w-full rounded-xl border bg-surface px-4 py-3 text-sm text-brand-900 placeholder:text-slate-400 transition focus:outline-none focus:ring-2 focus:ring-brand-400/40 ${
                   emailInvalid
                     ? "border-rose-400 bg-rose-50/30 focus:border-rose-500"
@@ -219,7 +298,6 @@ export default function PatientLoginPage() {
               )}
             </div>
 
-            {/* Password */}
             <div>
               <div className="mb-2 flex items-center justify-between">
                 <label
@@ -249,7 +327,9 @@ export default function PatientLoginPage() {
                 onChange={(e) => handlePasswordChange(e.target.value)}
                 placeholder="Enter your password"
                 aria-invalid={passwordInvalid}
-                aria-describedby={passwordInvalid ? "login-password-error" : undefined}
+                aria-describedby={
+                  passwordInvalid ? "login-password-error" : undefined
+                }
                 className={`w-full rounded-xl border bg-surface px-4 py-3 text-sm text-brand-900 placeholder:text-slate-400 transition focus:outline-none focus:ring-2 focus:ring-brand-400/40 ${
                   passwordInvalid
                     ? "border-rose-400 bg-rose-50/30 focus:border-rose-500"
@@ -268,7 +348,6 @@ export default function PatientLoginPage() {
               )}
             </div>
 
-            {/* Submit */}
             <button
               type="submit"
               disabled={submitting}

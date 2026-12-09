@@ -1,11 +1,11 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   CalendarDays,
-  Clock,
+  Clock3,
   UserRound,
   Activity,
   CheckCircle2,
@@ -20,6 +20,9 @@ import {
   Stethoscope,
   CreditCard,
   X,
+  Search,
+  ArrowUpRight,
+  ClipboardList,
 } from "lucide-react";
 
 import { usePatientTimeZone } from "../../../../../../components/layout/PatientShell";
@@ -39,26 +42,34 @@ const FILTERS = [
   { value: "CANCELLED", label: "Cancelled" },
 ];
 
+const ACTIVE_STATUSES = [
+  "BOOKED",
+  "ARRIVED",
+  "IN_CONSULTATION",
+];
+
 function StatCard({ icon: Icon, label, value, color }) {
-  const colors = {
-    blue: "bg-blue-50 text-blue-700",
-    teal: "bg-teal-50 text-teal-700",
-    green: "bg-emerald-50 text-emerald-700",
-    red: "bg-rose-50 text-rose-700",
+  const themes = {
+    blue: "bg-blue-50 text-blue-700 ring-blue-100",
+    teal: "bg-teal-50 text-teal-700 ring-teal-100",
+    green: "bg-emerald-50 text-emerald-700 ring-emerald-100",
+    red: "bg-rose-50 text-rose-700 ring-rose-100",
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-sm font-medium text-slate-500">{label}</p>
-          <p className="mt-2 text-3xl font-bold text-[#0b2e6f]">
+          <p className="mt-2 text-3xl font-bold tracking-tight text-[#0b2e6f]">
             {value}
           </p>
         </div>
 
-        <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${colors[color]}`}>
-          <Icon size={23} />
+        <div
+          className={`flex h-12 w-12 items-center justify-center rounded-xl ring-1 ${themes[color]}`}
+        >
+          <Icon size={22} />
         </div>
       </div>
     </div>
@@ -67,11 +78,11 @@ function StatCard({ icon: Icon, label, value, color }) {
 
 function StatusBadge({ status }) {
   const styles = {
-    BOOKED: "bg-blue-50 text-blue-700 border-blue-100",
-    ARRIVED: "bg-amber-50 text-amber-700 border-amber-100",
-    IN_CONSULTATION: "bg-purple-50 text-purple-700 border-purple-100",
-    COMPLETED: "bg-emerald-50 text-emerald-700 border-emerald-100",
-    CANCELLED: "bg-rose-50 text-rose-700 border-rose-100",
+    BOOKED: "bg-blue-50 text-blue-700 border-blue-200",
+    ARRIVED: "bg-amber-50 text-amber-700 border-amber-200",
+    IN_CONSULTATION: "bg-purple-50 text-purple-700 border-purple-200",
+    COMPLETED: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    CANCELLED: "bg-rose-50 text-rose-700 border-rose-200",
     NO_SHOW: "bg-slate-100 text-slate-700 border-slate-200",
   };
 
@@ -81,7 +92,7 @@ function StatusBadge({ status }) {
         styles[status] || "border-slate-200 bg-slate-100 text-slate-700"
       }`}
     >
-      {readableStatus(status)}
+      {readableStatus(status || "UNKNOWN")}
     </span>
   );
 }
@@ -91,29 +102,55 @@ function PaymentBadge({ status }) {
 
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
         paid
           ? "bg-emerald-50 text-emerald-700"
           : "bg-amber-50 text-amber-700"
       }`}
     >
       <CreditCard size={13} />
-      {readableStatus(status)}
+      {readableStatus(status || "UNKNOWN")}
     </span>
+  );
+}
+
+function DetailItem({ icon: Icon, label, children }) {
+  return (
+    <div className="flex min-w-0 items-start gap-3">
+      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-teal-700 ring-1 ring-slate-200">
+        <Icon size={17} />
+      </div>
+
+      <div className="min-w-0">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          {label}
+        </p>
+        <div className="mt-1 break-words text-sm font-semibold text-slate-700">
+          {children}
+        </div>
+      </div>
+    </div>
   );
 }
 
 function PrescriptionList({ prescriptions, legacyPrescription }) {
   if (prescriptions?.length) {
     return (
-      <ul className="mt-2 list-disc space-y-2 pl-5 text-sm text-slate-600">
+      <ul className="mt-3 space-y-3">
         {prescriptions.map((item, index) => (
-          <li key={`${item.name}-${index}`}>
-            <span className="font-semibold text-slate-800">
-              {item.name}
-            </span>
-            {" — "}
-            {item.dosage}, {item.frequency}, {item.duration}
+          <li
+            key={`${item.name || "medicine"}-${index}`}
+            className="rounded-xl border border-slate-200 bg-white p-3"
+          >
+            <p className="text-sm font-bold text-slate-800">
+              {item.name || "Medicine"}
+            </p>
+
+            <p className="mt-1 text-xs leading-5 text-slate-500">
+              {[item.dosage, item.frequency, item.duration]
+                .filter(Boolean)
+                .join(" · ") || "Prescription details not recorded"}
+            </p>
           </li>
         ))}
       </ul>
@@ -121,7 +158,7 @@ function PrescriptionList({ prescriptions, legacyPrescription }) {
   }
 
   return (
-    <p className="mt-2 text-sm text-slate-500">
+    <p className="mt-3 text-sm text-slate-500">
       {legacyPrescription || "No prescription recorded."}
     </p>
   );
@@ -129,8 +166,8 @@ function PrescriptionList({ prescriptions, legacyPrescription }) {
 
 function SummaryField({ label, value }) {
   return (
-    <div className="rounded-xl bg-slate-50 p-4">
-      <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
+    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
         {label}
       </p>
       <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">
@@ -140,24 +177,28 @@ function SummaryField({ label, value }) {
   );
 }
 
-function EmptyState({ filter }) {
+function EmptyState({ filter, search }) {
+  const hasSearch = Boolean(search.trim());
+
   return (
-    <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-12 text-center">
-      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
-        <CalendarDays size={27} />
+    <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-14 text-center">
+      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-[#0b2e6f]">
+        {hasSearch ? <Search size={25} /> : <CalendarDays size={27} />}
       </div>
 
       <h3 className="mt-4 text-lg font-bold text-[#0b2e6f]">
-        No appointments found
+        {hasSearch ? "No matching appointments" : "No appointments found"}
       </h3>
 
       <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-500">
-        {filter === "ALL"
-          ? "You haven't booked any appointments yet."
-          : `There are no ${filter.toLowerCase().replace("_", " ")} appointments to display.`}
+        {hasSearch
+          ? "Try searching with another doctor name or appointment number."
+          : filter === "ALL"
+            ? "You haven't booked any appointments yet. Your appointments will appear here."
+            : `There are no ${filter.toLowerCase()} appointments to display.`}
       </p>
 
-      {filter === "ALL" && (
+      {filter === "ALL" && !hasSearch && (
         <Link
           href="/patient/appointments/book_appointment"
           className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#0b2e6f] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#09265b]"
@@ -170,21 +211,51 @@ function EmptyState({ filter }) {
   );
 }
 
+function LoadingState() {
+  return (
+    <div className="space-y-4">
+      {[1, 2].map((item) => (
+        <div
+          key={item}
+          className="animate-pulse rounded-2xl border border-slate-200 p-5"
+        >
+          <div className="flex items-center gap-3">
+            <div className="h-12 w-12 rounded-xl bg-slate-200" />
+            <div className="flex-1 space-y-2">
+              <div className="h-4 w-40 rounded bg-slate-200" />
+              <div className="h-3 w-28 rounded bg-slate-100" />
+            </div>
+            <div className="h-7 w-20 rounded-full bg-slate-100" />
+          </div>
+
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <div className="h-16 rounded-xl bg-slate-100" />
+            <div className="h-16 rounded-xl bg-slate-100" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function AppointmentsHistoryPage() {
   const [appointments, setAppointments] = useState([]);
   const [sessions, setSessions] = useState([]);
   const [doctors, setDoctors] = useState([]);
 
   const [filter, setFilter] = useState("ALL");
+  const [search, setSearch] = useState("");
+
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState("");
+
   const [summary, setSummary] = useState(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
 
   const timeZone = usePatientTimeZone();
 
-  async function loadHistory() {
+  const loadHistory = useCallback(async () => {
     setError("");
 
     try {
@@ -194,24 +265,21 @@ export default function AppointmentsHistoryPage() {
         apiFetch("/doctors/public"),
       ]);
 
-      setAppointments(items || []);
-      setSessions(allSessions || []);
-      setDoctors(publicDoctors || []);
+      setAppointments(Array.isArray(items) ? items : []);
+      setSessions(Array.isArray(allSessions) ? allSessions : []);
+      setDoctors(Array.isArray(publicDoctors) ? publicDoctors : []);
     } catch (requestError) {
       setError(
-        userApiError(
-          requestError,
-          "Unable to load your appointments."
-        )
+        userApiError(requestError, "Unable to load your appointments.")
       );
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
     loadHistory();
-  }, []);
+  }, [loadHistory]);
 
   const rows = useMemo(
     () =>
@@ -221,13 +289,11 @@ export default function AppointmentsHistoryPage() {
     [appointments, sessions, doctors]
   );
 
-  const counts = useMemo(() => {
-    return {
+  const counts = useMemo(
+    () => ({
       all: rows.length,
       upcoming: rows.filter((item) =>
-        ["BOOKED", "ARRIVED", "IN_CONSULTATION"].includes(
-          item.appointmentStatus
-        )
+        ACTIVE_STATUSES.includes(item.appointmentStatus)
       ).length,
       completed: rows.filter(
         (item) => item.appointmentStatus === "COMPLETED"
@@ -235,22 +301,39 @@ export default function AppointmentsHistoryPage() {
       cancelled: rows.filter(
         (item) => item.appointmentStatus === "CANCELLED"
       ).length,
-    };
-  }, [rows]);
-
-  const visibleRows = useMemo(
-    () =>
-      rows.filter(
-        (item) =>
-          filter === "ALL" ||
-          (filter === "UPCOMING"
-            ? ["BOOKED", "ARRIVED", "IN_CONSULTATION"].includes(
-                item.appointmentStatus
-              )
-            : item.appointmentStatus === filter)
-      ),
-    [rows, filter]
+    }),
+    [rows]
   );
+
+  const visibleRows = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    return rows.filter((item) => {
+      const status = item.appointmentStatus;
+
+      const matchesFilter =
+        filter === "ALL" ||
+        (filter === "UPCOMING" && ACTIVE_STATUSES.includes(status)) ||
+        status === filter;
+
+      const doctorName = item.doctor?.fullName || "";
+      const appointmentNumber = String(item.appointmentNumber ?? "");
+      const appointmentId = String(item.id ?? "");
+
+      const matchesSearch =
+        !query ||
+        doctorName.toLowerCase().includes(query) ||
+        appointmentNumber.toLowerCase().includes(query) ||
+        appointmentId.toLowerCase().includes(query);
+
+      return matchesFilter && matchesSearch;
+    });
+  }, [rows, filter, search]);
+
+  async function handleRefresh() {
+    setLoading(true);
+    await loadHistory();
+  }
 
   async function cancelAppointment(id) {
     const confirmed = window.confirm(
@@ -282,8 +365,8 @@ export default function AppointmentsHistoryPage() {
 
   async function openSummary(appointmentId) {
     setError("");
-    setSummaryLoading(true);
     setSummary(null);
+    setSummaryLoading(true);
 
     try {
       const data = await apiFetch(
@@ -304,31 +387,50 @@ export default function AppointmentsHistoryPage() {
   }
 
   return (
-    <section className="mx-auto max-w-6xl space-y-6 pb-8">
-      {/* Header */}
-      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <div className="flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-teal-700">
-            <CalendarDays size={17} />
-            Patient services
+    <section className="mx-auto max-w-7xl space-y-6 pb-10">
+      {/* Page heading */}
+      <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#082c59] via-[#0b4770] to-[#087e83] p-6 text-white shadow-lg sm:p-8">
+        <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full border-[35px] border-white/5" />
+        <div className="pointer-events-none absolute -bottom-28 right-32 h-64 w-64 rounded-full bg-teal-300/10 blur-3xl" />
+
+        <div className="relative flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-teal-200">
+              <CalendarDays size={16} />
+              Patient services
+            </div>
+
+            <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
+              Appointments &amp; History
+            </h1>
+
+            <p className="mt-2 max-w-xl text-sm leading-6 text-blue-100">
+              Manage your appointments, track booking status and review your
+              completed consultations.
+            </p>
           </div>
 
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#0b2e6f] sm:text-3xl">
-            Appointments &amp; History
-          </h1>
-
-          <p className="mt-2 text-sm text-slate-500">
-            View your upcoming appointments and previous consultations.
-          </p>
+          <Link
+            href="/patient/appointments/book_appointment"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#0b4770] shadow-sm transition hover:bg-teal-50"
+          >
+            <CalendarPlus size={18} />
+            Book appointment
+            <ArrowUpRight size={16} />
+          </Link>
         </div>
 
-        <Link
-          href="/patient/appointments/book_appointment"
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0b2e6f] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#09265b]"
-        >
-          <CalendarPlus size={18} />
-          Book appointment
-        </Link>
+        <div className="relative mt-7 flex flex-wrap gap-3 text-xs font-medium text-blue-100">
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-2">
+            <CheckCircle2 size={14} className="text-teal-200" />
+            Appointment tracking
+          </span>
+
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-2">
+            <FileText size={14} className="text-teal-200" />
+            Consultation records
+          </span>
+        </div>
       </header>
 
       {/* Statistics */}
@@ -341,7 +443,7 @@ export default function AppointmentsHistoryPage() {
         />
 
         <StatCard
-          icon={Clock}
+          icon={Clock3}
           label="Upcoming"
           value={counts.upcoming}
           color="teal"
@@ -362,18 +464,20 @@ export default function AppointmentsHistoryPage() {
         />
       </div>
 
-      {/* Error */}
+      {/* Error message */}
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
+          className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"
         >
           <AlertCircle size={19} className="mt-0.5 shrink-0" />
-          <p className="flex-1">{error}</p>
+          <p className="flex-1 leading-6">{error}</p>
+
           <button
             type="button"
             onClick={() => setError("")}
             aria-label="Dismiss error"
+            className="rounded-md p-1 transition hover:bg-rose-100"
           >
             <X size={17} />
           </button>
@@ -383,36 +487,58 @@ export default function AppointmentsHistoryPage() {
       {/* Appointment list */}
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-100 p-5 sm:p-6">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
             <div>
-              <h2 className="text-lg font-bold text-[#0b2e6f]">
-                Your appointments
-              </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                {visibleRows.length} appointment
-                {visibleRows.length === 1 ? "" : "s"} displayed
+              <div className="flex items-center gap-2">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+                  <ClipboardList size={19} />
+                </div>
+
+                <h2 className="text-lg font-bold text-[#0b2e6f]">
+                  Your appointments
+                </h2>
+              </div>
+
+              <p className="mt-2 text-sm text-slate-500">
+                {visibleRows.length} of {rows.length} appointment
+                {rows.length === 1 ? "" : "s"} displayed
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setLoading(true);
-                loadHistory();
-              }}
-              disabled={loading}
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
-            >
-              <RefreshCw
-                size={16}
-                className={loading ? "animate-spin" : ""}
-              />
-              Refresh
-            </button>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="relative min-w-0 sm:w-64">
+                <Search
+                  size={17}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                />
+
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search doctor or appointment..."
+                  aria-label="Search appointments"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-100"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={handleRefresh}
+                disabled={loading}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <RefreshCw
+                  size={16}
+                  className={loading ? "animate-spin" : ""}
+                />
+                Refresh
+              </button>
+            </div>
           </div>
 
           {/* Filters */}
-          <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
+          <div className="mt-6 flex gap-2 overflow-x-auto pb-1">
             {FILTERS.map((item) => {
               const active = filter === item.value;
 
@@ -421,10 +547,11 @@ export default function AppointmentsHistoryPage() {
                   key={item.value}
                   type="button"
                   onClick={() => setFilter(item.value)}
+                  aria-pressed={active}
                   className={`shrink-0 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
                     active
                       ? "bg-[#0b2e6f] text-white shadow-sm"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      : "border border-slate-200 bg-white text-slate-600 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800"
                   }`}
                 >
                   {item.label}
@@ -435,15 +562,10 @@ export default function AppointmentsHistoryPage() {
         </div>
 
         <div className="space-y-4 p-4 sm:p-6">
-          {loading && (
-            <div className="flex items-center justify-center gap-3 py-12 text-sm font-medium text-slate-500">
-              <RefreshCw size={19} className="animate-spin text-teal-700" />
-              Loading your appointments...
-            </div>
-          )}
+          {loading && <LoadingState />}
 
           {!loading && visibleRows.length === 0 && (
-            <EmptyState filter={filter} />
+            <EmptyState filter={filter} search={search} />
           )}
 
           {!loading &&
@@ -452,25 +574,23 @@ export default function AppointmentsHistoryPage() {
                 item.doctor?.fullName ||
                 `Doctor #${item.session?.doctorId || "—"}`;
 
+              const status = item.appointmentStatus;
+
               const canCancel =
-                item.appointmentStatus === "BOOKED" &&
+                status === "BOOKED" &&
                 item.paymentStatus === "PENDING";
 
-              const isActive = [
-                "BOOKED",
-                "ARRIVED",
-                "IN_CONSULTATION",
-              ].includes(item.appointmentStatus);
+              const isActive = ACTIVE_STATUSES.includes(status);
 
               return (
                 <article
                   key={item.id}
-                  className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-teal-200 hover:shadow-md sm:p-6"
+                  className="rounded-2xl border border-slate-200 bg-white p-5 transition duration-200 hover:border-teal-200 hover:shadow-md sm:p-6"
                 >
-                  {/* Doctor and status */}
+                  {/* Doctor and appointment status */}
                   <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-                    <div className="flex items-start gap-3">
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0b2e6f]">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-50 to-teal-50 text-[#0b4770] ring-1 ring-blue-100">
                         <Stethoscope size={23} />
                       </div>
 
@@ -485,144 +605,117 @@ export default function AppointmentsHistoryPage() {
                             "Medical consultation"}
                         </p>
 
-                        <p className="mt-1 text-xs font-medium text-slate-400">
-                          Appointment #{item.appointmentNumber}
+                        <p className="mt-2 text-xs font-semibold text-slate-400">
+                          Appointment #{item.appointmentNumber ?? item.id}
                         </p>
                       </div>
                     </div>
 
-                    <StatusBadge status={item.appointmentStatus} />
+                    <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                      <StatusBadge status={status} />
+                      <PaymentBadge status={item.paymentStatus} />
+                    </div>
                   </div>
 
                   {/* Appointment details */}
-                  <div className="mt-5 grid gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-2">
-                    <div className="flex items-start gap-3">
-                      <CalendarDays
-                        size={18}
-                        className="mt-0.5 shrink-0 text-teal-700"
-                      />
+                  <div className="mt-5 grid gap-4 rounded-2xl bg-slate-50 p-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <DetailItem icon={CalendarDays} label="Session date & time">
+                      {item.session
+                        ? formatSessionRange(item.session, timeZone)
+                        : "Session details unavailable"}
+                    </DetailItem>
 
-                      <div>
-                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                          Session date and time
-                        </p>
-
-                        <p className="mt-1 text-sm font-semibold text-slate-700">
-                          {item.session
-                            ? formatSessionRange(item.session, timeZone)
-                            : "Session details unavailable"}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-3">
-                      <Clock
-                        size={18}
-                        className="mt-0.5 shrink-0 text-teal-700"
-                      />
-
-                      <div>
-                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                          Estimated appointment time
-                        </p>
-
-                        <p className="mt-1 text-sm font-semibold text-slate-700">
-                          {formatPatientDate(
+                    <DetailItem icon={Clock3} label="Estimated appointment">
+                      {item.estimatedAt
+                        ? formatPatientDate(
                             item.estimatedAt,
                             { dateStyle: "medium", timeStyle: "short" },
                             timeZone
-                          )}
-                        </p>
-                      </div>
-                    </div>
+                          )
+                        : "Not available"}
+                    </DetailItem>
 
-                    <div className="flex items-start gap-3">
-                      <Activity
-                        size={18}
-                        className="mt-0.5 shrink-0 text-teal-700"
-                      />
+                    <DetailItem icon={Activity} label="Session type">
+                      {item.session?.sessionType
+                        ? readableStatus(item.session.sessionType)
+                        : "Not available"}
+                    </DetailItem>
 
-                      <div>
-                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                          Session type
-                        </p>
-
-                        <p className="mt-1 text-sm font-semibold text-slate-700">
-                          {readableStatus(item.session?.sessionType)}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-3">
-                      <CreditCard
-                        size={18}
-                        className="mt-0.5 shrink-0 text-teal-700"
-                      />
-
-                      <div>
-                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                          Payment status
-                        </p>
-
-                        <div className="mt-1">
-                          <PaymentBadge status={item.paymentStatus} />
-                        </div>
-                      </div>
-                    </div>
+                    <DetailItem icon={CreditCard} label="Payment">
+                      {readableStatus(item.paymentStatus || "UNKNOWN")}
+                    </DetailItem>
                   </div>
 
-                  {/* Actions */}
+                  {/* Appointment actions */}
                   <div className="mt-5 flex flex-wrap items-center gap-2">
+
+                    <Link
+                      href={`/patient/appointments/receipt?appointmentId=${item.id}`}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-semibold text-teal-800 transition hover:border-teal-300 hover:bg-teal-100"
+                    >
+                      <FileText size={16} />
+                      View receipt
+                      <ChevronRight size={15} />
+                    </Link>
+
                     {canCancel && (
                       <button
                         type="button"
                         onClick={() => cancelAppointment(item.id)}
                         disabled={busyId === item.id}
-                        className="inline-flex items-center justify-center gap-2 rounded-lg border border-rose-200 bg-white px-4 py-2.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        <XCircle size={16} />
+                        {busyId === item.id ? (
+                          <RefreshCw size={16} className="animate-spin" />
+                        ) : (
+                          <XCircle size={16} />
+                        )}
+
                         {busyId === item.id
                           ? "Cancelling..."
                           : "Cancel appointment"}
                       </button>
                     )}
 
-                    {item.appointmentStatus === "BOOKED" &&
+                    {status === "BOOKED" &&
                       item.paymentStatus !== "PENDING" && (
-                        <p className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
-                          <AlertCircle size={15} />
-                          Paid appointments require staff cancellation and refund handling.
+                        <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-medium leading-5 text-amber-800">
+                          <AlertCircle size={15} className="mt-0.5 shrink-0" />
+                          Paid appointments require staff cancellation and
+                          refund handling.
                         </p>
                       )}
 
-                    {item.appointmentStatus === "COMPLETED" && (
+                    {status === "COMPLETED" && (
                       <button
                         type="button"
                         onClick={() => openSummary(item.id)}
                         disabled={summaryLoading}
-                        className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0b2e6f] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#09265b] disabled:opacity-50"
+                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0b2e6f] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#09265b] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <FileText size={16} />
                         View consultation summary
+                        <ChevronRight size={15} />
                       </button>
                     )}
 
-                    {item.session?.sessionType === "ONLINE" &&
-                      isActive && (
-                        <Link
-                          href={`/patient/online_consult?appointmentId=${item.id}`}
-                          className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800"
-                        >
-                          <Video size={16} />
-                          Open online consultation
-                          <ChevronRight size={15} />
-                        </Link>
-                      )}
+                    {item.session?.sessionType === "ONLINE" && isActive && (
+                      <Link
+                        href={`/patient/online_consult?appointmentId=${item.id}`}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800"
+                      >
+                        <Video size={16} />
+                        Open online consultation
+                        <ChevronRight size={15} />
+                      </Link>
+                    )}
 
                     {!canCancel &&
-                      item.appointmentStatus !== "COMPLETED" &&
-                      !(item.session?.sessionType === "ONLINE" && isActive) && (
-                        <span className="text-xs text-slate-400">
+                      status !== "COMPLETED" &&
+                      !(item.session?.sessionType === "ONLINE" && isActive) &&
+                      !(status === "BOOKED" &&
+                        item.paymentStatus !== "PENDING") && (
+                        <span className="text-xs font-medium text-slate-400">
                           No actions available for this appointment.
                         </span>
                       )}
@@ -638,7 +731,7 @@ export default function AppointmentsHistoryPage() {
         <section className="overflow-hidden rounded-2xl border border-teal-200 bg-white shadow-sm">
           <div className="flex items-center justify-between gap-3 border-b border-teal-100 bg-teal-50 p-5">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-teal-700">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-teal-700 shadow-sm">
                 <FileText size={21} />
               </div>
 
@@ -646,7 +739,7 @@ export default function AppointmentsHistoryPage() {
                 <h2 className="font-bold text-[#0b2e6f]">
                   Consultation summary
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="mt-0.5 text-xs text-slate-500">
                   Your completed consultation record
                 </p>
               </div>
@@ -680,12 +773,20 @@ export default function AppointmentsHistoryPage() {
               />
             </div>
 
-            <div className="rounded-xl bg-slate-50 p-4 sm:col-span-2">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:col-span-2">
               <div className="flex items-center gap-2">
-                <Pill size={18} className="text-teal-700" />
-                <h3 className="text-sm font-bold text-slate-800">
-                  Prescriptions
-                </h3>
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-100 text-teal-700">
+                  <Pill size={18} />
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-bold text-slate-800">
+                    Prescriptions
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Medicines prescribed during your consultation
+                  </p>
+                </div>
               </div>
 
               <PrescriptionList
@@ -698,19 +799,28 @@ export default function AppointmentsHistoryPage() {
       )}
 
       {summaryLoading && (
-        <div className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">
-          <RefreshCw size={17} className="animate-spin text-teal-700" />
+        <div className="flex items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white p-5 text-sm font-medium text-slate-500">
+          <RefreshCw size={18} className="animate-spin text-teal-700" />
           Loading consultation summary...
         </div>
       )}
 
-      {/* Help */}
-      <div className="flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-800">
-        <UserRound size={19} className="mt-0.5 shrink-0" />
-        <p>
-          If you need assistance with a paid appointment, cancellation,
-          or refund, please contact hospital administration.
-        </p>
+      {/* Help section */}
+      <div className="flex items-start gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 sm:p-5">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#0b4770]">
+          <UserRound size={19} />
+        </div>
+
+        <div>
+          <h3 className="text-sm font-bold text-[#0b2e6f]">
+            Need assistance?
+          </h3>
+
+          <p className="mt-1 text-sm leading-6 text-blue-800">
+            For assistance with paid appointments, cancellations or refunds,
+            please contact hospital administration.
+          </p>
+        </div>
       </div>
     </section>
   );

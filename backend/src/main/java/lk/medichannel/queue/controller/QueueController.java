@@ -3,11 +3,13 @@ package lk.medichannel.queue.controller;
 
 import lk.medichannel.queue.dto.QueueResponse;
 import lk.medichannel.queue.service.QueueService;
+import lk.medichannel.security.CurrentUser;
 
 import jakarta.validation.constraints.Positive;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -30,10 +32,11 @@ public class QueueController {
     public ResponseEntity<QueueResponse> callNextPatient(
             @PathVariable
             @Positive(message = "Session ID must be a positive number")
-            Long sessionId) {
+            Long sessionId,
+            @AuthenticationPrincipal CurrentUser actor) {
 
         return ResponseEntity.ok(
-                queueService.callNextPatient(sessionId)
+                queueService.callNextPatient(sessionId, actor)
         );
     }
 
@@ -43,10 +46,11 @@ public class QueueController {
     public ResponseEntity<QueueResponse> markPatientArrived(
             @PathVariable
             @Positive(message = "Appointment ID must be a positive number")
-            Long appointmentId) {
+            Long appointmentId,
+            @AuthenticationPrincipal CurrentUser actor) {
 
         return ResponseEntity.ok(
-                queueService.markPatientArrived(appointmentId)
+                queueService.markPatientArrived(appointmentId, actor)
         );
     }
 
@@ -56,10 +60,11 @@ public class QueueController {
     public ResponseEntity<QueueResponse> completeAppointment(
             @PathVariable
             @Positive(message = "Appointment ID must be a positive number")
-            Long appointmentId) {
+            Long appointmentId,
+            @AuthenticationPrincipal CurrentUser actor) {
 
         return ResponseEntity.ok(
-                queueService.completeAppointment(appointmentId)
+                queueService.completeAppointment(appointmentId, actor)
         );
     }
 
@@ -69,23 +74,39 @@ public class QueueController {
     public ResponseEntity<QueueResponse> markPatientNoShow(
             @PathVariable
             @Positive(message = "Appointment ID must be a positive number")
-            Long appointmentId) {
+            Long appointmentId,
+            @AuthenticationPrincipal CurrentUser actor) {
 
         return ResponseEntity.ok(
-                queueService.markPatientNoShow(appointmentId)
+                queueService.markPatientNoShow(appointmentId, actor)
         );
     }
 
-    // View queue
+    // View full queue - authorized staff only
     @GetMapping("/sessions/{sessionId}")
     @PreAuthorize("hasAnyRole('DOCTOR', 'MANAGER', 'CASHIER', 'ADMIN')")
     public ResponseEntity<List<QueueResponse>> getQueue(
             @PathVariable
             @Positive(message = "Session ID must be a positive number")
-            Long sessionId) {
+            Long sessionId,
+            @AuthenticationPrincipal CurrentUser actor) {
 
         return ResponseEntity.ok(
-                queueService.getQueue(sessionId)
+                queueService.getQueue(sessionId, actor)
+        );
+    }
+
+    // View only the logged-in customer's own queue entry
+    @GetMapping("/sessions/{sessionId}/mine")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ResponseEntity<List<QueueResponse>> getMyQueue(
+            @PathVariable
+            @Positive(message = "Session ID must be a positive number")
+            Long sessionId,
+            @AuthenticationPrincipal CurrentUser actor) {
+
+        return ResponseEntity.ok(
+                queueService.getPatientQueue(sessionId, actor)
         );
     }
 }

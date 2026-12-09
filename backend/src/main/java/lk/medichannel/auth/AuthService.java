@@ -108,7 +108,6 @@ public class AuthService {
    );
   }
 
-  // Create user account.
   User user = new User();
 
   user.setFullNameEncrypted(
@@ -125,7 +124,6 @@ public class AuthService {
           passwords.encode(request.password())
   );
 
-  // Public registration always creates CUSTOMER.
   user.setRole(UserRole.CUSTOMER);
   user.setActive(true);
   user.setFailedLoginAttempts(0);
@@ -134,7 +132,6 @@ public class AuthService {
 
   users.saveAndFlush(user);
 
-  // Create patient profile.
   Patient patient = new Patient();
 
   patient.setUserId(user.getId());
@@ -149,8 +146,6 @@ public class AuthService {
           crypto.encrypt(request.dateOfBirth().toString())
   );
 
-  // Convert Male/Female/Other into MALE/FEMALE/OTHER.
-  // These are the values accepted by PostgreSQL.
   patient.setGender(
           request.gender().trim().toUpperCase(Locale.ROOT)
   );
@@ -165,7 +160,6 @@ public class AuthService {
 
   patients.saveAndFlush(patient);
 
-  // Record registration in audit log.
   audit.log(
           user.getId(),
           "ACCOUNT_REGISTERED",
@@ -174,7 +168,6 @@ public class AuthService {
           http
   );
 
-  // Automatically log in after registration.
   setCookie(response, user);
 
   return new AuthDtos.LoginResponse(
@@ -224,7 +217,6 @@ public class AuthService {
    throw new AuthenticationFailureException();
   }
 
-  // Reset failed attempts after successful login.
   user.setFailedLoginAttempts(0);
   user.setLockedUntil(null);
 
@@ -291,28 +283,29 @@ public class AuthService {
  // ==========================================
 
  public void logout(
-         CurrentUser user,
+         CurrentUser actor,
          HttpServletRequest request,
          HttpServletResponse response
  ) {
 
-  if (user != null) {
-   audit.log(
-           user.id(),
-           "LOGOUT_SUCCEEDED",
-           "USER",
-           user.id(),
-           request
-   );
+  if (actor != null) {
+
+   users.findById(actor.id()).ifPresent(user -> {
+
+    // Invalidate every previously issued token for this user.
+    user.incrementTokenVersion();
+
+    audit.log(
+            user.getId(),
+            "LOGOUT_SUCCEEDED",
+            "USER",
+            user.getId(),
+            request
+    );
+   });
   }
 
-  response.addHeader(
-          "Set-Cookie",
-          cookie("")
-                  .maxAge(0)
-                  .build()
-                  .toString()
-  );
+  clearCookie(response);
 
   SecurityContextHolder.clearContext();
  }
@@ -324,13 +317,26 @@ public class AuthService {
  public void changePassword(
          CurrentUser actor,
          AuthDtos.ChangePasswordRequest request,
-         HttpServletRequest http
+         HttpServletRequest http,
+         HttpServletResponse response
  ) {
+
+  if (actor == null) {
+   throw new IllegalArgumentException(
+           "Authentication is required"
+   );
+  }
 
   User user = users.findById(actor.id())
           .orElseThrow(() ->
                   new IllegalArgumentException("Account not found")
           );
+
+  if (!user.isActive()) {
+   throw new IllegalArgumentException(
+           "This account is inactive"
+   );
+  }
 
   if (!passwords.matches(
           request.currentPassword(),
@@ -347,6 +353,9 @@ public class AuthService {
 
   user.setPasswordChangeRequired(false);
 
+  // Invalidate all tokens issued before the password change.
+  user.incrementTokenVersion();
+
   audit.log(
           user.getId(),
           "PASSWORD_CHANGED",
@@ -354,6 +363,11 @@ public class AuthService {
           user.getId(),
           http
   );
+
+  // Require the user to log in again with the new password.
+  clearCookie(response);
+
+  SecurityContextHolder.clearContext();
  }
 
  // ==========================================
@@ -369,13 +383,23 @@ public class AuthService {
           );
  }
 
- public AuthDtos.WebSocketTokenResponse websocketToken(CurrentUser actor) {
+ // ==========================================
+ // WEBSOCKET TOKEN
+ // ==========================================
+
+ public AuthDtos.WebSocketTokenResponse websocketToken(
+         CurrentUser actor
+ ) {
+
   User user = users.findById(actor.id())
           .filter(User::isActive)
-          .orElseThrow(() -> new IllegalArgumentException("Account not found"));
-  // This short-lived channel token is used only for the browser WebSocket
-  // handshake; the normal session remains in the HTTP-only auth cookie.
-  return new AuthDtos.WebSocketTokenResponse(jwt.createWebSocketToken(user));
+          .orElseThrow(() ->
+                  new IllegalArgumentException("Account not found")
+          );
+
+  return new AuthDtos.WebSocketTokenResponse(
+          jwt.createWebSocketToken(user)
+  );
  }
 
  // ==========================================
@@ -386,8 +410,14 @@ public class AuthService {
 
   return new AuthDtos.UserResponse(
           user.getId(),
-          decryptForResponse(user.getFullNameEncrypted(), "Staff account " + user.getId()),
-          decryptForResponse(user.getEmailCiphertext(), "Email unavailable"),
+          decryptForResponse(
+                  user.getFullNameEncrypted(),
+                  "Staff account " + user.getId()
+          ),
+          decryptForResponse(
+                  user.getEmailCiphertext(),
+                  "Email unavailable"
+          ),
           user.getRole(),
           user.isActive(),
           user.isPasswordChangeRequired(),
@@ -396,12 +426,14 @@ public class AuthService {
   );
  }
 
- private String decryptForResponse(String ciphertext, String fallback) {
+ private String decryptForResponse(
+         String ciphertext,
+         String fallback
+ ) {
+
   try {
    return crypto.decrypt(ciphertext);
   } catch (IllegalArgumentException exception) {
-   // Development seed rows may contain documented placeholder ciphertext.
-   // Keep the admin list usable without exposing encrypted database values.
    return fallback;
   }
  }
@@ -419,6 +451,17 @@ public class AuthService {
           "Set-Cookie",
           cookie(jwt.create(user))
                   .maxAge(jwt.maxAge())
+                  .build()
+                  .toString()
+  );
+ }
+
+ private void clearCookie(HttpServletResponse response) {
+
+  response.addHeader(
+          "Set-Cookie",
+          cookie("")
+                  .maxAge(0)
                   .build()
                   .toString()
   );

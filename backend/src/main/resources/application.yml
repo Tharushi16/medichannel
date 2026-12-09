@@ -1,5 +1,5 @@
+
 server:
-  # Heroku provides PORT at runtime; SERVER_PORT remains useful for local Docker.
   port: ${PORT:${SERVER_PORT:8080}}
   forward-headers-strategy: framework
   compression:
@@ -16,11 +16,17 @@ logging:
 spring:
   application:
     name: medichannel-api
+
   datasource:
-    # Heroku's DATABASE_URL is converted to JDBC by HerokuDatabaseConfig.
     url: ${JDBC_DATABASE_URL:${DB_URL:jdbc:postgresql://localhost:5432/medichannel_db}}
     username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD:123456}
+    password: ${DB_PASSWORD:}
+
+  flyway:
+    enabled: true
+    locations:
+      - filesystem:../database/migrations
+
   jpa:
     hibernate:
       ddl-auto: validate
@@ -28,9 +34,10 @@ spring:
     properties:
       hibernate:
         jdbc:
-          time_zone: ${APP_BUSINESS_TIME_ZONE:UTC}
+          time_zone: UTC
+
   jackson:
-    time-zone: ${APP_BUSINESS_TIME_ZONE:UTC}
+    time-zone: Asia/Colombo
 
 management:
   endpoints:
@@ -39,20 +46,25 @@ management:
         include: health,info
 
 app:
-  business-time-zone: ${APP_BUSINESS_TIME_ZONE:UTC}
+  business-time-zone: ${APP_BUSINESS_TIME_ZONE:Asia/Colombo}
   local-fixtures-enabled: ${APP_LOCAL_FIXTURES_ENABLED:false}
   frontend-url: ${FRONTEND_URL:http://localhost:3000}
+
   jwt:
     secret: ${JWT_SECRET:}
     expiration-minutes: ${JWT_EXPIRATION_MINUTES:30}
+
   encryption:
     key-base64: ${APP_ENCRYPTION_KEY_BASE64:}
+
   hmac:
     key-base64: ${APP_HMAC_KEY_BASE64:}
+
   initial-admin:
     name: ${INITIAL_ADMIN_NAME:System Administrator}
     email: ${INITIAL_ADMIN_EMAIL:}
     password: ${INITIAL_ADMIN_PASSWORD:}
+
   auth:
     cookie-name: ${AUTH_COOKIE_NAME:medichannel_token}
     secure-cookie: ${AUTH_SECURE_COOKIE:false}

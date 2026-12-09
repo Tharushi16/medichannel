@@ -11,19 +11,27 @@ import lk.medichannel.session.repository.SessionRepository;
 
 import lk.medichannel.queue.dto.QueueResponse;
 import lk.medichannel.notification.NotificationService;
+import lk.medichannel.patient.Patient;
 import lk.medichannel.patient.PatientRepository;
+import lk.medichannel.doctor.entity.Doctor;
+import lk.medichannel.doctor.repository.DoctorRepository;
+
+import lk.medichannel.security.CurrentUser;
+import lk.medichannel.user.UserRole;
 
 import lk.medichannel.websocket.controller.QueueWebSocketController;
 import lk.medichannel.websocket.dto.QueueUpdateMessage;
 
 import lk.medichannel.exception.ResourceNotFoundException;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -34,19 +42,22 @@ public class QueueService {
     private final QueueWebSocketController queueWebSocketController;
     private final PatientRepository patientRepository;
     private final NotificationService notificationService;
+    private final DoctorRepository doctorRepository;
 
     public QueueService(
             AppointmentRepository appointmentRepository,
             SessionRepository sessionRepository,
             QueueWebSocketController queueWebSocketController,
             PatientRepository patientRepository,
-            NotificationService notificationService
+            NotificationService notificationService,
+            DoctorRepository doctorRepository
     ) {
         this.appointmentRepository = appointmentRepository;
         this.sessionRepository = sessionRepository;
         this.queueWebSocketController = queueWebSocketController;
         this.patientRepository = patientRepository;
         this.notificationService = notificationService;
+        this.doctorRepository = doctorRepository;
     }
 
     // Validate IDs
@@ -97,9 +108,48 @@ public class QueueService {
                 );
     }
 
+    // Retrieve only the logged-in customer's own queue entry
+    @Transactional(readOnly = true)
+    public List<QueueResponse> getPatientQueue(
+            Long sessionId,
+            CurrentUser actor
+    ) {
+
+        Session session = getSession(sessionId);
+
+        if (actor == null || actor.role() != UserRole.CUSTOMER) {
+            throw new AccessDeniedException(
+                    "Only customers can access their personal queue."
+            );
+        }
+
+        Patient patient = patientRepository.findByUserId(actor.id())
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Patient profile not found."
+                        )
+                );
+
+        return appointmentRepository.findByPatientId(patient.getId())
+                .stream()
+                .filter(appointment ->
+                        appointment.getSessionId().equals(sessionId)
+                )
+                .filter(appointment ->
+                        appointment.getAppointmentStatus() == AppointmentStatus.BOOKED
+                                || appointment.getAppointmentStatus() == AppointmentStatus.ARRIVED
+                                || appointment.getAppointmentStatus() == AppointmentStatus.IN_CONSULTATION
+                )
+                .sorted(Comparator.comparing(
+                        Appointment::getAppointmentNumber
+                ))
+                .map(appointment -> toResponse(appointment, session))
+                .toList();
+    }
+
     // Call next arrived patient
     @Transactional
-    public QueueResponse callNextPatient(Long sessionId) {
+    public QueueResponse callNextPatient(Long sessionId, CurrentUser actor) {
 
         validateId(sessionId, "Session ID");
 
@@ -111,6 +161,13 @@ public class QueueService {
                 );
 
         validateActiveSession(session);
+        assertSessionStaffAccess(
+                session,
+                actor,
+                UserRole.DOCTOR,
+                UserRole.MANAGER,
+                UserRole.ADMIN
+        );
 
         List<Appointment> currentPatient =
                 appointmentRepository.findBySessionIdAndAppointmentStatus(
@@ -201,13 +258,14 @@ public class QueueService {
 
     // Mark patient as arrived
     @Transactional
-    public QueueResponse markPatientArrived(Long appointmentId) {
+    public QueueResponse markPatientArrived(Long appointmentId, CurrentUser actor) {
 
         Appointment appointment = getAppointment(appointmentId);
 
         Session session = getSession(appointment.getSessionId());
 
         validateActiveSession(session);
+        requireRole(actor, UserRole.CASHIER, UserRole.MANAGER, UserRole.ADMIN);
 
         if (appointment.getAppointmentStatus() != AppointmentStatus.BOOKED) {
 
@@ -237,11 +295,19 @@ public class QueueService {
 
     // Complete current consultation
     @Transactional
-    public QueueResponse completeAppointment(Long appointmentId) {
+    public QueueResponse completeAppointment(Long appointmentId, CurrentUser actor) {
 
         Appointment appointment = getAppointment(appointmentId);
 
         Session session = getSession(appointment.getSessionId());
+
+        assertSessionStaffAccess(
+                session,
+                actor,
+                UserRole.DOCTOR,
+                UserRole.MANAGER,
+                UserRole.ADMIN
+        );
 
         if (session.getStatus() != SessionStatus.IN_PROGRESS) {
 
@@ -277,13 +343,21 @@ public class QueueService {
 
     // Mark patient as no-show
     @Transactional
-    public QueueResponse markPatientNoShow(Long appointmentId) {
+    public QueueResponse markPatientNoShow(Long appointmentId, CurrentUser actor) {
 
         Appointment appointment = getAppointment(appointmentId);
 
         Session session = getSession(appointment.getSessionId());
 
         validateActiveSession(session);
+        assertSessionStaffAccess(
+                session,
+                actor,
+                UserRole.DOCTOR,
+                UserRole.MANAGER,
+                UserRole.CASHIER,
+                UserRole.ADMIN
+        );
 
         if (appointment.getAppointmentStatus() != AppointmentStatus.BOOKED &&
                 appointment.getAppointmentStatus() != AppointmentStatus.ARRIVED) {
@@ -351,11 +425,19 @@ public class QueueService {
         }
     }
 
-    // Retrieve current queue
+    // Retrieve current queue for authorized staff
     @Transactional(readOnly = true)
-    public List<QueueResponse> getQueue(Long sessionId) {
+    public List<QueueResponse> getQueue(Long sessionId, CurrentUser actor) {
 
         Session session = getSession(sessionId);
+        assertSessionStaffAccess(
+                session,
+                actor,
+                UserRole.DOCTOR,
+                UserRole.MANAGER,
+                UserRole.CASHIER,
+                UserRole.ADMIN
+        );
 
         List<Appointment> appointments =
                 appointmentRepository
@@ -440,4 +522,43 @@ public class QueueService {
                         "There are approximately three patients ahead of you. Please stay ready for your consultation."
                 ));
     }
+
+    // Enforce role and doctor ownership in the service layer as well as the controller.
+    private void assertSessionStaffAccess(
+            Session session,
+            CurrentUser actor,
+            UserRole... allowedRoles
+    ) {
+        requireRole(actor, allowedRoles);
+
+        if (actor.role() == UserRole.DOCTOR) {
+            Doctor doctor = doctorRepository.findByUserId(actor.id())
+                    .orElseThrow(() -> new AccessDeniedException(
+                            "Doctor profile is not available for this account."
+                    ));
+
+            if (!doctor.getId().equals(session.getDoctorId())) {
+                throw new AccessDeniedException(
+                        "You may only manage the queue for your own sessions."
+                );
+            }
+        }
+    }
+
+    private void requireRole(CurrentUser actor, UserRole... allowedRoles) {
+        if (actor == null || actor.role() == null) {
+            throw new AccessDeniedException("Authentication is required.");
+        }
+
+        for (UserRole allowedRole : allowedRoles) {
+            if (actor.role() == allowedRole) {
+                return;
+            }
+        }
+
+        throw new AccessDeniedException(
+                "You are not allowed to perform this queue operation."
+        );
+    }
+
 }

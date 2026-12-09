@@ -1,257 +1,585 @@
-/* Page & Dot Background */
+
+/* =========================================
+   MEDICHANNEL - APPOINTMENT RECEIPT
+========================================= */
+
 .receipt-page {
+  width: 100%;
   min-height: 100vh;
-  background-color: #07191c;
-  background-image: radial-gradient(rgba(45, 212, 191, 0.16) 1px, transparent 1px);
-  background-size: 24px 24px;
-  color: #ffffff;
+  padding: 40px 24px;
+  background: #f8fafc;
+  color: #1e293b;
+  font-family: Arial, Helvetica, sans-serif;
+  box-sizing: border-box;
+}
+
+.receipt-container {
+  width: 100%;
+  max-width: 850px;
+  margin: 0 auto;
+}
+
+/* =========================================
+   SUCCESS HEADING
+========================================= */
+
+.receipt-success-heading {
+  text-align: center;
+  margin-bottom: 28px;
+}
+
+.receipt-success-icon {
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 18px;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
-  box-sizing: border-box;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-}
-
-.receipt-loading {
-  font-size: 14px;
-  color: #5eead4;
-}
-
-/* Main Receipt Card */
-.receipt-card {
-  width: 100%;
-  max-width: 448px;
-  background-color: rgba(8, 25, 30, 0.95);
-  border: 1px solid rgba(20, 184, 166, 0.25);
-  border-radius: 24px;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  box-sizing: border-box;
-}
-
-@media (min-width: 640px) {
-  .receipt-card {
-    padding: 28px;
-  }
-}
-
-/* Header */
-.receipt-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  border-bottom: 1px solid rgba(20, 184, 166, 0.15);
-  padding-bottom: 16px;
+  color: #0d9488;
+  background: #ccfbf1;
+  border-radius: 50%;
 }
 
 .receipt-eyebrow {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: #2dd4bf;
-  margin: 0;
-}
-
-.receipt-title {
-  font-size: 20px;
+  margin: 0 0 9px;
+  color: #0d9488;
+  font-size: 12px;
   font-weight: 800;
-  color: #ffffff;
-  margin: 4px 0 0;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
 }
 
-@media (min-width: 640px) {
-  .receipt-title {
-    font-size: 24px;
-  }
+.receipt-success-heading h1 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.3;
 }
 
-.receipt-close-btn {
+.receipt-intro {
+  max-width: 570px;
+  margin: 10px auto 0;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+/* =========================================
+   MAIN RECEIPT CARD
+========================================= */
+
+.receipt-card {
+  width: 100%;
+  padding: 30px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
+  box-sizing: border-box;
+}
+
+/* =========================================
+   RECEIPT HEADER
+========================================= */
+
+.receipt-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.receipt-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #0f172a;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.receipt-brand-icon {
   width: 36px;
   height: 36px;
-  border-radius: 12px;
-  background-color: rgba(4, 47, 46, 0.7);
-  border: 1px solid rgba(20, 184, 166, 0.25);
-  color: #cbd5e1;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.receipt-close-btn:hover {
-  background-color: #134e4a;
-  color: #ffffff;
-}
-
-/* Status Banner */
-.receipt-status-box {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.receipt-check-circle {
-  width: 48px;
-  height: 48px;
-  border-radius: 9999px;
-  background-color: rgba(4, 47, 46, 0.8);
-  border: 1px solid rgba(45, 212, 191, 0.5);
-  color: #5eead4;
-  font-size: 20px;
-  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
+  color: #0d9488;
+  background: #ccfbf1;
+  border-radius: 10px;
 }
 
-.receipt-confirmed-heading {
-  font-size: 20px;
-  font-weight: 800;
-  color: #ffffff;
-  margin: 0;
-}
-
-.receipt-subtext {
+.receipt-card-subtitle {
+  margin: 5px 0 0 46px;
+  color: #64748b;
   font-size: 12px;
-  color: #94a3b8;
-  margin: 0;
 }
 
-/* 3 Highlight Boxes */
-.receipt-highlights {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  text-align: center;
-}
-
-.highlight-box {
-  border-radius: 16px;
-  border: 1px solid rgba(20, 184, 166, 0.25);
-  background-color: rgba(7, 25, 28, 0.85);
-  padding: 12px;
-  min-width: 0;
-}
-
-.highlight-label {
-  font-size: 10px;
+.receipt-confirmed-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  color: #047857;
+  background: #d1fae5;
+  border-radius: 30px;
+  font-size: 12px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #94a3b8;
-  margin: 0;
-}
-
-.highlight-value-teal {
-  font-size: 14px;
-  font-weight: 800;
-  color: #5eead4;
-  margin: 4px 0 0;
-}
-
-.highlight-value-white {
-  font-size: 12px;
-  font-weight: 800;
-  color: #ffffff;
-  margin: 4px 0 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Details Table-like Rows */
-.receipt-details {
-  border-radius: 16px;
-  border: 1px solid rgba(20, 184, 166, 0.2);
-  background-color: rgba(7, 25, 28, 0.8);
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  font-size: 13px;
-}
+/* =========================================
+   HIGHLIGHT BOXES
+========================================= */
 
-.detail-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.detail-label {
-  color: #94a3b8;
-  flex-shrink: 0;
-}
-
-.detail-value {
-  font-weight: 700;
-  color: #ffffff;
-  text-align: right;
-  max-width: 65%;
-  word-break: break-word;
-}
-
-.detail-total-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(20, 184, 166, 0.15);
-}
-
-.detail-total-value {
-  font-weight: 800;
-  color: #5eead4;
-  text-align: right;
-}
-
-/* Action Buttons */
-.receipt-actions {
+.receipt-highlights {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-  padding-top: 4px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 24px;
 }
 
-.btn-close-window {
-  padding: 12px 16px;
-  border-radius: 12px;
-  background-color: #07191c;
-  border: 1px solid rgba(20, 184, 166, 0.25);
-  color: #e2e8f0;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
+.receipt-highlight {
+  min-width: 0;
+  padding: 17px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-sizing: border-box;
 }
 
-.btn-close-window:hover {
-  background-color: rgba(4, 47, 46, 0.7);
+.receipt-highlight-primary {
+  background: #f0fdfa;
+  border-color: #99f6e4;
 }
 
-.btn-dashboard {
-  padding: 12px 16px;
-  border-radius: 12px;
-  background-color: #0d9488;
-  color: #ffffff;
-  font-size: 13px;
-  font-weight: 600;
-  text-align: center;
-  text-decoration: none;
+.receipt-highlight-icon {
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
+  color: #0d9488;
+  background: #ccfbf1;
+  border-radius: 9px;
+  margin-bottom: 12px;
 }
 
-.btn-dashboard:hover {
-  background-color: #14b8a6;
+.receipt-highlight-label {
+  margin: 0;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
 }
 
+.receipt-highlight-value {
+  margin: 7px 0 0;
+  color: #1e293b;
+  font-size: 17px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.receipt-highlight-number {
+  color: #0f766e;
+  font-size: 24px;
+}
+
+/* =========================================
+   SECTIONS
+========================================= */
+
+.receipt-section {
+  margin-top: 30px;
+}
+
+.receipt-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.receipt-section-icon {
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #0d9488;
+  background: #ccfbf1;
+  border-radius: 9px;
+}
+
+.receipt-section-heading h2 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+/* =========================================
+   DOCTOR INFORMATION
+========================================= */
+
+.receipt-doctor-card {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 17px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+}
+
+.receipt-doctor-avatar {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #0d9488;
+  background: #ccfbf1;
+  border-radius: 50%;
+}
+
+.receipt-doctor-info {
+  min-width: 0;
+}
+
+.receipt-doctor-name {
+  margin: 0;
+  color: #0f172a;
+  font-size: 16px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.receipt-doctor-speciality {
+  margin: 5px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+/* =========================================
+   APPOINTMENT DETAILS
+========================================= */
+
+.receipt-details {
+  padding: 5px 18px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+}
+
+.receipt-detail-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 17px 0;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.receipt-detail-row:last-child {
+  border-bottom: none;
+}
+
+.receipt-detail-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-shrink: 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.receipt-detail-label svg {
+  color: #0d9488;
+}
+
+.receipt-detail-value {
+  max-width: 60%;
+  margin: 0;
+  color: #1e293b;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.receipt-status-value {
+  color: #047857;
+}
+
+/* =========================================
+   INFORMATION NOTE
+========================================= */
+
+.receipt-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin-top: 25px;
+  padding: 15px;
+  color: #0f766e;
+  background: #f0fdfa;
+  border: 1px solid #99f6e4;
+  border-radius: 12px;
+}
+
+.receipt-note svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.receipt-note p {
+  margin: 0;
+  color: #475569;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+/* =========================================
+   ACTION BUTTONS
+========================================= */
+
+.receipt-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 26px;
+}
+
+.receipt-primary-button,
+.receipt-secondary-button {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  transition: all 0.2s ease;
+  box-sizing: border-box;
+}
+
+.receipt-primary-button {
+  color: #ffffff;
+  background: #0d9488;
+  border: 1px solid #0d9488;
+}
+
+.receipt-primary-button:hover {
+  background: #0f766e;
+  border-color: #0f766e;
+}
+
+.receipt-secondary-button {
+  color: #334155;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+}
+
+.receipt-secondary-button:hover {
+  color: #0f766e;
+  background: #f0fdfa;
+  border-color: #5eead4;
+}
+
+.receipt-footer-text {
+  margin: 24px 0 0;
+  color: #94a3b8;
+  font-size: 12px;
+  text-align: center;
+}
+
+/* =========================================
+   LOADING AND ERROR STATES
+========================================= */
+
+.receipt-state-card {
+  width: 100%;
+  max-width: 480px;
+  margin: 70px auto;
+  padding: 40px 28px;
+  text-align: center;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.05);
+  box-sizing: border-box;
+}
+
+.receipt-loading-icon {
+  color: #0d9488;
+  animation: receipt-spin 1s linear infinite;
+}
+
+.receipt-state-icon {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+.receipt-error-icon {
+  color: #e11d48;
+  background: #fff1f2;
+}
+
+.receipt-state-card h2 {
+  margin: 17px 0 8px;
+  color: #0f172a;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.receipt-state-card p {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.receipt-error-card .receipt-primary-button {
+  width: fit-content;
+  margin: 22px auto 0;
+}
+
+@keyframes receipt-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 650px) {
+  .receipt-page {
+    padding: 28px 15px;
+  }
+
+  .receipt-success-heading h1 {
+    font-size: 24px;
+  }
+
+  .receipt-card {
+    padding: 20px;
+    border-radius: 16px;
+  }
+
+  .receipt-highlights {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .receipt-highlight {
+    display: grid;
+    grid-template-columns: 36px 1fr;
+    align-items: center;
+    column-gap: 12px;
+    padding: 12px;
+  }
+
+  .receipt-highlight-icon {
+    grid-row: span 2;
+    margin: 0;
+  }
+
+  .receipt-highlight-label {
+    align-self: end;
+  }
+
+  .receipt-highlight-value {
+    margin-top: 3px;
+    font-size: 15px;
+  }
+
+  .receipt-highlight-number {
+    font-size: 19px;
+  }
+
+  .receipt-detail-row {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .receipt-detail-value {
+    max-width: 100%;
+    padding-left: 25px;
+    text-align: left;
+  }
+
+  .receipt-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 420px) {
+  .receipt-page {
+    padding: 22px 11px;
+  }
+
+  .receipt-card {
+    padding: 16px;
+  }
+
+  .receipt-success-heading h1 {
+    font-size: 21px;
+  }
+
+  .receipt-intro {
+    font-size: 13px;
+  }
+
+  .receipt-card-header {
+    align-items: flex-start;
+  }
+
+  .receipt-brand {
+    font-size: 16px;
+  }
+
+  .receipt-confirmed-badge {
+    padding: 7px 9px;
+    font-size: 11px;
+  }
+
+  .receipt-section-heading h2 {
+    font-size: 14px;
+  }
+}
+
+
+/* Appointment status variations */
+
+.receipt-status-confirmed {
+  color: #047857;
+  background: #d1fae5;
+}
+
+.receipt-status-completed {
+  color: #1d4ed8;
+  background: #dbeafe;
+}
+
+.receipt-status-cancelled {
+  color: #be123c;
+  background: #ffe4e6;
+}

@@ -32,7 +32,7 @@ const PUBLIC_PATHS = new Set([
   "/forbidden",
 ]);
 
-function normalisePath(path) {
+function normalizePath(path) {
   return path.length > 1
     ? path.replace(/\/+$/, "")
     : path;
@@ -66,9 +66,8 @@ function redirectToForbidden(request) {
 }
 
 export async function middleware(request) {
-  const pathname = normalisePath(request.nextUrl.pathname);
+  const pathname = normalizePath(request.nextUrl.pathname);
 
-  // Allow public login and registration pages.
   if (PUBLIC_PATHS.has(pathname)) {
     return NextResponse.next();
   }
@@ -88,78 +87,74 @@ export async function middleware(request) {
     return redirectToLogin(request, rule.role);
   }
 
-  const backendUrl = process.env.BACKEND_API_URL;
-
-  if (!backendUrl) {
-    console.error("BACKEND_API_URL is not configured");
-
-    return NextResponse.json(
-      { message: "Backend API URL is not configured" },
-      { status: 500 }
-    );
-  }
-
   try {
-    const response = await fetch(
-      `${backendUrl.replace(/\/+$/, "")}/api/auth/me`,
-      {
-        method: "GET",
-        headers: {
-          Cookie: `${cookieName}=${token}`,
-          Accept: "application/json",
-        },
-        cache: "no-store",
-        signal: AbortSignal.timeout(5000),
-      }
-    );
+    // Use the existing Next.js authentication proxy.
+    // This proxy validates the JWT through Spring Boot.
+    const sessionUrl = new URL("/api/auth/me", request.url);
 
-    if (response.status === 401) {
+    const sessionResponse = await fetch(sessionUrl, {
+      method: "GET",
+      headers: {
+        Cookie: `${cookieName}=${token}`,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+    });
+
+    if (sessionResponse.status === 401) {
       return redirectToLogin(request, rule.role);
     }
 
-    if (response.status === 403) {
+    if (sessionResponse.status === 403) {
       return redirectToForbidden(request);
     }
 
-    if (!response.ok) {
-      console.error(
-        "Backend authentication failed:",
-        response.status
-      );
-
-      return NextResponse.json(
-        { message: "Authentication service unavailable" },
-        { status: 503 }
+    if (!sessionResponse.ok) {
+      return new NextResponse(
+        JSON.stringify({
+          message: "Authentication service is unavailable.",
+        }),
+        {
+          status: 503,
+          headers: {
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store",
+          },
+        }
       );
     }
 
-    const user = await response.json();
+    const user = await sessionResponse.json();
 
-    if (!user?.role) {
+    if (!user?.id || !user?.role) {
       return redirectToLogin(request, rule.role);
     }
 
+    // A user can only access their own role area.
     if (user.role !== rule.role) {
       return redirectToForbidden(request);
     }
 
-    const nextResponse = NextResponse.next();
+    const response = NextResponse.next();
 
-    nextResponse.headers.set(
+    response.headers.set(
       "Cache-Control",
       "private, no-store"
     );
 
-    return nextResponse;
-  } catch (error) {
-    console.error(
-      "Middleware authentication error:",
-      error
-    );
-
-    return NextResponse.json(
-      { message: "Authentication service unavailable" },
-      { status: 503 }
+    return response;
+  } catch {
+    return new NextResponse(
+      JSON.stringify({
+        message: "Unable to verify your session.",
+      }),
+      {
+        status: 503,
+        headers: {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+        },
+      }
     );
   }
 }

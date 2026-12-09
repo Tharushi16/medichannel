@@ -13,6 +13,7 @@ const FORWARDED_REQUEST_HEADERS = [
   "content-type",
   "authorization",
   "x-request-id",
+  "x-xsrf-token",
 ];
 
 const FORWARDED_RESPONSE_HEADERS = [
@@ -47,9 +48,9 @@ async function forwardRequest(request, context) {
       );
     }
 
-    const safePath = path.map((segment) =>
-      encodeURIComponent(segment)
-    ).join("/");
+    const safePath = path
+      .map((segment) => encodeURIComponent(segment))
+      .join("/");
 
     const baseUrl = backendUrl.replace(/\/+$/, "");
     const incomingUrl = new URL(request.url);
@@ -67,12 +68,19 @@ async function forwardRequest(request, context) {
       }
     }
 
-    // Forward the HTTP-only JWT cookie to Spring Boot.
+    // Forward authentication and CSRF cookies to Spring Boot.
     const cookieStore = await cookies();
-    const token = cookieStore.get(COOKIE_NAME)?.value;
+    const cookieValues = cookieStore.getAll();
 
-    if (token) {
-      headers.set("Cookie", `${COOKIE_NAME}=${token}`);
+    const forwardedCookies = cookieValues
+      .filter((cookie) =>
+        cookie.name === COOKIE_NAME ||
+        cookie.name === "XSRF-TOKEN"
+      )
+      .map((cookie) => `${cookie.name}=${cookie.value}`);
+
+    if (forwardedCookies.length > 0) {
+      headers.set("Cookie", forwardedCookies.join("; "));
     }
 
     const hasBody = !["GET", "HEAD"].includes(request.method);
@@ -99,6 +107,20 @@ async function forwardRequest(request, context) {
     }
 
     responseHeaders.set("Cache-Control", "no-store");
+
+    // Preserve every Set-Cookie header returned by Spring Boot.
+    // This is needed for the browser to receive XSRF-TOKEN.
+    if (typeof backendResponse.headers.getSetCookie === "function") {
+      for (const cookie of backendResponse.headers.getSetCookie()) {
+        responseHeaders.append("Set-Cookie", cookie);
+      }
+    } else {
+      const cookie = backendResponse.headers.get("set-cookie");
+
+      if (cookie) {
+        responseHeaders.append("Set-Cookie", cookie);
+      }
+    }
 
     const responseBody =
       request.method === "HEAD" ||

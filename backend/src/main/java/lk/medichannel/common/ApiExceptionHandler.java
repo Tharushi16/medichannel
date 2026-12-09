@@ -4,6 +4,7 @@ import jakarta.validation.ConstraintViolationException;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import lk.medichannel.auth.AuthenticationFailureException;
+import lk.medichannel.exception.DuplicateResourceException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -35,6 +36,14 @@ public class ApiExceptionHandler {
     public ResponseEntity<Map<String, String>> forbidden(HttpServletRequest request) {
         log.warn("{} {} rejected: access denied", request.getMethod(), request.getRequestURI());
         return response(HttpStatus.FORBIDDEN, "Access denied.");
+    }
+
+    @ExceptionHandler(DuplicateResourceException.class)
+    public ResponseEntity<Map<String, String>> duplicateResource(
+            DuplicateResourceException exception,
+            HttpServletRequest request) {
+        log.warn("{} {} returned 409: {}", request.getMethod(), request.getRequestURI(), safeMessage(exception));
+        return response(HttpStatus.CONFLICT, safeMessage(exception));
     }
 
     @ExceptionHandler(EntityNotFoundException.class)

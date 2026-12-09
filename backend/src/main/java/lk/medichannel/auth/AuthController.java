@@ -1,3 +1,4 @@
+
 package lk.medichannel.auth;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -7,7 +8,9 @@ import jakarta.validation.Valid;
 import lk.medichannel.security.CurrentUser;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -18,6 +21,20 @@ public class AuthController {
 
  public AuthController(AuthService service) {
   this.service = service;
+ }
+
+ /**
+  * Initializes the CSRF token cookie for browser requests.
+  * The frontend calls this before its first state-changing request.
+  */
+ @GetMapping("/csrf")
+ public ResponseEntity<Void> csrf(CsrfToken csrfToken) {
+
+  // Accessing the token forces Spring Security to generate
+  // and save the XSRF-TOKEN cookie.
+  csrfToken.getToken();
+
+  return ResponseEntity.noContent().build();
  }
 
  @PostMapping("/register")
@@ -68,8 +85,9 @@ public class AuthController {
  public void change(
          @AuthenticationPrincipal CurrentUser user,
          @Valid @RequestBody AuthDtos.ChangePasswordRequest request,
-         HttpServletRequest http
+         HttpServletRequest http,
+         HttpServletResponse response
  ) {
-  service.changePassword(user, request, http);
+  service.changePassword(user, request, http, response);
  }
 }

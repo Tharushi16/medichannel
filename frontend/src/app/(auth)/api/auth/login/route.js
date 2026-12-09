@@ -7,6 +7,35 @@ export const dynamic = "force-dynamic";
 const COOKIE_NAME =
   process.env.AUTH_COOKIE_NAME || "medichannel_token";
 
+const CSRF_COOKIE_NAME = "XSRF-TOKEN";
+
+function getSetCookies(headers) {
+  if (typeof headers.getSetCookie === "function") {
+    return headers.getSetCookie();
+  }
+
+  const combined = headers.get("set-cookie");
+  return combined ? [combined] : [];
+}
+
+function getCookieValue(setCookies, cookieName) {
+  const prefix = `${cookieName}=`;
+
+  for (const cookie of setCookies) {
+    const parts = cookie.split(";");
+
+    for (const part of parts) {
+      const trimmed = part.trim();
+
+      if (trimmed.startsWith(prefix)) {
+        return trimmed.slice(prefix.length);
+      }
+    }
+  }
+
+  return null;
+}
+
 export async function POST(request) {
   const backendUrl = process.env.BACKEND_API_URL;
 
@@ -20,7 +49,12 @@ export async function POST(request) {
   try {
     const body = await request.json();
 
-    if (!body.email || !body.password) {
+    if (
+      typeof body.email !== "string" ||
+      !body.email.trim() ||
+      typeof body.password !== "string" ||
+      !body.password
+    ) {
       return NextResponse.json(
         { message: "Email and password are required" },
         { status: 400 }
@@ -29,6 +63,43 @@ export async function POST(request) {
 
     const baseUrl = backendUrl.replace(/\/+$/, "");
 
+    // First request a CSRF token from Spring Security.
+    const csrfResponse = await fetch(
+      `${baseUrl}/api/auth/csrf`,
+      {
+        method: "GET",
+        headers: {
+          Accept: "application/json",
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(15000),
+      }
+    );
+
+    if (!csrfResponse.ok) {
+      return NextResponse.json(
+        { message: "Unable to initialize secure login" },
+        { status: 502 }
+      );
+    }
+
+    const csrfCookies = getSetCookies(
+      csrfResponse.headers
+    );
+
+    const csrfToken = getCookieValue(
+      csrfCookies,
+      CSRF_COOKIE_NAME
+    );
+
+    if (!csrfToken) {
+      return NextResponse.json(
+        { message: "CSRF token was not received" },
+        { status: 502 }
+      );
+    }
+
+    // Submit login with the CSRF cookie and matching header.
     const backendResponse = await fetch(
       `${baseUrl}/api/auth/login`,
       {
@@ -36,6 +107,8 @@ export async function POST(request) {
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
+          Cookie: `${CSRF_COOKIE_NAME}=${csrfToken}`,
+          "X-XSRF-TOKEN": csrfToken,
         },
         body: JSON.stringify({
           email: body.email.trim(),
@@ -46,7 +119,9 @@ export async function POST(request) {
       }
     );
 
-    const data = await backendResponse.json().catch(() => null);
+    const data = await backendResponse.json().catch(
+      () => null
+    );
 
     if (!backendResponse.ok) {
       return NextResponse.json(
@@ -58,7 +133,6 @@ export async function POST(request) {
       );
     }
 
-    // Spring Boot returns LoginResponse containing user.
     if (!data?.user?.id || !data?.user?.role) {
       return NextResponse.json(
         { message: "Invalid login response from backend" },
@@ -66,35 +140,25 @@ export async function POST(request) {
       );
     }
 
-    // Read the JWT cookie from Spring Boot.
-    const setCookies =
-      typeof backendResponse.headers.getSetCookie === "function"
-        ? backendResponse.headers.getSetCookie()
-        : [backendResponse.headers.get("set-cookie")].filter(Boolean);
-
-    const jwtCookie = setCookies.find((cookie) =>
-      cookie.startsWith(`${COOKIE_NAME}=`)
+    const loginCookies = getSetCookies(
+      backendResponse.headers
     );
 
-    if (!jwtCookie) {
+    const jwtCookie = loginCookies.find((cookie) =>
+      cookie.trim().startsWith(`${COOKIE_NAME}=`)
+    );
+
+    const jwtToken = jwtCookie
+      ? getCookieValue([jwtCookie], COOKIE_NAME)
+      : null;
+
+    if (!jwtToken) {
       return NextResponse.json(
         { message: "Authentication token was not received" },
         { status: 502 }
       );
     }
 
-    const cookieValue = jwtCookie
-      .slice(COOKIE_NAME.length + 1)
-      .split(";")[0];
-
-    if (!cookieValue) {
-      return NextResponse.json(
-        { message: "Authentication token is empty" },
-        { status: 502 }
-      );
-    }
-
-    // Keep JWT inaccessible to frontend JavaScript.
     const response = NextResponse.json(data, {
       status: 200,
       headers: {
@@ -102,17 +166,32 @@ export async function POST(request) {
       },
     });
 
-    response.cookies.set(COOKIE_NAME, cookieValue, {
+    // JWT remains inaccessible to browser JavaScript.
+    response.cookies.set(COOKIE_NAME, jwtToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
       maxAge:
-        Number(process.env.JWT_EXPIRATION_MINUTES || 30) * 60,
+        Number(process.env.JWT_EXPIRATION_MINUTES || 30) *
+        60,
     });
 
-    return response;
+    // The frontend needs this cookie to send CSRF headers
+    // with subsequent state-changing requests.
+    response.cookies.set(
+      CSRF_COOKIE_NAME,
+      csrfToken,
+      {
+        httpOnly: false,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: 60 * 60 * 24,
+      }
+    );
 
+    return response;
   } catch (error) {
     console.error("Login API error:", error);
 
