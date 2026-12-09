@@ -266,3 +266,40 @@ tbody tr:hover {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------- Scrollbars (all pages) ---------- */
+
+/* Slim, neutral thumb with a teal hover. Sidebars set their own colours in
+   staff-shell.css, which take precedence because they are more specific. */
+
+/* Standard properties: Firefox and Chromium 121+ */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #9fb3c8 transparent;
+}
+
+/* WebKit/Blink fallback for Safari and older Chromium */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: #9fb3c8;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #087f8c;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}

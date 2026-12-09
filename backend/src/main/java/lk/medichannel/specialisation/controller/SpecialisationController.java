@@ -62,6 +62,20 @@ public class SpecialisationController {
         return ResponseEntity.ok(updatedSpecialisation);
     }
 
+
+    // Activate or deactivate a specialisation without deleting its history.
+    @PatchMapping("/{id}/active")
+    @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
+    public ResponseEntity<SpecialisationResponse> updateSpecialisationStatus(
+            @Positive(message = "Specialisation ID must be positive")
+            @PathVariable Long id,
+            @RequestParam boolean value) {
+
+        return ResponseEntity.ok(
+                specialisationService.updateSpecialisationStatus(id, value)
+        );
+    }
+
     // 3. Retrieve All Specialisations
     @GetMapping
     public ResponseEntity<List<SpecialisationResponse>> getAllSpecialisations() {

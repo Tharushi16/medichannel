@@ -1,9 +1,10 @@
-
 .specialisation-page {
-  max-width: 1200px;
+  width: 100%;
+  max-width: 1320px;
   margin: 0 auto;
-  padding: 35px 25px;
-  color: #172033;
+  padding: 30px clamp(15px, 3vw, 34px);
+  color: #172b3a;
+  background: #f4f7fa;
 }
 
 .specialisation-header {
@@ -11,180 +12,274 @@
   justify-content: space-between;
   align-items: center;
   gap: 20px;
-  margin-bottom: 28px;
+  margin-bottom: 25px;
 }
 
 .specialisation-brand {
-  color: #6654c8;
-  font-size: 12px;
-  font-weight: 700;
+  margin: 0 0 8px;
+  color: #087e8b;
+  font-size: 11px;
+  font-weight: 800;
   letter-spacing: 1.2px;
 }
 
 .specialisation-header h1 {
-  margin: 8px 0;
-  font-size: 30px;
+  margin: 0;
+  color: #15364b;
+  font-size: clamp(26px, 3vw, 33px);
 }
 
-.specialisation-header p {
-  color: #687386;
+.specialisation-header p:not(.specialisation-brand) {
+  margin: 8px 0 0;
+  color: #687e8d;
+  font-size: 14px;
 }
 
-.specialisation-back {
-  padding: 11px 17px;
+.specialisation-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.specialisation-back,
+.specialisation-refresh {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 15px;
+  border: 0;
   border-radius: 8px;
-  background: #1c3b55;
-  color: #ffffff;
+  color: #fff;
+  background: #173f55;
   text-decoration: none;
-  font-weight: bold;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
+.specialisation-refresh {
+  background: #087e8b;
+}
+
+.specialisation-refresh:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
 
 .specialisation-stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 18px;
-  margin-bottom: 25px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+  margin-bottom: 22px;
 }
 
 .specialisation-stat-card,
 .specialisation-panel {
-  background: #fff;
-  border: 1px solid #e8eaf0;
+  min-width: 0;
+  padding: 21px;
+  border: 1px solid #e5edf1;
   border-radius: 12px;
-  padding: 22px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(24, 55, 73, .045);
 }
 
 .specialisation-stat-card span {
   display: block;
-  color: #687386;
-  font-size: 14px;
+  color: #687e8d;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .specialisation-stat-card strong {
   display: block;
-  margin-top: 12px;
+  margin-top: 10px;
+  color: #087e8b;
   font-size: 28px;
-  color: #6654c8;
 }
 
 .specialisation-panel {
-  margin-bottom: 25px;
+  margin-bottom: 22px;
 }
 
-.specialisation-panel h2 {
-  margin: 0 0 18px;
-  font-size: 20px;
+.specialisation-panel-heading h2,
+.specialisation-list-heading h2 {
+  margin: 0;
+  color: #173b50;
+  font-size: 19px;
+}
+
+.specialisation-panel-heading p,
+.specialisation-list-heading p {
+  margin: 7px 0 18px;
+  color: #718493;
+  font-size: 12px;
 }
 
 .specialisation-form {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
 }
 
 .specialisation-field {
   display: flex;
+  min-width: 0;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 
 .specialisation-field label {
-  font-size: 14px;
-  font-weight: 600;
+  color: #344f60;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .specialisation-field input,
-.specialisation-search {
+.specialisation-field textarea,
+.specialisation-search,
+.specialisation-filters select {
   width: 100%;
-  padding: 12px;
-  border: 1px solid #dce0e8;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid #d4e0e6;
   border-radius: 8px;
   outline: none;
-  font-size: 14px;
+  color: #1c3444;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+}
+
+.specialisation-field textarea {
+  min-height: 90px;
+  resize: vertical;
 }
 
 .specialisation-field input:focus,
-.specialisation-search:focus {
-  border-color: #6654c8;
+.specialisation-field textarea:focus,
+.specialisation-search:focus,
+.specialisation-filters select:focus {
+  border-color: #087e8b;
+  box-shadow: 0 0 0 3px rgba(8, 126, 139, .11);
 }
 
 .specialisation-form-actions {
   grid-column: 1 / -1;
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 9px;
 }
 
 .specialisation-primary-button,
 .specialisation-cancel-button {
-  padding: 11px 17px;
-  border: none;
+  min-height: 40px;
+  padding: 10px 16px;
+  border: 0;
   border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
   cursor: pointer;
-  font-weight: 600;
 }
 
 .specialisation-primary-button {
-  background: #1c3b55;
-  color: white;
+  color: #fff;
+  background: #087e8b;
+}
+
+.specialisation-primary-button:hover {
+  background: #066b76;
 }
 
 .specialisation-cancel-button {
-  background: #e9ebf1;
-  color: #30394b;
+  color: #344f60;
+  background: #e7eef2;
+}
+
+.specialisation-primary-button:disabled,
+.specialisation-cancel-button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
 }
 
 .specialisation-list-heading {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 20px;
-  margin-bottom: 18px;
-}
-
-.specialisation-list-heading h2 {
-  margin-bottom: 6px;
+  gap: 18px;
+  margin-bottom: 16px;
 }
 
 .specialisation-list-heading p {
-  margin: 0;
-  color: #687386;
-  font-size: 14px;
+  margin-bottom: 0;
+}
+
+.specialisation-filters {
+  display: flex;
+  gap: 9px;
+  width: min(100%, 530px);
 }
 
 .specialisation-search {
-  max-width: 280px;
+  flex: 1;
+  min-width: 0;
+}
+
+.specialisation-filters select {
+  width: 150px;
+  flex: 0 0 150px;
 }
 
 .specialisation-table-wrapper {
+  width: 100%;
   overflow-x: auto;
+  border: 1px solid #e6edf1;
+  border-radius: 9px;
 }
 
 .specialisation-table {
   width: 100%;
+  min-width: 850px;
   border-collapse: collapse;
   text-align: left;
 }
 
 .specialisation-table th,
 .specialisation-table td {
-  padding: 15px 12px;
-  border-bottom: 1px solid #edf0f4;
-  font-size: 14px;
+  padding: 13px 12px;
+  border-bottom: 1px solid #edf1f4;
+  font-size: 12px;
+  vertical-align: middle;
 }
 
 .specialisation-table th {
-  color: #687386;
-  background: #f8f9fc;
-  font-weight: 600;
+  color: #536c7c;
+  background: #f5f8fa;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.specialisation-table td {
+  color: #344f60;
+}
+
+.specialisation-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.specialisation-description-cell {
+  max-width: 300px;
+  white-space: normal;
+  line-height: 1.45;
 }
 
 .specialisation-status {
   display: inline-block;
-  padding: 5px 10px;
+  padding: 5px 9px;
   border-radius: 20px;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 750;
 }
 
 .specialisation-status.active {
@@ -204,50 +299,67 @@
 }
 
 .specialisation-actions button {
+  min-height: 31px;
   padding: 7px 10px;
-  border: none;
+  border: 0;
   border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
   cursor: pointer;
-  font-size: 12px;
-  font-weight: 600;
+  white-space: nowrap;
+}
+
+.specialisation-actions button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
 }
 
 .specialisation-edit {
-  background: #e9e7ff;
-  color: #5544b2;
+  color: #075f6b;
+  background: #e4f5f5;
 }
 
-.specialisation-toggle {
-  background: #e8f2ff;
-  color: #245d9c;
-}
-
-.specialisation-delete {
+.specialisation-deactivate {
+  color: #a52d2d;
   background: #ffe9e9;
-  color: #bd3535;
+}
+
+.specialisation-activate {
+  color: #18794e;
+  background: #e6f6ed;
 }
 
 .specialisation-empty {
+  padding: 28px !important;
+  color: #718493 !important;
   text-align: center;
-  color: #687386;
-  padding: 25px !important;
 }
 
-@media (max-width: 700px) {
-  .specialisation-page {
-    padding: 22px 15px;
-  }
+.specialisation-result-count {
+  margin: 13px 0 0;
+  color: #718493;
+  font-size: 11px;
+  text-align: right;
+}
 
+@media (max-width: 800px) {
   .specialisation-header,
   .specialisation-list-heading {
-    align-items: stretch;
+    align-items: flex-start;
     flex-direction: column;
   }
 
-  .specialisation-stats {
-    grid-template-columns: 1fr;
+  .specialisation-filters {
+    width: 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  .specialisation-page {
+    padding: 20px 12px;
   }
 
+  .specialisation-stats,
   .specialisation-form {
     grid-template-columns: 1fr;
   }
@@ -256,7 +368,20 @@
     grid-column: auto;
   }
 
-  .specialisation-search {
-    max-width: none;
+  .specialisation-panel {
+    padding: 15px;
+  }
+
+  .specialisation-filters {
+    flex-direction: column;
+  }
+
+  .specialisation-filters select {
+    width: 100%;
+    flex-basis: auto;
+  }
+
+  .specialisation-result-count {
+    text-align: left;
   }
 }

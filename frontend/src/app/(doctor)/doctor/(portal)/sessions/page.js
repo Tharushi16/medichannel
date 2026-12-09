@@ -66,9 +66,9 @@ export default function DoctorSessionsPage() {
       </header>
 
       <section className="session-summary">
-        <div className="session-stat"><span>Appointments</span><h2>{loading ? "—" : appointmentCount}</h2></div>
-        <div className="session-stat"><span>Waiting Patients</span><h2>{loading ? "—" : waitingCount}</h2></div>
-        <div className="session-stat"><span>Completed</span><h2>{loading ? "—" : completedCount}</h2></div>
+        <div className="session-stat"><span>Appointments</span><h2>{loading ? "â€”" : appointmentCount}</h2></div>
+        <div className="session-stat"><span>Waiting Patients</span><h2>{loading ? "â€”" : waitingCount}</h2></div>
+        <div className="session-stat"><span>Completed</span><h2>{loading ? "â€”" : completedCount}</h2></div>
         <div className="session-stat"><span>Active Session</span><h2>{activeSession ? "01" : "00"}</h2></div>
       </section>
 
@@ -76,13 +76,13 @@ export default function DoctorSessionsPage() {
       {message && <div className="session-message" role="status">{message}</div>}
       {error && <div className="session-error" role="alert">{error}<button type="button" onClick={load}>Retry</button></div>}
 
-      {loading && <div className="session-empty">Loading sessions…</div>}
+      {loading && <div className="session-empty">Loading sessionsâ€¦</div>}
       {!loading && !sessions.length && <div className="session-empty">No sessions assigned for this date.</div>}
 
       {!loading && sessions.map((session) => (
         <section className="sessions-table-section" key={session.id}>
           <div className="sessions-section-heading">
-            <div><h2>{session.sessionType} session · {session.startTime}–{session.endTime}</h2><p>Status: {labelStatus(session.status)} · Now serving #{session.nowServingNumber}</p></div>
+            <div><h2>{session.sessionType} session Â· {session.startTime}â€“{session.endTime}</h2><p>Status: {labelStatus(session.status)} Â· Now serving #{session.nowServingNumber}</p></div>
             <div className="session-actions">
               {session.status === "OPEN" && <button className="start-button" disabled={busy === `start-${session.id}`} onClick={() => runAction(`start-${session.id}`, `/sessions/${session.id}/start`, "Session started.")}>Start Session</button>}
               {session.status === "IN_PROGRESS" && <><button className="start-button" disabled={busy === `next-${session.id}`} onClick={() => runAction(`next-${session.id}`, `/sessions/${session.id}/next`, "Next patient called.")}>Call Next Patient</button><button className="complete-button" disabled={busy === `close-${session.id}`} onClick={() => runAction(`close-${session.id}`, `/sessions/${session.id}/close`, "Session ended.")}>End Session</button></>}
@@ -95,7 +95,8 @@ export default function DoctorSessionsPage() {
                 <td><span className={`session-status ${String(appointment.status).toLowerCase().replaceAll("_", "-")}`}>{labelStatus(appointment.status)}</span></td>
                 <td className="session-actions">
                   {(appointment.status === "BOOKED" || appointment.status === "ARRIVED") && <button className="noshow-button" disabled={busy === `appointment-${appointment.id}-NO_SHOW`} onClick={() => updateAppointment(appointment.id, "NO_SHOW")}>No-show</button>}
-                  {(appointment.status === "ARRIVED" || (appointment.status === "BOOKED" && session.sessionType === "ONLINE")) && <button className="start-button" disabled={busy === `appointment-${appointment.id}-IN_CONSULTATION`} onClick={() => updateAppointment(appointment.id, "IN_CONSULTATION")}>Start Consultation</button>}
+                  {appointment.status === "BOOKED" && session.sessionType === "ONLINE" && <span className="finished-text">Waiting for call</span>}
+                  {appointment.status === "ARRIVED" && <span className="finished-text">Waiting for call</span>}
                   {appointment.status === "IN_CONSULTATION" && <Link className="start-button" href={`/doctor/consultations?appointmentId=${appointment.id}`}>Open Record</Link>}
                   {appointment.status === "COMPLETED" && <span className="finished-text">Completed</span>}
                   {appointment.status === "NO_SHOW" && <span className="finished-text">No-show recorded</span>}

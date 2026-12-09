@@ -15,6 +15,7 @@ import lk.medichannel.consultation.entity.Consultation;
 import lk.medichannel.consultation.entity.Consultation.PrescriptionStatus;
 import lk.medichannel.consultation.repository.ConsultationRepository;
 import lk.medichannel.crypto.CryptoService;
+import lk.medichannel.exception.ResourceNotFoundException;
 import lk.medichannel.doctor.entity.Doctor;
 import lk.medichannel.doctor.repository.DoctorRepository;
 import lk.medichannel.notification.NotificationService;
@@ -267,8 +268,8 @@ public class ConsultationService {
 
         Consultation record = consultations
                 .findByAppointmentId(appointmentId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Consultation record not found."
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Consultation room has not been opened for this appointment."
                 ));
 
         audit.log(
@@ -304,8 +305,8 @@ public class ConsultationService {
     private Appointment appointment(Long id) {
 
         return appointments.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Appointment not found with ID: " + id
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Appointment not found."
                 ));
     }
 

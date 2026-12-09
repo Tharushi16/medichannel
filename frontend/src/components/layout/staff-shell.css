@@ -1,0 +1,566 @@
+/* ==========================================================
+   Staff portal shell (Doctor, Manager, Admin)
+   Uses the same sidebar, topbar and mobile drawer design as the
+   patient portal so every role feels like one product.
+   ========================================================== */
+
+/* ---------- Frame ---------- */
+
+.staff-layout {
+  min-height: 100vh;
+  display: flex;
+  background-color: #f8fafc;
+  color: #0f172a;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, sans-serif;
+}
+
+/* Desktop sidebar column: sticky beside the content */
+.staff-sidebar-desktop {
+  display: none;
+  flex-shrink: 0;
+  width: 260px;
+}
+
+.staff-sidebar-desktop > .staff-sidebar {
+  width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .staff-sidebar-desktop {
+    display: block;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+  }
+}
+
+.staff-main-area {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: #f8fafc;
+}
+
+.staff-content {
+  flex: 1;
+  min-width: 0;
+  padding: 32px;
+  background-color: #f8fafc;
+  overflow-x: auto;
+}
+
+@media (max-width: 1023px) {
+  .staff-content {
+    padding: 20px 16px;
+  }
+}
+
+/* ---------- Sidebar ---------- */
+
+.staff-sidebar {
+  width: 260px;
+  min-width: 260px;
+  min-height: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: #0b2e6f;
+  color: #ffffff;
+  padding: 26px 16px 18px;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+}
+
+.staff-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 9px 27px;
+}
+
+.staff-logo-badge {
+  width: 43px;
+  height: 43px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 13px;
+  color: #ffffff;
+  background: #00afa9;
+  box-shadow: 0 5px 15px rgba(0, 175, 169, 0.2);
+}
+
+.staff-brand-info {
+  min-width: 0;
+}
+
+.staff-brand-info h2 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 750;
+  letter-spacing: -0.4px;
+  line-height: 1.3;
+}
+
+.staff-brand-info span {
+  display: block;
+  margin-top: 2px;
+  color: #b9d6f5;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.staff-sidebar-welcome {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 9px 15px;
+  padding: 11px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.055);
+  color: #c6ddf5;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+}
+
+.staff-welcome-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #36d6bd;
+  box-shadow: 0 0 0 4px rgba(54, 214, 189, 0.12);
+}
+
+/* Navigation */
+
+.staff-nav-menu {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 5px;
+}
+
+.staff-nav-section {
+  margin: 18px 10px 8px;
+  color: #91b2d9;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 1.5px;
+}
+
+.staff-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: #d4e3f5;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.staff-nav-item:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.09);
+  transform: translateX(2px);
+}
+
+.staff-nav-item:focus-visible {
+  outline: 2px solid #43e1d4;
+  outline-offset: 2px;
+}
+
+.staff-nav-item.active {
+  color: #ffffff;
+  font-weight: 650;
+  background: linear-gradient(
+    100deg,
+    rgba(0, 175, 169, 0.27),
+    rgba(0, 175, 169, 0.1)
+  );
+  border-color: rgba(0, 220, 207, 0.25);
+  box-shadow: inset 3px 0 0 #00d0c4;
+}
+
+.staff-nav-icon {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #a9c8e9;
+}
+
+.staff-nav-item.active .staff-nav-icon {
+  color: #43e1d4;
+}
+
+.staff-nav-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.staff-nav-arrow {
+  flex-shrink: 0;
+  color: #43e1d4;
+}
+
+/* User footer */
+
+.staff-sidebar-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 5px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.13);
+}
+
+.staff-user-badge {
+  width: 37px;
+  height: 37px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  background: #00afa9;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.staff-user-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.staff-user-info strong {
+  display: block;
+  overflow: hidden;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.staff-user-info span {
+  display: block;
+  margin-top: 3px;
+  color: #b5cbe3;
+  font-size: 10px;
+}
+
+/* The shared LogoutButton is icon-only inside the footer, as on the patient portal */
+.staff-sidebar-footer > button {
+  width: auto !important;
+  flex-shrink: 0;
+  padding: 8px !important;
+  border-radius: 8px !important;
+  color: #ffd1d1 !important;
+  font-size: 0 !important;
+}
+
+.staff-sidebar-footer > button:hover {
+  background: rgba(255, 80, 80, 0.13) !important;
+  color: #ffffff !important;
+}
+
+.staff-sidebar-footer > button svg {
+  width: 19px;
+  height: 19px;
+}
+
+@media (max-width: 380px) {
+  .staff-sidebar {
+    width: min(260px, 85vw);
+    min-width: 0;
+  }
+}
+
+/* ---------- Mobile drawer ---------- */
+
+.staff-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  background-color: rgba(2, 6, 23, 0.72);
+}
+
+@media (min-width: 1024px) {
+  .staff-drawer-backdrop {
+    display: none;
+  }
+}
+
+.staff-drawer-panel {
+  position: relative;
+  display: flex;
+  max-height: 100vh;
+  overflow-y: auto;
+}
+
+.staff-drawer-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  cursor: pointer;
+}
+
+.staff-drawer-close:hover {
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+/* ---------- Topbar ---------- */
+
+.staff-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  width: 100%;
+  min-height: 82px;
+  box-sizing: border-box;
+  padding: 14px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  background: #ffffff;
+  border-bottom: 1px solid #e5edf5;
+  box-shadow: 0 2px 8px rgba(15, 46, 90, 0.035);
+}
+
+.staff-topbar-left,
+.staff-topbar-right {
+  display: flex;
+  align-items: center;
+}
+
+.staff-topbar-left {
+  gap: 15px;
+  min-width: 0;
+}
+
+.staff-topbar-heading {
+  min-width: 0;
+}
+
+.staff-topbar-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.staff-topbar-breadcrumb svg {
+  flex-shrink: 0;
+  color: #00afa9;
+}
+
+.staff-breadcrumb-separator {
+  color: #cbd5e1;
+}
+
+.staff-topbar-heading h1 {
+  margin: 5px 0 0;
+  overflow: hidden;
+  color: #0b2e6f;
+  font-size: 21px;
+  font-weight: 750;
+  letter-spacing: -0.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.staff-topbar-right {
+  flex-shrink: 0;
+  gap: 13px;
+}
+
+.staff-topbar-welcome {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.staff-topbar-welcome span {
+  color: #64748b;
+  font-size: 10px;
+}
+
+.staff-topbar-welcome strong {
+  max-width: 190px;
+  overflow: hidden;
+  color: #0b2e6f;
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.staff-topbar-avatar {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #d8f3f0;
+  border-radius: 50%;
+  background: #e5f8f6;
+  color: #007f79;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.staff-topbar-menu {
+  display: none;
+  width: 39px;
+  height: 39px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #0b2e6f;
+  cursor: pointer;
+}
+
+.staff-topbar-menu:hover {
+  background: #f0fdfa;
+  border-color: #00afa9;
+}
+
+@media (max-width: 1023px) {
+  .staff-topbar {
+    min-height: 72px;
+    padding: 12px 18px;
+  }
+
+  .staff-topbar-menu {
+    display: flex;
+  }
+}
+
+@media (max-width: 520px) {
+  .staff-topbar {
+    padding: 10px 13px;
+    gap: 8px;
+  }
+
+  .staff-topbar-left {
+    gap: 9px;
+  }
+
+  .staff-topbar-heading h1 {
+    font-size: 16px;
+  }
+
+  .staff-topbar-breadcrumb {
+    font-size: 9px;
+    gap: 4px;
+  }
+
+  .staff-topbar-welcome {
+    display: none;
+  }
+
+  .staff-topbar-avatar {
+    width: 35px;
+    height: 35px;
+  }
+}
+
+/* ---------- Sidebar scrollbar ---------- */
+
+/* Slim, navy-matched scrollbar instead of the default grey bar */
+.staff-sidebar-desktop,
+.staff-drawer-panel {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(145, 178, 217, 0.35) transparent;
+}
+
+.staff-sidebar-desktop::-webkit-scrollbar,
+.staff-drawer-panel::-webkit-scrollbar {
+  width: 6px;
+}
+
+.staff-sidebar-desktop::-webkit-scrollbar-track,
+.staff-drawer-panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.staff-sidebar-desktop::-webkit-scrollbar-thumb,
+.staff-drawer-panel::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(145, 178, 217, 0.35);
+}
+
+.staff-sidebar-desktop::-webkit-scrollbar-thumb:hover,
+.staff-drawer-panel::-webkit-scrollbar-thumb:hover {
+  background: rgba(67, 225, 212, 0.6);
+}
+
+/* ---------- Print ---------- */
+
+@media print {
+  .staff-sidebar-desktop,
+  .staff-topbar,
+  .staff-drawer-backdrop {
+    display: none !important;
+  }
+
+  .staff-layout {
+    display: block;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+}
+
+/* ---------- Cashier and pharmacy pages inside the shell ---------- */
+
+/* These pages set their own 100vh minimum height and page padding; the
+   shell already provides the topbar offset and page padding. */
+.staff-content > .cashier-dashboard,
+.staff-content > .pharmacy-dashboard {
+  min-height: 0;
+  padding: 0;
+}

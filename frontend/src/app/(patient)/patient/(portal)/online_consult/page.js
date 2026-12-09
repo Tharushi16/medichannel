@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -65,7 +64,7 @@ function PrescriptionList({ prescriptions }) {
           <span className="font-semibold">
             {item.name}
           </span>
-          {item.dosage && ` — ${item.dosage}`}
+          {item.dosage && ` â€” ${item.dosage}`}
           {item.frequency && `, ${item.frequency}`}
           {item.duration && `, ${item.duration}`}
         </li>
@@ -446,6 +445,7 @@ export default function PatientOnlineConsultationPage() {
     }
 
     let active = true;
+    let retryTimer = null;
 
     setConsultation(null);
     setMessages([]);
@@ -475,11 +475,18 @@ export default function PatientOnlineConsultationPage() {
           )
         );
       } catch (requestError) {
-        if (active) {
+        if (!active) return;
+
+        // A 404 is expected until the doctor starts this appointment.
+        // Keep checking so the patient does not need to refresh manually.
+        if (requestError?.status === 404) {
+          setConsultation(null);
+          retryTimer = window.setTimeout(loadRoom, 5000);
+        } else {
           setError(
             userApiError(
               requestError,
-              "The doctor has not opened this consultation room yet."
+              "Unable to load the consultation room."
             )
           );
         }
@@ -494,6 +501,7 @@ export default function PatientOnlineConsultationPage() {
 
     return () => {
       active = false;
+      if (retryTimer) window.clearTimeout(retryTimer);
     };
   }, [selectedId, selected?.appointment.id]);
 
@@ -788,7 +796,7 @@ export default function PatientOnlineConsultationPage() {
             className="font-semibold"
             aria-label="Dismiss error"
           >
-            ✕
+            âœ•
           </button>
         </div>
       )}
@@ -1103,14 +1111,24 @@ export default function PatientOnlineConsultationPage() {
                   {/* Consultation summary */}
                   {consultation.completedAt && (
                     <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
-                      <div className="border-b border-slate-100 pb-3">
-                        <h3 className="text-lg font-semibold text-slate-900">
-                          Consultation summary
-                        </h3>
+                      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                        <div>
+                          <h3 className="text-lg font-semibold text-slate-900">
+                            Consultation summary
+                          </h3>
 
-                        <p className="mt-1 text-sm text-slate-500">
-                          Your recorded consultation details.
-                        </p>
+                          <p className="mt-1 text-sm text-slate-500">
+                            Your recorded consultation details.
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => window.print()}
+                          className="rounded-lg border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-50 print:hidden"
+                        >
+                          Print summary
+                        </button>
                       </div>
 
                       <div className="mt-4 space-y-5">
@@ -1132,6 +1150,16 @@ export default function PatientOnlineConsultationPage() {
 
                           <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">
                             {consultation.advice || "Not recorded"}
+                          </p>
+                        </div>
+
+                        <div>
+                          <h4 className="text-sm font-semibold text-slate-700">
+                            Consultation notes
+                          </h4>
+
+                          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">
+                            {consultation.consultationNotes || "Not recorded"}
                           </p>
                         </div>
 

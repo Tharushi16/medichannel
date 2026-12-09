@@ -1,0 +1,292 @@
+.audit-page {
+  width: 100%;
+  min-height: calc(100vh - 72px);
+  padding: 30px clamp(16px, 3vw, 36px);
+  color: #172b3a;
+  background: #f4f7fa;
+}
+
+.audit-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 26px;
+}
+
+.audit-brand {
+  margin: 0 0 8px;
+  color: #087e8b;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.3px;
+}
+
+.audit-header h1 {
+  margin: 0;
+  color: #15364b;
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 750;
+}
+
+.audit-header > div > p:last-child {
+  margin: 8px 0 0;
+  color: #647789;
+  font-size: 14px;
+}
+
+.audit-refresh-button,
+.audit-search-button,
+.audit-clear-button,
+.audit-pagination button {
+  min-height: 40px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  background: #087e8b;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.audit-refresh-button:hover,
+.audit-search-button:hover,
+.audit-pagination button:not(:disabled):hover {
+  background: #066b76;
+}
+
+.audit-clear-button {
+  color: #334e60;
+  background: #e7eef2;
+}
+
+.audit-refresh-button:disabled,
+.audit-search-button:disabled,
+.audit-clear-button:disabled,
+.audit-pagination button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.audit-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+  margin-bottom: 22px;
+}
+
+.audit-card {
+  min-width: 0;
+  padding: 19px 20px;
+  border: 1px solid #e5edf1;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(24, 55, 73, .045);
+}
+
+.audit-card span {
+  display: block;
+  color: #687e8d;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.audit-card strong {
+  display: block;
+  margin-top: 10px;
+  color: #173b50;
+  font-size: 26px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.audit-card .audit-latest-date {
+  font-size: 18px;
+}
+
+.audit-list-section {
+  padding: clamp(16px, 2.5vw, 26px);
+  border: 1px solid #e5edf1;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(24, 55, 73, .045);
+}
+
+.audit-section-heading h2 {
+  margin: 0;
+  color: #173b50;
+  font-size: 19px;
+}
+
+.audit-section-heading p {
+  margin: 7px 0 18px;
+  color: #718493;
+  font-size: 12px;
+}
+
+.audit-controls {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.audit-controls input {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  padding: 10px 13px;
+  border: 1px solid #d4e0e6;
+  border-radius: 8px;
+  outline: none;
+  color: #1c3444;
+  background: #fff;
+  font-size: 13px;
+}
+
+.audit-controls input:focus {
+  border-color: #087e8b;
+  box-shadow: 0 0 0 3px rgba(8, 126, 139, .12);
+}
+
+.audit-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #e6edf1;
+  border-radius: 9px;
+}
+
+.audit-table {
+  width: 100%;
+  min-width: 850px;
+  border-collapse: collapse;
+}
+
+.audit-table th,
+.audit-table td {
+  padding: 13px 12px;
+  border-bottom: 1px solid #edf1f4;
+  text-align: left;
+  vertical-align: middle;
+  font-size: 12px;
+}
+
+.audit-table th {
+  color: #536c7c;
+  background: #f5f8fa;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.audit-table td {
+  color: #344f60;
+}
+
+.audit-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.audit-table tbody tr:hover {
+  background: #f8fbfc;
+}
+
+.audit-action {
+  display: inline-block;
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: #075f6b;
+  background: #e4f5f5;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.audit-ip {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: nowrap;
+}
+
+.audit-empty {
+  padding: 34px !important;
+  color: #718493 !important;
+  text-align: center !important;
+}
+
+.audit-pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  margin-top: 17px;
+  color: #687e8d;
+  font-size: 12px;
+}
+
+.audit-pagination-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.audit-pagination button {
+  min-height: 36px;
+  padding: 8px 13px;
+  background: #173f55;
+}
+
+.audit-pagination-actions > span {
+  white-space: nowrap;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 1000px) {
+  .audit-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .audit-page {
+    padding: 18px 12px;
+  }
+
+  .audit-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .audit-controls {
+    flex-direction: column;
+  }
+
+  .audit-controls button {
+    width: 100%;
+  }
+
+  .audit-pagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .audit-pagination-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 380px) {
+  .audit-summary {
+    grid-template-columns: 1fr;
+  }
+}

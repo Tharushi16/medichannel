@@ -114,6 +114,19 @@ public class AppointmentService {
                     "Appointment request cannot be empty"
             );
         }
+        if (request.getSessionId() == null || request.getSessionId() <= 0) {
+            throw new IllegalArgumentException("A valid session ID is required.");
+        }
+        if (request.getPatientId() == null || request.getPatientId() <= 0) {
+            throw new IllegalArgumentException("A valid patient ID is required.");
+        }
+        if (request.getReasonForVisit() == null
+                || request.getReasonForVisit().isBlank()
+                || request.getReasonForVisit().length() > 2000) {
+            throw new IllegalArgumentException(
+                    "Reason for visit is required and must not exceed 2000 characters."
+            );
+        }
 
         requireRole(
                 actor,
@@ -413,6 +426,8 @@ public class AppointmentService {
             CurrentUser actor
     ) {
 
+        requireRole(actor, UserRole.CUSTOMER, UserRole.MANAGER, UserRole.ADMIN);
+
         Appointment appointment = appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Appointment not found with ID: " + id
@@ -502,6 +517,12 @@ public class AppointmentService {
         Appointment.AppointmentStatus newStatus =
                 request.getAppointmentStatus();
 
+        if (newStatus == Appointment.AppointmentStatus.IN_CONSULTATION) {
+            throw new IllegalStateException(
+                    "Appointments must be started through the session queue."
+            );
+        }
+
         Session session = sessionRepository.findById(
                 appointment.getSessionId()
         ).orElseThrow(() -> new ResourceNotFoundException(
@@ -517,11 +538,12 @@ public class AppointmentService {
             );
         }
 
-        if (newStatus == Appointment.AppointmentStatus.IN_CONSULTATION
+        if ((newStatus == Appointment.AppointmentStatus.IN_CONSULTATION
+                || newStatus == Appointment.AppointmentStatus.NO_SHOW)
                 && session.getStatus() != SessionStatus.IN_PROGRESS) {
 
             throw new IllegalStateException(
-                    "The session must be in progress before consultation starts."
+                    "The session must be in progress before a consultation starts or a patient is marked no-show."
             );
         }
 
@@ -587,9 +609,10 @@ public class AppointmentService {
         return switch (currentStatus) {
 
             case BOOKED ->
-                    newStatus == Appointment.AppointmentStatus.ARRIVED
+                    (sessionType == Session.SessionType.PHYSICAL
+                            && newStatus == Appointment.AppointmentStatus.ARRIVED)
                             || newStatus == Appointment.AppointmentStatus.NO_SHOW
-                            // Online patients do not have a physical arrival step.
+                            // Online appointments move directly from BOOKED to IN_CONSULTATION.
                             || (sessionType == Session.SessionType.ONLINE
                             && newStatus == Appointment.AppointmentStatus.IN_CONSULTATION);
 
