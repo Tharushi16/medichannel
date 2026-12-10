@@ -97,6 +97,23 @@ public class SpecialisationService {
         return toResponse(updatedSpecialisation);
     }
 
+
+    // Activate/deactivate without deleting the specialisation record.
+    @Transactional
+    @CacheEvict(value = "specialisations", allEntries = true)
+    public SpecialisationResponse updateSpecialisationStatus(
+            Long id,
+            boolean active) {
+
+        validateId(id);
+        Specialisation existingSpecialisation =
+                getSpecialisationEntityById(id);
+        existingSpecialisation.setActive(active);
+        Specialisation savedSpecialisation =
+                specialisationRepository.save(existingSpecialisation);
+        return toResponse(savedSpecialisation);
+    }
+
     // 3. Retrieve All Specialisations
     @Transactional(readOnly = true)
     @Cacheable("specialisations")

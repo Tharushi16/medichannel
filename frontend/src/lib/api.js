@@ -189,9 +189,10 @@ export async function apiFetch(path, init = {}) {
   const safeMethods = ["GET", "HEAD", "OPTIONS"];
 
   try {
-    // Obtain a CSRF token before state-changing requests.
-    if (!safeMethods.includes(method) &&
-        !headers.has("X-XSRF-TOKEN")) {
+    if (
+      !safeMethods.includes(method) &&
+      !headers.has("X-XSRF-TOKEN")
+    ) {
       const csrfToken = await getCsrfToken();
       headers.set("X-XSRF-TOKEN", csrfToken);
     }
@@ -238,16 +239,18 @@ export async function apiFetch(path, init = {}) {
     }
 
     return data;
-
   } catch (error) {
+    // Preserve cancellation so the calling component can ignore it.
+    if (error?.name === "AbortError") {
+      throw error;
+    }
+
     if (error instanceof ApiError) {
       throw error;
     }
 
     const apiError = new ApiError(
-      error.name === "AbortError"
-        ? "Request was cancelled."
-        : "Unable to connect to MediChannel.",
+      "Unable to connect to MediChannel.",
       0,
       { path }
     );

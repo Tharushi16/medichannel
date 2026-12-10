@@ -17,6 +17,7 @@ import {
 import { apiFetch, userApiError } from "../../../../../lib/api";
 import "./dashboard.css";
 
+
 const managementItems = [
   {
     title: "Doctor Management",
@@ -47,8 +48,8 @@ const managementItems = [
     category: "SCHEDULING",
   },
   {
-    title: "Reception & Check-in",
-    description: "Manage patient arrivals and check-ins.",
+    title: "Reception & Walk-in Management",
+    description: "Manage patient arrivals, check-ins and walk-in appointments.",
     icon: Contact,
     link: "/manager/reception",
     category: "PATIENT SERVICES",
@@ -59,13 +60,6 @@ const managementItems = [
     icon: Invoice,
     link: "/manager/payments",
     category: "FINANCE",
-  },
-  {
-    title: "Walk-in Appointments",
-    description: "Register patients without prior bookings.",
-    icon: Contact,
-    link: "/manager/walk-in",
-    category: "APPOINTMENTS",
   },
   {
     title: "Notices & Feedback",
@@ -82,6 +76,7 @@ const managementItems = [
     category: "REPORTING",
   },
 ];
+
 
 const initialOverview = {
   totalDoctors: 0,

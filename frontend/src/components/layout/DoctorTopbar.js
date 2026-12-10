@@ -1,40 +1,15 @@
 "use client";
 
-import "./doctor-topbar.css";
+import StaffTopbar from "./StaffTopbar";
+import { doctorMenu } from "./DoctorSidebar";
 
-export default function DoctorTopbar() {
+export default function DoctorTopbar({ onMenuClick }) {
   return (
-    <header className="doctor-topbar">
-
-      {/* Hospital Branding */}
-      <div className="doctor-topbar-brand">
-        <div className="doctor-topbar-logo">
-          <span>♡</span>
-        </div>
-
-        <div className="doctor-topbar-brand-info">
-          <h2>MediChannel</h2>
-          <span>LANKA CARE HOSPITAL</span>
-        </div>
-      </div>
-
-      {/* Doctor Profile */}
-      <div className="doctor-topbar-profile">
-        <div className="doctor-topbar-avatar">
-          DR
-        </div>
-
-        <div className="doctor-topbar-info">
-          <strong>Doctor</strong>
-
-          <span className="doctor-topbar-status">
-            <span className="doctor-status-dot"></span>
-            Active
-          </span>
-        </div>
-      </div>
-
-    </header>
+    <StaffTopbar
+      menu={doctorMenu}
+      panelName="Doctor Panel"
+      roleLabel="Doctor"
+      onMenuClick={onMenuClick}
+    />
   );
 }
-

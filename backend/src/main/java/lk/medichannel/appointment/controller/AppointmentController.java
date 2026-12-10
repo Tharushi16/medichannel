@@ -132,7 +132,7 @@ public class AppointmentController {
     // PATCH /api/appointments/{id}/cancel
 
     @PatchMapping("/{id}/cancel")
-    @PreAuthorize("hasAnyRole('CUSTOMER', 'DOCTOR', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'MANAGER', 'ADMIN')")
     public ResponseEntity<AppointmentResponse> cancelAppointment(
             @Positive @PathVariable Long id,
             @AuthenticationPrincipal CurrentUser actor

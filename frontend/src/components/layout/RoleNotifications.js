@@ -21,7 +21,7 @@ export default function RoleNotifications({ notifications, setNotifications, ton
     setBusyId(id);
     setPanelError("");
     try {
-      await apiFetch(`/notifications/${id}`, { method: "PATCH" });
+      await apiFetch(`/notifications/${id}/read`, { method: "PATCH" });
       setNotifications((current) => current.map((item) => item.id === id ? { ...item, read: true } : item));
     } catch (requestError) {
       setPanelError(userApiError(requestError, "Unable to update this notification."));

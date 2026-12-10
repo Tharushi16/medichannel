@@ -1,9 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import "./manager-sidebar.css";
-import LogoutButton from "./LogoutButton";
 import {
   Briefcase,
   BriefcaseMedical,
@@ -16,16 +12,20 @@ import {
   Speakerphone,
 } from "@deemlol/next-icons";
 
-const managerMenu = [
+import StaffSidebar from "./StaffSidebar";
+
+export const managerMenu = [
   {
     title: "Dashboard",
     path: "/manager/dashboard",
     icon: HomeAnalytics,
+    section: "MAIN MENU",
   },
   {
     title: "Manage Doctors",
     path: "/manager/doctors",
     icon: BriefcaseMedical,
+    section: "HOSPITAL SETUP",
   },
   {
     title: "Specialisations",
@@ -41,9 +41,10 @@ const managerMenu = [
     title: "Manage Sessions",
     path: "/manager/sessions",
     icon: CalendarStats,
+    section: "OPERATIONS",
   },
   {
-    title: "Reception",
+    title: "Reception & Walk-ins",
     path: "/manager/reception",
     icon: Contact,
   },
@@ -53,61 +54,25 @@ const managerMenu = [
     icon: Invoice,
   },
   {
-    title: "Walk-ins",
-    path: "/manager/walk-in",
-    icon: Contact,
-  },
-  {
-    title: "Notices",
+    title: "Notices & Feedback",
     path: "/manager/notices",
     icon: Speakerphone,
   },
   {
-    title: "Reports",
+    title: "Reports & Analytics",
     path: "/manager/reports",
     icon: ReportAnalytics,
+    section: "INSIGHTS",
   },
 ];
 
 export default function ManagerSidebar() {
-  const pathname = usePathname();
-
   return (
-    <aside className="manager-sidebar">
-      <div className="manager-sidebar-brand">
-        <div className="manager-logo">M</div>
-        <div>
-          <h2>MediChannel</h2>
-          <span>MANAGER PANEL</span>
-        </div>
-      </div>
-
-      <nav className="manager-navigation">
-        {managerMenu.map((item) => {
-          const active =
-            pathname === item.path ||
-            pathname.startsWith(item.path + "/");
-          const Icon = item.icon;
-
-          return (
-            <Link
-              key={item.path}
-              href={item.path}
-              className={`manager-nav-link ${active ? "active" : ""}`}
-            >
-              <span className="manager-nav-icon" aria-hidden="true">
-                <Icon size={19} strokeWidth={1.7} />
-              </span>
-              <span>{item.title}</span>
-            </Link>
-          );
-        })}
-      </nav>
-
-      <div className="manager-sidebar-footer">
-        <LogoutButton className="manager-logout" />
-        <p>© 2026 MediChannel</p>
-      </div>
-    </aside>
+    <StaffSidebar
+      menu={managerMenu}
+      panelName="Manager Panel"
+      roleLabel="Manager"
+      ariaLabel="Manager sidebar"
+    />
   );
 }

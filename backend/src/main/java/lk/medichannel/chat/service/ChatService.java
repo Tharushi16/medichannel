@@ -8,6 +8,7 @@ import lk.medichannel.chat.repository.ChatMessageRepository;
 import lk.medichannel.consultation.entity.Consultation;
 import lk.medichannel.consultation.repository.ConsultationRepository;
 import lk.medichannel.crypto.CryptoService;
+import lk.medichannel.exception.ResourceNotFoundException;
 import lk.medichannel.doctor.entity.Doctor;
 import lk.medichannel.doctor.repository.DoctorRepository;
 import lk.medichannel.patient.Patient;
@@ -56,9 +57,18 @@ public class ChatService {
     public ChatDtos.Response send(Long consultationId, ChatDtos.SendRequest request, CurrentUser actor) {
         Consultation consultation = consultation(consultationId);
         assertAccess(consultation, actor);
-        if (consultation.getCompletedAt() != null) {
+
+        Appointment appointment = appointments.findById(consultation.getAppointmentId())
+                .orElseThrow(() -> new ResourceNotFoundException("Appointment not found for consultation."));
+
+        if (consultation.getCompletedAt() != null
+                || appointment.getAppointmentStatus() != Appointment.AppointmentStatus.IN_CONSULTATION) {
             throw new IllegalStateException("Ended consultation chat is read-only.");
         }
+        if (request == null || request.message() == null || request.message().isBlank()) {
+            throw new IllegalArgumentException("Chat message cannot be empty.");
+        }
+
         String text = request.message().trim();
         if (text.length() > 1000) {
             throw new IllegalArgumentException("Chat messages cannot exceed 1000 characters.");
@@ -74,18 +84,27 @@ public class ChatService {
     /** Validates a typing event against the same consultation ownership rule as chat messages. */
     @Transactional(readOnly = true)
     public void assertCanAccess(Long consultationId, CurrentUser actor) {
-        assertAccess(consultation(consultationId), actor);
+        Consultation consultation = consultation(consultationId);
+        assertAccess(consultation, actor);
+
+        Appointment appointment = appointments.findById(consultation.getAppointmentId())
+                .orElseThrow(() -> new ResourceNotFoundException("Appointment not found for consultation."));
+
+        if (consultation.getCompletedAt() != null
+                || appointment.getAppointmentStatus() != Appointment.AppointmentStatus.IN_CONSULTATION) {
+            throw new IllegalStateException("Typing is disabled for an ended consultation.");
+        }
     }
 
     private Consultation consultation(Long id) {
-        return consultations.findById(id).orElseThrow(() -> new IllegalArgumentException("Consultation not found."));
+        return consultations.findById(id).orElseThrow(() -> new ResourceNotFoundException("Consultation not found."));
     }
 
     private void assertAccess(Consultation consultation, CurrentUser actor) {
         Appointment appointment = appointments.findById(consultation.getAppointmentId())
-                .orElseThrow(() -> new IllegalArgumentException("Appointment not found for consultation."));
+                .orElseThrow(() -> new ResourceNotFoundException("Appointment not found for consultation."));
         Session session = sessions.findById(appointment.getSessionId())
-                .orElseThrow(() -> new IllegalArgumentException("Session not found for consultation."));
+                .orElseThrow(() -> new ResourceNotFoundException("Session not found for consultation."));
         if (session.getSessionType() != Session.SessionType.ONLINE) {
             throw new AccessDeniedException("Chat is available only for online consultations.");
         }

@@ -22,7 +22,7 @@ import lk.medichannel.session.entity.Session;
 import lk.medichannel.session.repository.SessionRepository;
 import lk.medichannel.time.TimeZoneService;
 import lk.medichannel.user.UserRole;
-import lk.medichannel.websocket.dto.QueueUpdateMessage;
+import lk.medichannel.websocket.dto.PatientQueueUpdateMessage;
 
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.access.AccessDeniedException;
@@ -347,10 +347,13 @@ public class SessionService {
         return publish(sessionRepository.save(session));
     }
 
-    // Call next patient
+    // Call the next eligible patient and move that appointment into consultation.
+    // Physical sessions call ARRIVED patients; online sessions call BOOKED patients.
     public SessionResponse callNextPatient(Long id, CurrentUser actor) {
 
-        Session session = getSessionEntity(id);
+        Session session = sessionRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Session not found with ID: " + id));
 
         assertCanOperateSession(session, actor, true);
 
@@ -359,48 +362,59 @@ public class SessionService {
                     "The session must be in progress before calling patients.");
         }
 
-        Appointment nextAppointment = appointmentRepository
-                .findBySessionIdOrderByAppointmentNumberAsc(session.getId())
-                .stream()
-                .filter(appointment ->
-                        appointment.getAppointmentNumber()
-                                > session.getNowServingNumber())
-                .filter(appointment ->
-                        appointment.getAppointmentStatus()
-                                == Appointment.AppointmentStatus.BOOKED
-                                || appointment.getAppointmentStatus()
-                                == Appointment.AppointmentStatus.ARRIVED)
-                .min(Comparator.comparing(
-                        Appointment::getAppointmentNumber))
-                .orElse(null);
+        boolean consultationAlreadyRunning = appointmentRepository
+                .findBySessionIdAndAppointmentStatus(
+                        session.getId(),
+                        Appointment.AppointmentStatus.IN_CONSULTATION)
+                .stream().findAny().isPresent();
 
-        if (nextAppointment == null) {
+        if (consultationAlreadyRunning) {
             throw new IllegalStateException(
-                    "There are no more booked patients in this session.");
+                    "Complete the current consultation before calling the next patient.");
         }
 
-        session.setNowServingNumber(
-                nextAppointment.getAppointmentNumber());
+        Appointment.AppointmentStatus eligibleStatus =
+                session.getSessionType() == Session.SessionType.PHYSICAL
+                        ? Appointment.AppointmentStatus.ARRIVED
+                        : Appointment.AppointmentStatus.BOOKED;
 
+        Appointment nextAppointment = appointmentRepository
+                .findBySessionIdAndAppointmentStatusOrderByAppointmentNumberAsc(
+                        session.getId(), eligibleStatus)
+                .stream()
+                .filter(appointment -> appointment.getAppointmentNumber()
+                        > session.getNowServingNumber())
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                        session.getSessionType() == Session.SessionType.PHYSICAL
+                                ? "There are no arrived patients waiting in this session."
+                                : "There are no booked online appointments waiting in this session."));
+
+        nextAppointment.setAppointmentStatus(
+                Appointment.AppointmentStatus.IN_CONSULTATION);
+        nextAppointment.setEstimatedAt(Instant.now());
+        session.setNowServingNumber(nextAppointment.getAppointmentNumber());
+
+        appointmentRepository.save(nextAppointment);
         Session savedSession = sessionRepository.save(session);
 
         notifyPatient(
                 nextAppointment,
                 "PATIENT_CALLED",
                 "Patient called",
-                "Your appointment number "
-                        + nextAppointment.getAppointmentNumber()
-                        + " is now being called. Please proceed to the consultation area.",
-                "APPOINTMENT"
-        );
+                "Your appointment number " + nextAppointment.getAppointmentNumber()
+                        + " is now being called.",
+                "APPOINTMENT");
+
+        notifyPatient(
+                nextAppointment,
+                "CONSULTATION_STARTED",
+                "Consultation started",
+                "Your doctor has started your consultation. You may now enter the consultation room.",
+                "APPOINTMENT");
 
         notifyThreePatientsAway(savedSession);
-
-        publishQueueUpdates(
-                savedSession,
-                nextAppointment,
-                "PATIENT_CALLED"
-        );
+        publishQueueUpdates(savedSession, nextAppointment, "NOW_SERVING");
 
         return publish(savedSession);
     }
@@ -791,38 +805,40 @@ public class SessionService {
             Appointment appointment,
             Session session) {
 
-        QueueUpdateMessage message = new QueueUpdateMessage(
+        Long recipientUserId = patientRepository.findById(appointment.getPatientId())
+                .map(patient -> patient.getUserId())
+                .orElse(null);
+
+        if (recipientUserId == null) {
+            return;
+        }
+
+        PatientQueueUpdateMessage privateMessage = new PatientQueueUpdateMessage(
                 eventType,
                 appointment.getId(),
                 session.getId(),
-                appointment.getPatientId(),
                 appointment.getAppointmentNumber(),
                 appointment.getAppointmentStatus(),
                 session.getNowServingNumber(),
                 appointment.getArrivedAt(),
                 appointment.getEstimatedAt(),
-                Instant.now()
-        );
+                Instant.now());
+
+        Runnable send = () -> messaging.convertAndSendToUser(
+                String.valueOf(recipientUserId),
+                "/queue/queue-updates",
+                privateMessage);
 
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
-
             TransactionSynchronizationManager.registerSynchronization(
                     new TransactionSynchronization() {
                         @Override
                         public void afterCommit() {
-                            messaging.convertAndSend(
-                                    "/topic/queue/" + session.getId(),
-                                    message
-                            );
+                            send.run();
                         }
-                    }
-            );
-
+                    });
         } else {
-            messaging.convertAndSend(
-                    "/topic/queue/" + session.getId(),
-                    message
-            );
+            send.run();
         }
     }
 
