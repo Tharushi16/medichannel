@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiFetch, userApiError } from "../../../../../lib/api";
+import "./manager-sessions.css";
 
 const EMPTY_FORM = {
   doctorId: "", roomId: "", sessionDate: "", startTime: "09:00", endTime: "12:00",
@@ -17,11 +18,11 @@ function todayLocal() {
   return `${values.year}-${values.month}-${values.day}`;
 }
 function formatDate(value) {
-  if (!value) return "â€”";
+  if (!value) return "—";
   return new Date(`${value}T00:00:00`).toLocaleDateString("en-LK", { day: "2-digit", month: "short", year: "numeric" });
 }
 function formatTime(value) {
-  if (!value) return "â€”";
+  if (!value) return "—";
   const [hour, minute] = value.split(":").map(Number);
   const date = new Date();
   date.setHours(hour, minute, 0, 0);
@@ -150,7 +151,7 @@ export default function ManagerSessionsPage() {
   const cancelledCount = sessions.filter((item) => item.status === "CANCELLED").length;
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-7 text-slate-900 sm:px-6 lg:px-8">
+    <main className="manager-sessions-page min-h-screen bg-slate-50 px-4 py-7 text-slate-900 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div><p className="text-xs font-bold tracking-[0.2em] text-teal-700">MEDICHANNEL / MANAGER</p><h1 className="mt-2 text-3xl font-bold tracking-tight">Session Management</h1><p className="mt-2 text-sm text-slate-600">Create, edit, open, delay and cancel hospital channelling sessions.</p></div>
@@ -167,14 +168,14 @@ export default function ManagerSessionsPage() {
         {showForm && <section className="mt-6 rounded-2xl border border-teal-100 bg-white p-5 shadow-sm sm:p-6">
           <div className="mb-5 flex items-center justify-between gap-3"><div><h2 className="text-xl font-bold">{editingId ? `Edit session #${editingId}` : "Create a session"}</h2><p className="mt-1 text-sm text-slate-500">All times use hospital local time (Asia/Colombo).</p></div><button type="button" onClick={() => setShowForm(false)} className="rounded-lg border px-3 py-2 text-sm font-semibold">Close</button></div>
           <form onSubmit={saveSession} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <label className="grid gap-1.5 text-sm font-semibold">Doctor<select name="doctorId" value={form.doctorId} onChange={updateField} required className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal"><option value="">Select doctor</option>{doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.fullName} Â· {doctor.specialisationName}</option>)}</select></label>
+            <label className="grid gap-1.5 text-sm font-semibold">Doctor<select name="doctorId" value={form.doctorId} onChange={updateField} required className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal"><option value="">Select doctor</option>{doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.fullName} · {doctor.specialisationName}</option>)}</select></label>
             <label className="grid gap-1.5 text-sm font-semibold">Session type<select name="sessionType" value={form.sessionType} onChange={updateField} className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal"><option value="PHYSICAL">Physical</option><option value="ONLINE">Online</option></select></label>
-            {form.sessionType === "PHYSICAL" && <label className="grid gap-1.5 text-sm font-semibold">Room<select name="roomId" value={form.roomId} onChange={updateField} required className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal"><option value="">Select room</option>{rooms.map((room) => <option key={room.id} value={room.id}>{room.roomName}{room.location ? ` Â· ${room.location}` : ""}</option>)}</select></label>}
+            {form.sessionType === "PHYSICAL" && <label className="grid gap-1.5 text-sm font-semibold">Room<select name="roomId" value={form.roomId} onChange={updateField} required className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal"><option value="">Select room</option>{rooms.map((room) => <option key={room.id} value={room.id}>{room.roomName}{room.location ? ` · ${room.location}` : ""}</option>)}</select></label>}
             <label className="grid gap-1.5 text-sm font-semibold">Session date<input name="sessionDate" type="date" min={todayLocal()} value={form.sessionDate} onChange={updateField} required className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal" /></label>
             <label className="grid gap-1.5 text-sm font-semibold">Start time<input name="startTime" type="time" value={form.startTime} onChange={updateField} required className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal" /></label>
             <label className="grid gap-1.5 text-sm font-semibold">End time<input name="endTime" type="time" value={form.endTime} onChange={updateField} required className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal" /></label>
-            <label className="grid gap-1.5 text-sm font-semibold">Maximum patients (1â€“60)<input name="maxPatients" type="number" min="1" max="60" value={form.maxPatients} onChange={updateField} required className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal" /></label>
-            <label className="grid gap-1.5 text-sm font-semibold">Minutes per patient (5â€“30)<input name="minutesPerPatient" type="number" min="5" max="30" value={form.minutesPerPatient} onChange={updateField} required className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal" /></label>
+            <label className="grid gap-1.5 text-sm font-semibold">Maximum patients (1–60)<input name="maxPatients" type="number" min="1" max="60" value={form.maxPatients} onChange={updateField} required className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal" /></label>
+            <label className="grid gap-1.5 text-sm font-semibold">Minutes per patient (5–30)<input name="minutesPerPatient" type="number" min="5" max="30" value={form.minutesPerPatient} onChange={updateField} required className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal" /></label>
             <label className="grid gap-1.5 text-sm font-semibold">Consultation fee (LKR)<input name="consultationFee" type="number" min="0" step="0.01" value={form.consultationFee} onChange={updateField} required className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal" /></label>
             <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-3">
               <button
@@ -188,17 +189,17 @@ export default function ManagerSessionsPage() {
         </section>}
 
         <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-col gap-3 border-b border-slate-100 p-5 md:flex-row md:items-center md:justify-between"><div><h2 className="text-lg font-bold">Hospital schedule</h2><p className="mt-1 text-sm text-slate-500">Session changes are saved to the backend.</p></div><div className="flex flex-col gap-2 sm:flex-row"><input aria-label="Search sessions" type="search" placeholder="Search doctor, room or dateâ€¦" value={search} onChange={(event) => setSearch(event.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" /><select aria-label="Filter by status" value={filter} onChange={(event) => setFilter(event.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="ALL">All statuses</option><option value="SCHEDULED">Scheduled</option><option value="OPEN">Open</option><option value="IN_PROGRESS">In progress</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option></select></div></div>
+          <div className="flex flex-col gap-3 border-b border-slate-100 p-5 md:flex-row md:items-center md:justify-between"><div><h2 className="text-lg font-bold">Hospital schedule</h2><p className="mt-1 text-sm text-slate-500">Session changes are saved to the backend.</p></div><div className="flex flex-col gap-2 sm:flex-row"><input aria-label="Search sessions" type="search" placeholder="Search doctor, room or date…" value={search} onChange={(event) => setSearch(event.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" /><select aria-label="Filter by status" value={filter} onChange={(event) => setFilter(event.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="ALL">All statuses</option><option value="SCHEDULED">Scheduled</option><option value="OPEN">Open</option><option value="IN_PROGRESS">In progress</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option></select></div></div>
           <div className="overflow-x-auto"><table className="w-full min-w-[1050px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Session / Doctor</th><th className="px-4 py-3">Date & time</th><th className="px-4 py-3">Type / Room</th><th className="px-4 py-3">Capacity</th><th className="px-4 py-3">Fee</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Actions</th></tr></thead>
-            <tbody className="divide-y divide-slate-100">{loading ? <tr><td colSpan="7" className="px-4 py-12 text-center text-slate-500">Loading sessionsâ€¦</td></tr> : visibleSessions.map((session) => {
+            <tbody className="divide-y divide-slate-100">{loading ? <tr><td colSpan="7" className="px-4 py-12 text-center text-slate-500">Loading sessions…</td></tr> : visibleSessions.map((session) => {
               const doctor = doctorById.get(Number(session.doctorId)); const room = roomById.get(Number(session.roomId));
               const canCancel = !["CANCELLED", "COMPLETED"].includes(session.status);
-              return <tr key={session.id} className="align-top hover:bg-slate-50/70"><td className="px-4 py-4"><p className="font-bold">#{session.id} Â· {doctor?.fullName || `Doctor #${session.doctorId}`}</p><p className="mt-1 text-xs text-slate-500">{doctor?.specialisationName || "Doctor session"}</p></td>
-                <td className="px-4 py-4"><p className="font-semibold">{formatDate(session.sessionDate)}</p><p className="mt-1 text-xs text-slate-500">{formatTime(session.startTime)} â€“ {formatTime(session.endTime)}</p>{Number(session.delayMinutes) > 0 && <p className="mt-1 text-xs text-amber-700">Delayed {session.delayMinutes} min</p>}</td>
+              return <tr key={session.id} className="align-top hover:bg-slate-50/70"><td className="px-4 py-4"><p className="font-bold">#{session.id} · {doctor?.fullName || `Doctor #${session.doctorId}`}</p><p className="mt-1 text-xs text-slate-500">{doctor?.specialisationName || "Doctor session"}</p></td>
+                <td className="px-4 py-4"><p className="font-semibold">{formatDate(session.sessionDate)}</p><p className="mt-1 text-xs text-slate-500">{formatTime(session.startTime)} – {formatTime(session.endTime)}</p>{Number(session.delayMinutes) > 0 && <p className="mt-1 text-xs text-amber-700">Delayed {session.delayMinutes} min</p>}</td>
                 <td className="px-4 py-4"><p>{session.sessionType === "ONLINE" ? "Online" : "Physical"}</p><p className="mt-1 text-xs text-slate-500">{session.sessionType === "ONLINE" ? "Virtual consultation" : room?.roomName || (session.roomId ? `Room #${session.roomId}` : "Room not assigned")}</p></td>
                 <td className="px-4 py-4"><p>{Math.max(0, Number(session.nextAppointmentNumber || 1) - 1)} / {session.maxPatients}</p><p className="mt-1 text-xs text-slate-500">Now serving #{session.nowServingNumber || 0}</p></td>
                 <td className="px-4 py-4">LKR {Number(session.consultationFee || 0).toLocaleString("en-LK", { minimumFractionDigits: 2 })}</td><td className="px-4 py-4"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${statusClass(session.status)}`}>{String(session.status).replaceAll("_", " ")}</span></td>
-                <td className="px-4 py-4"><div className="flex flex-wrap gap-2">{session.status === "SCHEDULED" && <><button disabled={busyId === session.id} onClick={() => openEditForm(session)} className="rounded-lg border px-2.5 py-1.5 text-xs font-semibold">Edit</button><button disabled={busyId === session.id} onClick={() => runSessionAction(session, "open")} className="rounded-lg bg-teal-700 px-2.5 py-1.5 text-xs font-semibold text-white">Open</button></>}{["SCHEDULED", "OPEN", "IN_PROGRESS"].includes(session.status) && <button disabled={busyId === session.id} onClick={() => requestDelay(session)} className="rounded-lg border border-amber-200 px-2.5 py-1.5 text-xs font-semibold text-amber-800">Delay</button>}{canCancel && <button disabled={busyId === session.id} onClick={() => confirmCancel(session)} className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700">Cancel</button>}{busyId === session.id && <span className="self-center text-xs text-slate-500">Savingâ€¦</span>}</div></td></tr>;
+                <td className="px-4 py-4"><div className="flex flex-wrap gap-2">{session.status === "SCHEDULED" && <><button disabled={busyId === session.id} onClick={() => openEditForm(session)} className="rounded-lg border px-2.5 py-1.5 text-xs font-semibold">Edit</button><button disabled={busyId === session.id} onClick={() => runSessionAction(session, "open")} className="rounded-lg bg-teal-700 px-2.5 py-1.5 text-xs font-semibold text-white">Open</button></>}{["SCHEDULED", "OPEN", "IN_PROGRESS"].includes(session.status) && <button disabled={busyId === session.id} onClick={() => requestDelay(session)} className="rounded-lg border border-amber-200 px-2.5 py-1.5 text-xs font-semibold text-amber-800">Delay</button>}{canCancel && <button disabled={busyId === session.id} onClick={() => confirmCancel(session)} className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700">Cancel</button>}{busyId === session.id && <span className="self-center text-xs text-slate-500">Saving…</span>}</div></td></tr>;
             })}{!loading && visibleSessions.length === 0 && <tr><td colSpan="7" className="px-4 py-12 text-center text-slate-500">No sessions match this filter.</td></tr>}</tbody>
           </table></div>
         </section>

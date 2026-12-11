@@ -1,6 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  CalendarDays,
+  Clock,
+  Lock,
+  MessageSquare,
+  Pill,
+  Printer,
+  Send,
+  X,
+} from "lucide-react";
 import { apiFetch, userApiError } from "../../../../../lib/api";
 import {
   formatPatientDate,
@@ -8,17 +19,12 @@ import {
   readableStatus,
 } from "../../../../../lib/patient";
 import { connectRealtime } from "../../../../../lib/realtime";
+import "./online_consult.css";
 
-const UPCOMING_APPOINTMENT_STATUSES = [
-  "BOOKED",
-  "ARRIVED",
-  "IN_CONSULTATION",
-];
+const UPCOMING_APPOINTMENT_STATUSES = ["BOOKED", "ARRIVED", "IN_CONSULTATION"];
+const PREVIOUS_APPOINTMENT_STATUSES = ["COMPLETED", "NO_SHOW"];
 
-const PREVIOUS_APPOINTMENT_STATUSES = [
-  "COMPLETED",
-  "NO_SHOW",
-];
+const cx = (...classes) => classes.filter(Boolean).join(" ");
 
 function getSessionStart(session) {
   if (!session) return null;
@@ -29,10 +35,7 @@ function getSessionStart(session) {
   }
 
   if (session.sessionDate && session.startTime) {
-    const date = new Date(
-      `${session.sessionDate}T${session.startTime}`
-    );
-
+    const date = new Date(`${session.sessionDate}T${session.startTime}`);
     return Number.isNaN(date.getTime()) ? null : date;
   }
 
@@ -40,94 +43,123 @@ function getSessionStart(session) {
 }
 
 function sortMessages(messages) {
-  return [...messages].sort((a, b) => {
-    return (
-      new Date(a.sentAt || 0).getTime() -
-      new Date(b.sentAt || 0).getTime()
-    );
-  });
+  return [...messages].sort(
+    (a, b) =>
+      new Date(a.sentAt || 0).getTime() - new Date(b.sentAt || 0).getTime()
+  );
+}
+
+/** "Dr. Nimal Perera" -> "NP" for the avatar circle. */
+function initialsOf(name = "") {
+  const cleaned = name.replace(/^dr\.?\s+/i, "").trim();
+
+  const letters = cleaned
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("");
+
+  return letters.toUpperCase() || "DR";
+}
+
+function StatusPill({ previous }) {
+  return (
+    <span
+      className={cx(
+        "oc-pill",
+        previous ? "oc-pill-previous" : "oc-pill-upcoming"
+      )}
+    >
+      {previous ? "Previous" : "Upcoming"}
+    </span>
+  );
 }
 
 function PrescriptionList({ prescriptions }) {
   if (!prescriptions?.length) {
-    return (
-      <span className="text-slate-500">
-        Not recorded
-      </span>
-    );
+    return <p className="oc-block-empty">Not recorded</p>;
   }
 
   return (
-    <ul className="mt-2 list-disc space-y-1 pl-5">
-      {prescriptions.map((item, index) => (
-        <li key={`${item.name}-${index}`}>
-          <span className="font-semibold">
-            {item.name}
-          </span>
-          {item.dosage && ` â€” ${item.dosage}`}
-          {item.frequency && `, ${item.frequency}`}
-          {item.duration && `, ${item.duration}`}
-        </li>
-      ))}
+    <ul className="oc-rx-list">
+      {prescriptions.map((item, index) => {
+        const details = [item.dosage, item.frequency, item.duration].filter(
+          Boolean
+        );
+
+        return (
+          <li key={`${item.name}-${index}`} className="oc-rx-item">
+            <span className="oc-rx-icon">
+              <Pill size={16} aria-hidden="true" />
+            </span>
+
+            <div>
+              <p className="oc-rx-name">{item.name}</p>
+              {details.length > 0 && (
+                <p className="oc-rx-detail">{details.join(" · ")}</p>
+              )}
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
-function AppointmentCard({
-  item,
-  active,
-  timeZone,
-  onClick,
-  previous = false,
-}) {
-  const appointment = item.appointment;
-  const session = item.session;
-  const doctor = item.doctor;
+function SummaryBlock({ title, text, className = "" }) {
+  return (
+    <div className={className}>
+      <h4 className="oc-block-title">{title}</h4>
+      <p className={cx("oc-block-text", !text && "oc-block-empty")}>
+        {text || "Not recorded"}
+      </p>
+    </div>
+  );
+}
+
+function AppointmentCard({ item, active, timeZone, onClick, previous = false }) {
+  const { appointment, session, doctor } = item;
+  const doctorName = doctor?.fullName || `Doctor #${session?.doctorId || ""}`;
 
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`w-full rounded-xl border p-4 text-left transition ${
-        active
-          ? "border-teal-600 bg-teal-50 ring-1 ring-teal-100"
-          : "border-slate-200 bg-white hover:border-teal-300 hover:bg-slate-50"
-      }`}
+      className={cx("oc-card", active && "oc-card-active")}
     >
-      <div className="flex items-start justify-between gap-2">
-        <strong className="block text-sm font-semibold text-slate-900">
-          {doctor?.fullName ||
-            `Doctor #${session?.doctorId || ""}`}
-        </strong>
+      <span className="oc-card-top">
+        <span aria-hidden="true" className="oc-avatar">
+          {initialsOf(doctorName)}
+        </span>
 
-        {previous ? (
-          <span className="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-500">
-            Previous
+        <span className="oc-card-body">
+          <span className="oc-card-row">
+            <strong className="oc-doctor-name">{doctorName}</strong>
+            <StatusPill previous={previous} />
           </span>
-        ) : (
-          <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-700">
-            Upcoming
+
+          <span className="oc-specialty">
+            {doctor?.specialisationName || "Online consultation"}
           </span>
-        )}
-      </div>
-
-      <span className="mt-1 block text-sm text-slate-500">
-        {doctor?.specialisationName || "Online consultation"}
+        </span>
       </span>
 
-      <span className="mt-3 block text-sm font-medium text-slate-700">
-        {session
-          ? formatSessionRange(session, timeZone)
-          : "Session unavailable"}
+      <span className="oc-meta">
+        <CalendarDays size={15} className="oc-meta-icon" aria-hidden="true" />
+        <span>
+          {session
+            ? formatSessionRange(session, timeZone)
+            : "Session unavailable"}
+        </span>
       </span>
 
-      <span className="mt-1 block text-xs text-slate-500">
-        Appointment #{appointment.appointmentNumber}
-      </span>
-
-      <span className="mt-3 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
-        {readableStatus(appointment.appointmentStatus)}
+      <span className="oc-meta-row">
+        <span>Appointment #{appointment.appointmentNumber}</span>
+        <span className="oc-status-tag">
+          {readableStatus(appointment.appointmentStatus)}
+        </span>
       </span>
     </button>
   );
@@ -135,7 +167,6 @@ function AppointmentCard({
 
 /**
  * Patient online consultation page.
- *
  * Upcoming appointments are always prioritized.
  * Previous appointments remain available as consultation history.
  */
@@ -156,9 +187,7 @@ export default function PatientOnlineConsultationPage() {
   const [roomLoading, setRoomLoading] = useState(false);
   const [sending, setSending] = useState(false);
 
-  const [connectionStatus, setConnectionStatus] =
-    useState("disconnected");
-
+  const [connectionStatus, setConnectionStatus] = useState("disconnected");
   const [doctorTyping, setDoctorTyping] = useState(false);
   const [error, setError] = useState("");
 
@@ -175,106 +204,64 @@ export default function PatientOnlineConsultationPage() {
 
     async function loadInitialData() {
       try {
-        const [
-          appointmentData,
-          sessionData,
-          doctorData,
-          patient,
-        ] = await Promise.all([
-          apiFetch("/appointments/mine"),
-          apiFetch("/sessions"),
-          apiFetch("/doctors/public"),
-          apiFetch("/patients/me"),
-        ]);
+        const [appointmentData, sessionData, doctorData, patient] =
+          await Promise.all([
+            apiFetch("/appointments/mine"),
+            apiFetch("/sessions"),
+            apiFetch("/doctors/public"),
+            apiFetch("/patients/me"),
+          ]);
 
         if (!active) return;
 
         const allAppointments = Array.isArray(appointmentData)
           ? appointmentData
           : [];
-
-        const allSessions = Array.isArray(sessionData)
-          ? sessionData
-          : [];
-
-        const allDoctors = Array.isArray(doctorData)
-          ? doctorData
-          : [];
+        const allSessions = Array.isArray(sessionData) ? sessionData : [];
+        const allDoctors = Array.isArray(doctorData) ? doctorData : [];
 
         // Keep only appointments belonging to ONLINE sessions.
         // Cancelled appointments are intentionally excluded.
-        const onlineAppointments = allAppointments.filter(
-          (appointment) => {
-            const session = allSessions.find(
-              (item) =>
-                String(item.id) ===
-                String(appointment.sessionId)
-            );
+        const onlineAppointments = allAppointments.filter((appointment) => {
+          const session = allSessions.find(
+            (item) => String(item.id) === String(appointment.sessionId)
+          );
 
-            return (
-              session?.sessionType === "ONLINE" &&
-              appointment.appointmentStatus !== "CANCELLED"
-            );
-          }
-        );
+          return (
+            session?.sessionType === "ONLINE" &&
+            appointment.appointmentStatus !== "CANCELLED"
+          );
+        });
 
         setAppointments(onlineAppointments);
         setSessions(allSessions);
         setDoctors(allDoctors);
 
-        const browserTimeZone =
-          Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-        setTimeZone(
-          patient?.timeZone ||
-            browserTimeZone ||
-            "Asia/Colombo"
-        );
-
-        setPatientUserId(
-          patient?.userId ?? patient?.user?.id ?? null
-        );
+        const browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        setTimeZone(patient?.timeZone || browserTimeZone || "Asia/Colombo");
+        setPatientUserId(patient?.userId ?? patient?.user?.id ?? null);
 
         // Read optional appointment ID from URL.
         const queryId =
           typeof window !== "undefined"
-            ? new URLSearchParams(
-                window.location.search
-              ).get("appointmentId")
+            ? new URLSearchParams(window.location.search).get("appointmentId")
             : null;
 
-        // Match appointments with their sessions.
-        const matchedRecords = onlineAppointments.map(
-          (appointment) => {
-            const session = allSessions.find(
-              (item) =>
-                String(item.id) ===
-                String(appointment.sessionId)
-            );
-
-            const doctor = allDoctors.find(
-              (item) =>
-                String(item.id) ===
-                String(session?.doctorId)
-            );
-
-            return {
-              appointment,
-              session,
-              doctor,
-            };
-          }
-        );
+        const matchedRecords = onlineAppointments.map((appointment) => {
+          const session = allSessions.find(
+            (item) => String(item.id) === String(appointment.sessionId)
+          );
+          const doctor = allDoctors.find(
+            (item) => String(item.id) === String(session?.doctorId)
+          );
+          return { appointment, session, doctor };
+        });
 
         const now = Date.now();
 
-        // Upcoming appointments must have:
-        // 1. A future session start time.
-        // 2. A valid active appointment status.
         const upcoming = matchedRecords
           .filter((item) => {
             const start = getSessionStart(item.session);
-
             return (
               start &&
               start.getTime() > now &&
@@ -283,66 +270,43 @@ export default function PatientOnlineConsultationPage() {
               )
             );
           })
-          .sort((a, b) => {
-            return (
+          .sort(
+            (a, b) =>
               getSessionStart(a.session).getTime() -
               getSessionStart(b.session).getTime()
-            );
-          });
+          );
 
-        // Previous appointments include completed/no-show
-        // appointments and appointments whose session has passed.
         const previous = matchedRecords
           .filter((item) => {
-            const status =
-              item.appointment.appointmentStatus;
-
+            const status = item.appointment.appointmentStatus;
             const start = getSessionStart(item.session);
-
-            const sessionHasPassed =
-              start && start.getTime() <= now;
-
+            const sessionHasPassed = start && start.getTime() <= now;
             return (
-              PREVIOUS_APPOINTMENT_STATUSES.includes(status) ||
-              sessionHasPassed
+              PREVIOUS_APPOINTMENT_STATUSES.includes(status) || sessionHasPassed
             );
           })
           .sort((a, b) => {
-            const dateA =
-              getSessionStart(a.session)?.getTime() || 0;
-
-            const dateB =
-              getSessionStart(b.session)?.getTime() || 0;
-
+            const dateA = getSessionStart(a.session)?.getTime() || 0;
+            const dateB = getSessionStart(b.session)?.getTime() || 0;
             return dateB - dateA;
           });
 
         // Upcoming appointment always has priority.
         // An old appointment ID in the URL cannot replace it.
         const requestedAppointment = matchedRecords.find(
-          (item) =>
-            String(item.appointment.id) === String(queryId)
+          (item) => String(item.appointment.id) === String(queryId)
         );
 
         const initialAppointment =
-          upcoming[0] ||
-          requestedAppointment ||
-          previous[0] ||
-          null;
+          upcoming[0] || requestedAppointment || previous[0] || null;
 
         setSelectedId(
-          initialAppointment
-            ? String(initialAppointment.appointment.id)
-            : ""
+          initialAppointment ? String(initialAppointment.appointment.id) : ""
         );
       } catch (requestError) {
-        if (active) {
-          setError(userApiError(requestError));
-        }
+        if (active) setError(userApiError(requestError));
       } finally {
-        if (active) {
-          setLoading(false);
-        }
+        if (active) setLoading(false);
       }
     }
 
@@ -360,21 +324,12 @@ export default function PatientOnlineConsultationPage() {
   const records = useMemo(() => {
     return appointments.map((appointment) => {
       const session = sessions.find(
-        (item) =>
-          String(item.id) ===
-          String(appointment.sessionId)
+        (item) => String(item.id) === String(appointment.sessionId)
       );
-
       const doctor = doctors.find(
-        (item) =>
-          String(item.id) === String(session?.doctorId)
+        (item) => String(item.id) === String(session?.doctorId)
       );
-
-      return {
-        appointment,
-        session,
-        doctor,
-      };
+      return { appointment, session, doctor };
     });
   }, [appointments, sessions, doctors]);
 
@@ -384,7 +339,6 @@ export default function PatientOnlineConsultationPage() {
     return records
       .filter((item) => {
         const start = getSessionStart(item.session);
-
         return (
           start &&
           start.getTime() > now &&
@@ -393,12 +347,11 @@ export default function PatientOnlineConsultationPage() {
           )
         );
       })
-      .sort((a, b) => {
-        return (
+      .sort(
+        (a, b) =>
           getSessionStart(a.session).getTime() -
           getSessionStart(b.session).getTime()
-        );
-      });
+      );
   }, [records]);
 
   const previousRecords = useMemo(() => {
@@ -408,27 +361,21 @@ export default function PatientOnlineConsultationPage() {
       .filter((item) => {
         const status = item.appointment.appointmentStatus;
         const start = getSessionStart(item.session);
-
         return (
           PREVIOUS_APPOINTMENT_STATUSES.includes(status) ||
           (start && start.getTime() <= now)
         );
       })
       .sort((a, b) => {
-        const dateA =
-          getSessionStart(a.session)?.getTime() || 0;
-
-        const dateB =
-          getSessionStart(b.session)?.getTime() || 0;
-
+        const dateA = getSessionStart(a.session)?.getTime() || 0;
+        const dateB = getSessionStart(b.session)?.getTime() || 0;
         return dateB - dateA;
       });
   }, [records]);
 
   const selected = useMemo(() => {
     return records.find(
-      (item) =>
-        String(item.appointment.id) === String(selectedId)
+      (item) => String(item.appointment.id) === String(selectedId)
     );
   }, [records, selectedId]);
 
@@ -458,21 +405,16 @@ export default function PatientOnlineConsultationPage() {
         const consultationData = await apiFetch(
           `/consultations/appointment/${selected.appointment.id}`
         );
-
         if (!active) return;
-
         setConsultation(consultationData);
 
         const messageData = await apiFetch(
           `/consultations/${consultationData.id}/messages`
         );
-
         if (!active) return;
 
         setMessages(
-          sortMessages(
-            Array.isArray(messageData) ? messageData : []
-          )
+          sortMessages(Array.isArray(messageData) ? messageData : [])
         );
       } catch (requestError) {
         if (!active) return;
@@ -491,9 +433,7 @@ export default function PatientOnlineConsultationPage() {
           );
         }
       } finally {
-        if (active) {
-          setRoomLoading(false);
-        }
+        if (active) setRoomLoading(false);
       }
     }
 
@@ -519,9 +459,7 @@ export default function PatientOnlineConsultationPage() {
       try {
         const client = await connectRealtime({
           onStatus: (status) => {
-            if (active) {
-              setConnectionStatus(status);
-            }
+            if (active) setConnectionStatus(status);
           },
         });
 
@@ -538,26 +476,14 @@ export default function PatientOnlineConsultationPage() {
             if (!active || !incoming) return;
 
             // Incoming chat message
-            if (
-              Object.prototype.hasOwnProperty.call(
-                incoming,
-                "message"
-              )
-            ) {
+            if (Object.prototype.hasOwnProperty.call(incoming, "message")) {
               setMessages((current) => {
                 const alreadyExists = current.some(
-                  (item) =>
-                    String(item.id) === String(incoming.id)
+                  (item) => String(item.id) === String(incoming.id)
                 );
-
                 if (alreadyExists) return current;
-
-                return sortMessages([
-                  ...current,
-                  incoming,
-                ]);
+                return sortMessages([...current, incoming]);
               });
-
               return;
             }
 
@@ -565,19 +491,14 @@ export default function PatientOnlineConsultationPage() {
             if (incoming.senderUserId !== undefined) {
               const isDoctor =
                 patientUserId != null &&
-                String(incoming.senderUserId) !==
-                  String(patientUserId);
+                String(incoming.senderUserId) !== String(patientUserId);
 
-              if (isDoctor) {
-                setDoctorTyping(Boolean(incoming.typing));
-              }
+              if (isDoctor) setDoctorTyping(Boolean(incoming.typing));
             }
           }
         );
       } catch {
-        if (active) {
-          setConnectionStatus("unavailable");
-        }
+        if (active) setConnectionStatus("unavailable");
       }
     }
 
@@ -592,10 +513,8 @@ export default function PatientOnlineConsultationPage() {
       }
 
       unsubscribe();
-
       realtimeRef.current?.close();
       realtimeRef.current = null;
-
       setDoctorTyping(false);
     };
   }, [consultation?.id, patientUserId]);
@@ -606,14 +525,11 @@ export default function PatientOnlineConsultationPage() {
 
   useEffect(() => {
     const container = messageContainerRef.current;
-
-    if (container) {
-      container.scrollTop = container.scrollHeight;
-    }
+    if (container) container.scrollTop = container.scrollHeight;
   }, [messages, doctorTyping]);
 
   // --------------------------------------------------
-  // Stop typing notification
+  // Typing notifications and sending
   // --------------------------------------------------
 
   function stopTyping() {
@@ -624,25 +540,19 @@ export default function PatientOnlineConsultationPage() {
 
     if (realtimeRef.current && consultation?.id) {
       try {
-        realtimeRef.current.send(
-          `/app/consultations/${consultation.id}/typing`,
-          { typing: false }
-        );
+        realtimeRef.current.send(`/app/consultations/${consultation.id}/typing`, {
+          typing: false,
+        });
       } catch {
         // Connection status is displayed separately.
       }
     }
   }
 
-  // --------------------------------------------------
-  // Send message
-  // --------------------------------------------------
-
   async function sendMessage(event) {
     event.preventDefault();
 
     const text = message.trim();
-
     if (!text || !consultation || sending) return;
 
     if (consultation.completedAt) {
@@ -652,35 +562,24 @@ export default function PatientOnlineConsultationPage() {
 
     setSending(true);
     setError("");
-
     stopTyping();
 
     try {
-      if (
-        connectionStatus === "connected" &&
-        realtimeRef.current
-      ) {
-        realtimeRef.current.send(
-          `/app/consultations/${consultation.id}/send`,
-          { message: text }
-        );
+      if (connectionStatus === "connected" && realtimeRef.current) {
+        realtimeRef.current.send(`/app/consultations/${consultation.id}/send`, {
+          message: text,
+        });
       } else {
-        const sent = await apiFetch(
-          `/consultations/${consultation.id}/messages`,
-          {
-            method: "POST",
-            body: JSON.stringify({ message: text }),
-          }
-        );
+        const sent = await apiFetch(`/consultations/${consultation.id}/messages`, {
+          method: "POST",
+          body: JSON.stringify({ message: text }),
+        });
 
         setMessages((current) => {
           const alreadyExists = current.some(
             (item) => String(item.id) === String(sent.id)
           );
-
-          return alreadyExists
-            ? current
-            : sortMessages([...current, sent]);
+          return alreadyExists ? current : sortMessages([...current, sent]);
         });
       }
 
@@ -692,37 +591,23 @@ export default function PatientOnlineConsultationPage() {
     }
   }
 
-  // --------------------------------------------------
-  // Typing indicator
-  // --------------------------------------------------
-
   function updateMessage(event) {
     const value = event.target.value.slice(0, 1000);
-
     setMessage(value);
 
-    if (
-      !realtimeRef.current ||
-      connectionStatus !== "connected" ||
-      !consultation
-    ) {
+    if (!realtimeRef.current || connectionStatus !== "connected" || !consultation) {
       return;
     }
 
     try {
-      realtimeRef.current.send(
-        `/app/consultations/${consultation.id}/typing`,
-        { typing: Boolean(value.trim()) }
-      );
+      realtimeRef.current.send(`/app/consultations/${consultation.id}/typing`, {
+        typing: Boolean(value.trim()),
+      });
 
-      if (typingTimerRef.current) {
-        clearTimeout(typingTimerRef.current);
-      }
+      if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
 
       if (value.trim()) {
-        typingTimerRef.current = setTimeout(() => {
-          stopTyping();
-        }, 3000);
+        typingTimerRef.current = setTimeout(() => stopTyping(), 3000);
       }
     } catch {
       // Connection status is displayed separately.
@@ -730,457 +615,391 @@ export default function PatientOnlineConsultationPage() {
   }
 
   function connectionLabel() {
-    if (connectionStatus === "connected") {
-      return "Connected";
+    if (connectionStatus === "connected") return "Connected";
+    if (connectionStatus === "reconnecting" || connectionStatus === "connecting") {
+      return "Reconnecting…";
     }
-
-    if (
-      connectionStatus === "reconnecting" ||
-      connectionStatus === "connecting"
-    ) {
-      return "Reconnecting...";
-    }
-
     return "Offline";
   }
 
   // --------------------------------------------------
-  // Loading screen
+  // Loading state
   // --------------------------------------------------
 
   if (loading) {
     return (
-      <section className="mx-auto max-w-6xl">
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
-          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-teal-700" />
-
-          <p className="mt-4 text-slate-500">
-            Loading online appointments...
-          </p>
+      <div className="oc-page">
+        <div className="oc-container">
+          <div className="oc-panel oc-center-state">
+            <div className="oc-spinner" />
+            <p className="oc-loading-text">Loading your online appointments…</p>
+          </div>
         </div>
-      </section>
+      </div>
     );
   }
+
+  const connected = connectionStatus === "connected";
 
   // --------------------------------------------------
   // Main page
   // --------------------------------------------------
 
   return (
-    <section className="mx-auto max-w-6xl">
-      <header className="mb-6">
-        <p className="text-sm font-semibold uppercase tracking-widest text-teal-700">
-          MediChannel / Patient
-        </p>
-
-        <h1 className="mt-2 text-3xl font-semibold text-slate-900">
-          Online consultation
-        </h1>
-
-        <p className="mt-2 text-slate-500">
-          Private chat and consultation records are available
-          only to you and your treating doctor.
-        </p>
-      </header>
-
-      {error && (
-        <div
-          role="alert"
-          className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
-        >
-          <p>{error}</p>
-
-          <button
-            type="button"
-            onClick={() => setError("")}
-            className="font-semibold"
-            aria-label="Dismiss error"
-          >
-            âœ•
-          </button>
-        </div>
-      )}
-
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {records.length === 0 ? (
-          <div className="p-8 text-center">
-            <h2 className="text-lg font-semibold text-slate-900">
-              No online appointments
-            </h2>
-
-            <p className="mt-2 text-slate-500">
-              Your online consultation appointments will appear
-              here after you book an online session.
+    <div className="oc-page">
+      <div className="oc-container">
+        <header className="oc-header">
+          <div>
+            <p className="oc-eyebrow">MediChannel / Patient</p>
+            <h1 className="oc-title">Online consultation</h1>
+            <p className="oc-subtitle">
+              Private chat and consultation records are available only to you
+              and your treating doctor.
             </p>
           </div>
-        ) : (
-          <div className="grid lg:grid-cols-[300px_minmax(0,1fr)]">
-            {/* Appointment sidebar */}
-            <aside className="border-b border-slate-200 p-4 lg:border-b-0 lg:border-r">
-              {/* Upcoming appointments */}
-              <div>
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-600">
-                    Upcoming appointments
-                  </h2>
 
-                  <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">
-                    {upcomingRecords.length}
-                  </span>
+          <span className="oc-private-badge">
+            <Lock size={14} aria-hidden="true" />
+            Private to you and your doctor
+          </span>
+        </header>
+
+        {error && (
+          <div role="alert" className="oc-alert">
+            <p>{error}</p>
+            <button
+              type="button"
+              onClick={() => setError("")}
+              className="oc-alert-close"
+              aria-label="Dismiss error"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        <section className="oc-panel">
+          {records.length === 0 ? (
+            <div className="oc-empty-state">
+              <span className="oc-empty-icon">
+                <MessageSquare size={26} aria-hidden="true" />
+              </span>
+
+              <h2 className="oc-section-title" style={{ marginTop: 16 }}>
+                No online appointments
+              </h2>
+              <p className="oc-subtitle" style={{ margin: "8px auto 0" }}>
+                Your online consultation appointments will appear here after you
+                book an online session.
+              </p>
+
+              <Link
+                href="/patient/appointments/book_appointment"
+                className="oc-cta-btn"
+              >
+                Book an online appointment
+              </Link>
+            </div>
+          ) : (
+            <>
+              {/* Sidebar */}
+              <aside className="oc-sidebar">
+                <div className="oc-section-head">
+                  <h2 className="oc-section-title">Upcoming</h2>
+                  <span className="oc-count">{upcomingRecords.length}</span>
                 </div>
 
                 {upcomingRecords.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">
-                    No upcoming online appointments.
-                  </div>
+                  <p className="oc-empty">No upcoming online appointments.</p>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="oc-list">
                     {upcomingRecords.map((item) => (
                       <AppointmentCard
                         key={item.appointment.id}
                         item={item}
-                        active={
-                          String(item.appointment.id) ===
-                          String(selectedId)
-                        }
+                        active={String(item.appointment.id) === String(selectedId)}
                         timeZone={timeZone}
-                        onClick={() =>
-                          setSelectedId(
-                            String(item.appointment.id)
-                          )
-                        }
+                        onClick={() => setSelectedId(String(item.appointment.id))}
                       />
                     ))}
                   </div>
                 )}
-              </div>
 
-              {/* Previous appointments */}
-              <div className="mt-7 border-t border-slate-200 pt-5">
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
-                    Previous appointments
-                  </h2>
-
-                  <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">
-                    {previousRecords.length}
-                  </span>
-                </div>
-
-                {previousRecords.length === 0 ? (
-                  <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">
-                    No previous online appointments.
-                  </p>
-                ) : (
-                  <div className="space-y-3">
-                    {previousRecords.map((item) => (
-                      <AppointmentCard
-                        key={item.appointment.id}
-                        item={item}
-                        previous
-                        active={
-                          String(item.appointment.id) ===
-                          String(selectedId)
-                        }
-                        timeZone={timeZone}
-                        onClick={() =>
-                          setSelectedId(
-                            String(item.appointment.id)
-                          )
-                        }
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            </aside>
-
-            {/* Consultation room */}
-            <div className="min-w-0 p-4 sm:p-6">
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
-                <div>
-                  <h2 className="text-xl font-semibold text-slate-900">
-                    {selected?.doctor?.fullName ||
-                      "Consultation room"}
-                  </h2>
-
-                  {selected && (
-                    <>
-                      <p className="mt-1 text-sm text-slate-500">
-                        {selected.doctor?.specialisationName ||
-                          "Online consultation"}
-                      </p>
-
-                      <p className="mt-1 text-sm text-slate-500">
-                        {selected.session
-                          ? formatSessionRange(
-                              selected.session,
-                              timeZone
-                            )
-                          : "Session unavailable"}
-                      </p>
-
-                      <p className="mt-1 text-sm text-slate-500">
-                        Appointment #
-                        {selected.appointment.appointmentNumber}
-                      </p>
-                    </>
-                  )}
-                </div>
-
-                {consultation && (
-                  <span
-                    className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ${
-                      connectionStatus === "connected"
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-slate-100 text-slate-600"
-                    }`}
-                  >
-                    <span
-                      className={`h-2 w-2 rounded-full ${
-                        connectionStatus === "connected"
-                          ? "bg-emerald-500"
-                          : "bg-slate-400"
-                      }`}
-                    />
-
-                    {connectionLabel()}
-                  </span>
-                )}
-              </div>
-
-              {roomLoading ? (
-                <div className="py-12 text-center">
-                  <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-teal-700" />
-
-                  <p className="mt-3 text-sm text-slate-500">
-                    Loading consultation room...
-                  </p>
-                </div>
-              ) : !consultation ? (
-                <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4">
-                  <p className="font-semibold text-amber-800">
-                    Consultation room unavailable
-                  </p>
-
-                  <p className="mt-2 text-sm text-amber-700">
-                    The doctor may not have opened this
-                    consultation room yet. Please try again
-                    later.
-                  </p>
-                </div>
-              ) : (
-                <>
-                  {/* Chat messages */}
-                  <div
-                    ref={messageContainerRef}
-                    aria-label="Consultation messages"
-                    className="mt-5 max-h-[450px] min-h-[250px] space-y-3 overflow-y-auto rounded-xl border border-slate-100 bg-slate-50 p-3 sm:p-4"
-                  >
-                    {messages.length === 0 ? (
-                      <div className="flex min-h-56 items-center justify-center text-center">
-                        <div>
-                          <p className="font-medium text-slate-700">
-                            No messages yet
-                          </p>
-
-                          <p className="mt-1 text-sm text-slate-500">
-                            Start your conversation with your
-                            doctor.
-                          </p>
-                        </div>
-                      </div>
-                    ) : (
-                      messages.map((item) => {
-                        const isPatient =
-                          patientUserId != null &&
-                          String(item.senderUserId) ===
-                            String(patientUserId);
-
-                        return (
-                          <div
-                            key={item.id}
-                            className={`flex ${
-                              isPatient
-                                ? "justify-end"
-                                : "justify-start"
-                            }`}
-                          >
-                            <div
-                              className={`max-w-[90%] break-words rounded-2xl p-3 sm:max-w-[75%] ${
-                                isPatient
-                                  ? "rounded-br-md bg-teal-700 text-white"
-                                  : "rounded-bl-md border border-slate-200 bg-white text-slate-800"
-                              }`}
-                            >
-                              <p className="whitespace-pre-wrap text-sm leading-6">
-                                {item.message}
-                              </p>
-
-                              <time
-                                className={`mt-2 block text-xs ${
-                                  isPatient
-                                    ? "text-teal-100"
-                                    : "text-slate-400"
-                                }`}
-                              >
-                                {item.sentAt
-                                  ? formatPatientDate(
-                                      item.sentAt,
-                                      {
-                                        dateStyle: "medium",
-                                        timeStyle: "short",
-                                      },
-                                      timeZone
-                                    )
-                                  : ""}
-                              </time>
-                            </div>
-                          </div>
-                        );
-                      })
-                    )}
-
-                    {doctorTyping && (
-                      <div
-                        className="rounded-lg px-2 py-1 text-xs italic text-slate-500"
-                        role="status"
-                      >
-                        Doctor is typing...
-                      </div>
-                    )}
+                <div className="oc-previous-section">
+                  <div className="oc-section-head">
+                    <h2 className="oc-section-title oc-section-title-muted">
+                      Previous
+                    </h2>
+                    <span className="oc-count oc-count-muted">
+                      {previousRecords.length}
+                    </span>
                   </div>
 
-                  {/* Message form */}
-                  {!consultation.completedAt ? (
-                    <form
-                      className="mt-4"
-                      onSubmit={sendMessage}
-                    >
-                      <label
-                        htmlFor="consultation-message"
-                        className="mb-2 block text-sm font-medium text-slate-700"
-                      >
-                        Write a message
-                      </label>
-
-                      <div className="flex flex-col gap-3 sm:flex-row">
-                        <input
-                          id="consultation-message"
-                          className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white p-3 text-slate-700 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
-                          value={message}
-                          onChange={updateMessage}
-                          maxLength={1000}
-                          placeholder="Write a private message..."
-                          disabled={sending}
-                        />
-
-                        <button
-                          type="submit"
-                          className="rounded-xl bg-teal-700 px-6 py-3 font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
-                          disabled={sending || !message.trim()}
-                        >
-                          {sending ? "Sending..." : "Send"}
-                        </button>
-                      </div>
-
-                      <p className="mt-2 text-right text-xs text-slate-400">
-                        {message.length}/1000
-                      </p>
-
-                      {connectionStatus !== "connected" && (
-                        <p className="mt-2 text-xs text-slate-500">
-                          Chat is not connected. Messages will
-                          attempt to use the secure API instead.
-                        </p>
-                      )}
-                    </form>
+                  {previousRecords.length === 0 ? (
+                    <p className="oc-empty">No previous online appointments.</p>
                   ) : (
-                    <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-                      <p className="font-semibold text-emerald-800">
-                        Consultation completed
-                      </p>
-
-                      <p className="mt-1 text-sm text-emerald-700">
-                        Messaging is disabled for this completed
-                        consultation.
-                      </p>
+                    <div className="oc-list">
+                      {previousRecords.map((item) => (
+                        <AppointmentCard
+                          key={item.appointment.id}
+                          item={item}
+                          previous
+                          active={String(item.appointment.id) === String(selectedId)}
+                          timeZone={timeZone}
+                          onClick={() => setSelectedId(String(item.appointment.id))}
+                        />
+                      ))}
                     </div>
                   )}
+                </div>
+              </aside>
 
-                  {/* Consultation summary */}
-                  {consultation.completedAt && (
-                    <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
-                      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
-                        <div>
-                          <h3 className="text-lg font-semibold text-slate-900">
-                            Consultation summary
-                          </h3>
+              {/* Consultation room */}
+              <div className="oc-room">
+                <div className="oc-room-head">
+                  <div className="oc-room-identity">
+                    <span aria-hidden="true" className="oc-avatar oc-avatar-lg">
+                      {initialsOf(selected?.doctor?.fullName)}
+                    </span>
 
-                          <p className="mt-1 text-sm text-slate-500">
-                            Your recorded consultation details.
-                          </p>
-                        </div>
+                    <div style={{ minWidth: 0 }}>
+                      <h2 className="oc-room-name">
+                        {selected?.doctor?.fullName || "Consultation room"}
+                      </h2>
+                      {selected && (
+                        <p className="oc-room-spec">
+                          {selected.doctor?.specialisationName || "Online consultation"}
+                        </p>
+                      )}
+                    </div>
+                  </div>
 
-                        <button
-                          type="button"
-                          onClick={() => window.print()}
-                          className="rounded-lg border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-50 print:hidden"
-                        >
-                          Print summary
-                        </button>
-                      </div>
-
-                      <div className="mt-4 space-y-5">
-                        <div>
-                          <h4 className="text-sm font-semibold text-slate-700">
-                            Diagnosis
-                          </h4>
-
-                          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">
-                            {consultation.diagnosisSummary ||
-                              "Not recorded"}
-                          </p>
-                        </div>
-
-                        <div>
-                          <h4 className="text-sm font-semibold text-slate-700">
-                            Medical advice
-                          </h4>
-
-                          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">
-                            {consultation.advice || "Not recorded"}
-                          </p>
-                        </div>
-
-                        <div>
-                          <h4 className="text-sm font-semibold text-slate-700">
-                            Consultation notes
-                          </h4>
-
-                          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">
-                            {consultation.consultationNotes || "Not recorded"}
-                          </p>
-                        </div>
-
-                        <div>
-                          <h4 className="text-sm font-semibold text-slate-700">
-                            Prescriptions
-                          </h4>
-
-                          <PrescriptionList
-                            prescriptions={consultation.prescriptions}
-                          />
-                        </div>
-                      </div>
-                    </section>
+                  {consultation && (
+                    <span
+                      role="status"
+                      className={cx("oc-live", connected ? "oc-live-on" : "oc-live-off")}
+                    >
+                      <span className="oc-dot" />
+                      {connectionLabel()}
+                    </span>
                   )}
-                </>
-              )}
-            </div>
-          </div>
-        )}
-      </section>
-    </section>
+                </div>
+
+                {selected && (
+                  <div className="oc-chips">
+                    <span className="oc-chip">
+                      <Clock size={14} className="oc-meta-icon" aria-hidden="true" />
+                      {selected.session
+                        ? formatSessionRange(selected.session, timeZone)
+                        : "Session unavailable"}
+                    </span>
+                    <span className="oc-chip">
+                      Appointment #{selected.appointment.appointmentNumber}
+                    </span>
+                  </div>
+                )}
+
+                {roomLoading ? (
+                  <div className="oc-center-state">
+                    <div className="oc-spinner" />
+                    <p className="oc-loading-text">Loading consultation room…</p>
+                  </div>
+                ) : !consultation ? (
+                  <div className="oc-waiting">
+                    <Clock
+                      size={18}
+                      className="oc-meta-icon"
+                      aria-hidden="true"
+                      style={{ marginTop: 2 }}
+                    />
+                    <div>
+                      <p className="oc-waiting-title">Waiting for your doctor</p>
+                      <p className="oc-waiting-text">
+                        The consultation room opens once your doctor starts this
+                        appointment. This page checks again automatically.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    {/* Messages */}
+                    <div
+                      ref={messageContainerRef}
+                      aria-label="Consultation messages"
+                      className="oc-thread"
+                    >
+                      {messages.length === 0 ? (
+                        <div className="oc-thread-empty">
+                          <MessageSquare
+                            size={22}
+                            className="oc-meta-icon"
+                            aria-hidden="true"
+                          />
+                          <p className="oc-empty-title">
+                            {consultation.completedAt
+                              ? "No messages were exchanged"
+                              : "No messages yet"}
+                          </p>
+                          <p className="oc-empty-text">
+                            {consultation.completedAt
+                              ? "This consultation has no chat history."
+                              : "Start your conversation with your doctor."}
+                          </p>
+                        </div>
+                      ) : (
+                        messages.map((item) => {
+                          const isPatient =
+                            patientUserId != null &&
+                            String(item.senderUserId) === String(patientUserId);
+
+                          return (
+                            <div
+                              key={item.id}
+                              className={cx(
+                                "oc-row",
+                                isPatient ? "oc-row-patient" : "oc-row-doctor"
+                              )}
+                            >
+                              <div
+                                className={cx(
+                                  "oc-bubble",
+                                  isPatient ? "oc-bubble-patient" : "oc-bubble-doctor"
+                                )}
+                              >
+                                {!isPatient && (
+                                  <span className="oc-bubble-label">Doctor</span>
+                                )}
+
+                                <p className="oc-bubble-text">{item.message}</p>
+
+                                <time
+                                  className={cx(
+                                    "oc-bubble-time",
+                                    isPatient ? "oc-time-patient" : "oc-time-doctor"
+                                  )}
+                                >
+                                  {item.sentAt
+                                    ? formatPatientDate(
+                                        item.sentAt,
+                                        { dateStyle: "medium", timeStyle: "short" },
+                                        timeZone
+                                      )
+                                    : ""}
+                                </time>
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+
+                      {doctorTyping && (
+                        <div className="oc-typing" role="status">
+                          <span className="oc-dots" aria-hidden="true">
+                            {[0, 1, 2].map((dot) => (
+                              <span
+                                key={dot}
+                                style={{ animationDelay: `${dot * 150}ms` }}
+                              />
+                            ))}
+                          </span>
+                          Doctor is typing…
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Composer */}
+                    {!consultation.completedAt ? (
+                      <form className="oc-composer" onSubmit={sendMessage}>
+                        <label htmlFor="consultation-message" className="oc-composer-label">
+                          Write a message
+                        </label>
+
+                        <div className="oc-composer-row">
+                          <input
+                            id="consultation-message"
+                            className="oc-input"
+                            value={message}
+                            onChange={updateMessage}
+                            maxLength={1000}
+                            placeholder="Write a private message…"
+                            disabled={sending}
+                          />
+
+                          <button
+                            type="submit"
+                            className="oc-send-btn"
+                            disabled={sending || !message.trim()}
+                          >
+                            <Send size={16} aria-hidden="true" />
+                            {sending ? "Sending…" : "Send"}
+                          </button>
+                        </div>
+
+                        <div className="oc-composer-meta">
+                          <span>
+                            {connected
+                              ? "Live chat connected."
+                              : "Chat is not connected. Messages will use the secure API instead."}
+                          </span>
+                          <span className="oc-counter">{message.length}/1000</span>
+                        </div>
+                      </form>
+                    ) : (
+                      <div className="oc-completed">
+                        <p className="oc-completed-title">Consultation completed</p>
+                        <p className="oc-completed-text">
+                          Messaging is disabled for this completed consultation.
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Summary */}
+                    {consultation.completedAt && (
+                      <section className="oc-summary">
+                        <div className="oc-summary-head">
+                          <div>
+                            <h3 className="oc-summary-title">Consultation summary</h3>
+                            <p className="oc-summary-sub">
+                              Your recorded consultation details.
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => window.print()}
+                            className="oc-print-btn oc-no-print"
+                          >
+                            <Printer size={15} aria-hidden="true" />
+                            Print summary
+                          </button>
+                        </div>
+
+                        <div className="oc-summary-grid">
+                          <SummaryBlock
+                            title="Diagnosis"
+                            text={consultation.diagnosisSummary}
+                          />
+                          <SummaryBlock title="Medical advice" text={consultation.advice} />
+                          <SummaryBlock
+                            title="Consultation notes"
+                            text={consultation.consultationNotes}
+                            className="oc-wide"
+                          />
+
+                          <div className="oc-wide">
+                            <h4 className="oc-block-title">Prescriptions</h4>
+                            <PrescriptionList prescriptions={consultation.prescriptions} />
+                          </div>
+                        </div>
+                      </section>
+                    )}
+                  </>
+                )}
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+    </div>
   );
 }

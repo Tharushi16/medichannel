@@ -5,6 +5,7 @@ import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import lk.medichannel.auth.AuthenticationFailureException;
 import lk.medichannel.exception.DuplicateResourceException;
+import lk.medichannel.exception.ResourceNotFoundException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -49,6 +50,16 @@ public class ApiExceptionHandler {
     @ExceptionHandler(EntityNotFoundException.class)
     public ResponseEntity<Map<String, String>> notFound(
             EntityNotFoundException exception,
+            HttpServletRequest request) {
+        log.warn("{} {} returned 404: {}", request.getMethod(), request.getRequestURI(), safeMessage(exception));
+        return response(HttpStatus.NOT_FOUND, safeMessage(exception));
+    }
+
+    // Without this, the catch-all Exception handler below turns "not found"
+    // into a 500 whenever this advice is consulted first.
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<Map<String, String>> resourceNotFound(
+            ResourceNotFoundException exception,
             HttpServletRequest request) {
         log.warn("{} {} returned 404: {}", request.getMethod(), request.getRequestURI(), safeMessage(exception));
         return response(HttpStatus.NOT_FOUND, safeMessage(exception));

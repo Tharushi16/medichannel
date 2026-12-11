@@ -23,6 +23,16 @@
   letter-spacing: 1.8px;
 }
 
+.manager-dashboard-role {
+  padding: 9px 15px;
+  border: 1px solid #bce9e5;
+  border-radius: 30px;
+  background: #eafaf8;
+  color: #006f83;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .manager-dashboard-header h1 {
   margin: 0;
   color: #0b2e6f;

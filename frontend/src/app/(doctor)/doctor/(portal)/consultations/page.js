@@ -15,14 +15,74 @@ import { MessageMinus, MessagePlus } from "@deemlol/next-icons";
 import "./consultations.css";
 
 const emptyMedication = () => ({ name: "", dosage: "", frequency: "", duration: "" });
-const emptyForm = { patient: "", reason: "", diagnosis: "", notes: "", medications: [emptyMedication()], noMedication: false, instructions: "" };
+
+const emptyForm = {
+  patient: "",
+  reason: "",
+  diagnosis: "",
+  notes: "",
+  medications: [emptyMedication()],
+  noMedication: false,
+  instructions: "",
+};
+
+// Field lengths match the server-side limits and the existing schema.
+const MEDICATION_FIELDS = [
+  { name: "name", label: "Medication name", max: 500, wide: true },
+  { name: "dosage", label: "Dosage", max: 200 },
+  { name: "frequency", label: "Frequency", max: 200 },
+  { name: "duration", label: "Duration", max: 200 },
+];
+
+function formatTime(value) {
+  if (!value) return "just now";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? String(value)
+    : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+function CharCount({ value = "", max }) {
+  const near = value.length > max * 0.9;
+  return (
+    <span className={`char-count${near ? " char-count-near" : ""}`} aria-hidden="true">
+      {value.length}/{max}
+    </span>
+  );
+}
+
+function FieldLabel({ htmlFor, required, count, children }) {
+  return (
+    <div className="field-label-row">
+      <label htmlFor={htmlFor}>
+        {children}
+        {required && <span className="required-mark" aria-hidden="true"> *</span>}
+      </label>
+      {count}
+    </div>
+  );
+}
+
+function SectionHeading({ id, step, title, description, action }) {
+  return (
+    <div className="section-heading">
+      <div className="section-heading-text">
+        {step && <span className="step-badge" aria-hidden="true">{step}</span>}
+        <div>
+          <h2 id={id}>{title}</h2>
+          {description && <p>{description}</p>}
+        </div>
+      </div>
+      {action}
+    </div>
+  );
+}
 
 export default function ConsultationsPage() {
   const [patients, setPatients] = useState([]);
   const [form, setForm] = useState(emptyForm);
   const [record, setRecord] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -32,87 +92,370 @@ export default function ConsultationsPage() {
       .then(setPatients)
       .catch((requestError) => setError(userApiError(requestError, "Unable to load patients.")))
       .finally(() => setLoading(false));
+
+    // Opening this page from a session row pre-selects that appointment.
     const appointmentId = new URLSearchParams(window.location.search).get("appointmentId");
     if (appointmentId) setForm((current) => ({ ...current, patient: appointmentId }));
   }, []);
 
-  function selectedPatient() {
-    return patients.find((patient) => String(patient.appointmentId) === String(form.patient));
-  }
+  const selectedPatient = patients.find(
+    (patient) => String(patient.appointmentId) === String(form.patient)
+  );
 
-  function change(event) {
+  function handleChange(event) {
     const { name, value } = event.target;
-    setForm((current) => ({ ...current, [name]: value }));
+
     if (name === "patient") {
       const patient = patients.find((item) => String(item.appointmentId) === String(value));
-      if (patient) setForm((current) => ({ ...current, patient: value, reason: patient.reasonForVisit || "" }));
+      setForm((current) => ({
+        ...current,
+        patient: value,
+        // Picking an appointment fills in its reason for visit, as before.
+        reason: patient ? patient.reasonForVisit || "" : current.reason,
+      }));
+      return;
     }
+
+    setForm((current) => ({ ...current, [name]: value }));
   }
 
-  function changeMedication(index, event) {
-    // Updates only the selected medication row so multiple medicines can be entered independently.
-    const { name, value } = event.target;
+  // Updates only the chosen medication row, so several medicines can be entered independently.
+  function updateMedication(index, field, value) {
     setForm((current) => ({
       ...current,
-      medications: current.medications.map((medication, medicationIndex) => medicationIndex === index ? { ...medication, [name]: value } : medication)
+      medications: current.medications.map((medication, medicationIndex) =>
+        medicationIndex === index ? { ...medication, [field]: value } : medication
+      ),
     }));
   }
 
   function addMedication() {
-    // Adds a blank medication row for prescriptions containing more than one medicine.
-    setForm((current) => ({ ...current, medications: [...current.medications, emptyMedication()] }));
+    setForm((current) => ({
+      ...current,
+      medications: [...current.medications, emptyMedication()],
+    }));
   }
 
+  // Always keeps at least one row, so there is a clear place for the next medicine.
   function removeMedication(index) {
-    // Retains one blank row so the form always has a clear place for the next medicine.
-    setForm((current) => ({ ...current, medications: current.medications.length === 1 ? current.medications : current.medications.filter((_, medicationIndex) => medicationIndex !== index) }));
+    setForm((current) => ({
+      ...current,
+      medications:
+        current.medications.length === 1
+          ? current.medications
+          : current.medications.filter((_, medicationIndex) => medicationIndex !== index),
+    }));
+  }
+
+  function toggleNoMedication(checked) {
+    setForm((current) => ({
+      ...current,
+      noMedication: checked,
+      medications: checked
+        ? []
+        : current.medications.length
+          ? current.medications
+          : [emptyMedication()],
+    }));
+  }
+
+  function startNewRecord() {
+    setForm(emptyForm);
+    setRecord(null);
+    setFieldErrors({});
+    setError("");
   }
 
   async function submit(event) {
     event.preventDefault();
+
     const nextErrors = validateForm(consultationSchema, form);
-    setFieldErrors(nextErrors); setError(""); setMessage("");
+    setFieldErrors(nextErrors);
+    setError("");
     if (Object.keys(nextErrors).length) return;
-    const patient = selectedPatient();
-    if (!patient) { setError("Select an appointment before saving the consultation."); return; }
+
+    if (!selectedPatient) {
+      setError("Select an appointment before saving the consultation.");
+      return;
+    }
+
     setSaving(true);
     try {
-      const response = await apiFetch(`/doctor/appointments/${patient.appointmentId}/consultation`, {
-        method: "PUT",
-        body: JSON.stringify({
-          diagnosisSummary: form.diagnosis,
-          advice: form.instructions || "No additional advice recorded.",
-          prescriptions: form.noMedication ? [] : form.medications,
-          consultationNotes: `${form.reason}\n\n${form.notes}`,
-          complete: true
-        })
-      });
+      const response = await apiFetch(
+        `/doctor/appointments/${selectedPatient.appointmentId}/consultation`,
+        {
+          method: "PUT",
+          body: JSON.stringify({
+            diagnosisSummary: form.diagnosis,
+            advice: form.instructions || "No additional advice recorded.",
+            prescriptions: form.noMedication ? [] : form.medications,
+            consultationNotes: `${form.reason}\n\n${form.notes}`,
+            complete: true,
+          }),
+        }
+      );
       setRecord(response);
-      setMessage("Consultation record saved securely.");
-    } catch (requestError) { setError(userApiError(requestError, "Unable to save the consultation record.")); }
-    finally { setSaving(false); }
+    } catch (requestError) {
+      setError(userApiError(requestError, "Unable to save the consultation record."));
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
     <main className="consultation-page">
-      <header className="consultation-header"><div><p className="consultation-brand">MEDICHANNEL / DOCTOR</p><h1>Consultation Notes &amp; Prescriptions</h1><p>Save encrypted medical information for an appointment.</p></div><Link href="/doctor/dashboard" className="back-button">Back to Dashboard</Link></header>
-      <section className="privacy-notice"><strong>Medical Information Privacy</strong><p>Records are encrypted at rest and can be opened only by the treating doctor or the relevant patient.</p></section>
-      <section className="consultation-card"><h2>Consultation Record</h2><p className="section-description">Select an appointment that is currently in consultation.</p>
-        <FormError message={error} />{message && <div className="success-message" role="status">{message}</div>}
-        <form onSubmit={submit}>
-          <div className="form-group"><label htmlFor="patient">Appointment *</label><select id="patient" name="patient" value={form.patient} onChange={change} disabled={loading} required><option value="">{loading ? "Loading appointments…" : "Choose an appointment"}</option>{patients.map((patient) => <option key={patient.appointmentId} value={patient.appointmentId}>#{patient.appointmentNumber} · {patient.name} · {patient.sessionDate} {patient.appointmentTime} · {patient.status}</option>)}</select><FieldError message={fieldErrors.patient} /></div>
-          <div className="form-group"><label htmlFor="reason">Reason for Visit *</label><textarea id="reason" name="reason" value={form.reason} onChange={change} maxLength={2000} required /><FieldError message={fieldErrors.reason} /></div>
-          <div className="form-group"><label htmlFor="diagnosis">Diagnosis *</label><input id="diagnosis" name="diagnosis" value={form.diagnosis} onChange={change} maxLength={5000} required /><FieldError message={fieldErrors.diagnosis} /></div>
-          <div className="form-group"><label htmlFor="notes">Consultation Notes *</label><textarea id="notes" name="notes" value={form.notes} onChange={change} maxLength={10000} required /><FieldError message={fieldErrors.notes} /></div>
-          <div className="form-divider" /><div className="prescription-heading"><div><h3>Prescription Details</h3><p>Add medication only when the patient needs a prescription.</p></div><button type="button" className="add-medication-button" onClick={addMedication} disabled={form.noMedication}><MessagePlus size={18} strokeWidth={1.8} /> Add medication</button></div>
-          <label className="consultation-only-option"><input type="checkbox" checked={form.noMedication} onChange={(event) => setForm((current) => ({ ...current, noMedication: event.target.checked, medications: event.target.checked ? [] : (current.medications.length ? current.medications : [emptyMedication()]) }))} /> Consultation only — no medication prescribed</label>
-          <FieldError message={fieldErrors.medications} />
-          {!form.noMedication && form.medications.map((medication, index) => <div className="medication-card" key={`medication-${index}`}><div className="medication-card-header"><strong>Medication {index + 1}</strong>{form.medications.length > 1 && <button type="button" className="remove-medication-button" onClick={() => removeMedication(index)} aria-label={`Remove medication ${index + 1}`}><MessageMinus size={17} strokeWidth={1.8} /> Remove</button>}</div><div className="form-group"><label htmlFor={`medication-name-${index}`}>Medication Name *</label><input id={`medication-name-${index}`} name="name" value={medication.name} onChange={(event) => changeMedication(index, event)} maxLength={500} required /></div><div className="form-row"><div className="form-group"><label htmlFor={`medication-dosage-${index}`}>Dosage *</label><input id={`medication-dosage-${index}`} name="dosage" value={medication.dosage} onChange={(event) => changeMedication(index, event)} maxLength={200} required /></div><div className="form-group"><label htmlFor={`medication-frequency-${index}`}>Frequency *</label><input id={`medication-frequency-${index}`} name="frequency" value={medication.frequency} onChange={(event) => changeMedication(index, event)} maxLength={200} required /></div></div><div className="form-group"><label htmlFor={`medication-duration-${index}`}>Duration *</label><input id={`medication-duration-${index}`} name="duration" value={medication.duration} onChange={(event) => changeMedication(index, event)} maxLength={200} required /></div></div>)}
-          <div className="form-group"><label htmlFor="instructions">Additional Advice</label><textarea id="instructions" name="instructions" value={form.instructions} onChange={change} maxLength={5000} /><FieldError message={fieldErrors.instructions} /></div>
-          <button type="submit" className="save-button" disabled={saving}>{saving ? "Saving securely…" : "Save Consultation"}</button>
+      <header className="consultation-header">
+        <div>
+          <p className="consultation-brand">MediChannel · Doctor</p>
+          <h1>Consultation notes &amp; prescriptions</h1>
+          <p className="consultation-subtitle">Save the clinical record for an appointment.</p>
+        </div>
+        <Link href="/doctor/dashboard" className="btn btn-navy">Back to dashboard</Link>
+      </header>
+
+      <aside className="privacy-notice">
+        <strong>Medical information privacy</strong>
+        <p>
+          Records are encrypted at rest and can be opened only by the treating doctor or the
+          relevant patient.
+        </p>
+      </aside>
+
+      <FormError message={error} />
+
+      {record ? (
+        <section className="saved-card" role="status" aria-live="polite">
+          <div className="saved-icon" aria-hidden="true">✓</div>
+          <div className="saved-body">
+            <h2>Consultation record saved</h2>
+            <p>
+              Record #{record.id} · saved {formatTime(record.completedAt || record.startedAt)}
+            </p>
+          </div>
+          <div className="saved-actions">
+            <button type="button" className="btn btn-secondary" onClick={startNewRecord}>
+              New consultation record
+            </button>
+            <Link href="/doctor/dashboard" className="btn btn-navy">Back to dashboard</Link>
+          </div>
+        </section>
+      ) : (
+        <form className="consultation-form" onSubmit={submit}>
+          <section className="form-card" aria-labelledby="section-appointment">
+            <SectionHeading
+              id="section-appointment"
+              step="1"
+              title="Appointment"
+              description="Choose an appointment that is currently in consultation."
+            />
+            <div className="form-group">
+              <label htmlFor="patient">
+                Appointment<span className="required-mark" aria-hidden="true"> *</span>
+              </label>
+              <select
+                id="patient"
+                name="patient"
+                value={form.patient}
+                onChange={handleChange}
+                disabled={loading}
+                required
+              >
+                <option value="">
+                  {loading ? "Loading appointments…" : "Choose an appointment"}
+                </option>
+                {patients.map((patient) => (
+                  <option key={patient.appointmentId} value={patient.appointmentId}>
+                    #{patient.appointmentNumber} · {patient.name} · {patient.sessionDate}{" "}
+                    {patient.appointmentTime} · {patient.status}
+                  </option>
+                ))}
+              </select>
+              <FieldError message={fieldErrors.patient} />
+            </div>
+          </section>
+
+          <section className="form-card" aria-labelledby="section-clinical">
+            <SectionHeading
+              id="section-clinical"
+              step="2"
+              title="Clinical notes"
+              description="The reason for the visit fills in from the selected appointment."
+            />
+
+            <div className="form-group">
+              <FieldLabel
+                htmlFor="reason"
+                required
+                count={<CharCount value={form.reason} max={2000} />}
+              >
+                Reason for visit
+              </FieldLabel>
+              <textarea
+                id="reason"
+                name="reason"
+                value={form.reason}
+                onChange={handleChange}
+                maxLength={2000}
+                required
+              />
+              <FieldError message={fieldErrors.reason} />
+            </div>
+
+            <div className="form-group">
+              <FieldLabel
+                htmlFor="diagnosis"
+                required
+                count={<CharCount value={form.diagnosis} max={5000} />}
+              >
+                Diagnosis
+              </FieldLabel>
+              <input
+                id="diagnosis"
+                name="diagnosis"
+                value={form.diagnosis}
+                onChange={handleChange}
+                maxLength={5000}
+                required
+              />
+              <FieldError message={fieldErrors.diagnosis} />
+            </div>
+
+            <div className="form-group">
+              <FieldLabel
+                htmlFor="notes"
+                required
+                count={<CharCount value={form.notes} max={10000} />}
+              >
+                Consultation notes
+              </FieldLabel>
+              <textarea
+                id="notes"
+                name="notes"
+                value={form.notes}
+                onChange={handleChange}
+                maxLength={10000}
+                required
+              />
+              <FieldError message={fieldErrors.notes} />
+            </div>
+          </section>
+
+          <section className="form-card" aria-labelledby="section-prescription">
+            <SectionHeading
+              id="section-prescription"
+              step="3"
+              title="Prescription"
+              description="Add medication only when the patient needs a prescription."
+              action={
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-small"
+                  onClick={addMedication}
+                  disabled={form.noMedication}
+                >
+                  <MessagePlus size={16} strokeWidth={1.8} aria-hidden="true" />
+                  Add medication
+                </button>
+              }
+            />
+
+            <label className="checkbox-option">
+              <input
+                type="checkbox"
+                checked={form.noMedication}
+                onChange={(event) => toggleNoMedication(event.target.checked)}
+              />
+              Consultation only — no medication prescribed
+            </label>
+            <FieldError message={fieldErrors.medications} />
+
+            {form.noMedication ? (
+              <p className="rx-empty">No prescription will be saved with this record.</p>
+            ) : (
+              form.medications.map((medication, index) => (
+                <div className="medication-card" key={`medication-${index}`}>
+                  <div className="medication-card-header">
+                    <strong>Medication {index + 1}</strong>
+                    {form.medications.length > 1 && (
+                      <button
+                        type="button"
+                        className="btn btn-danger-ghost btn-small"
+                        onClick={() => removeMedication(index)}
+                        aria-label={`Remove medication ${index + 1}`}
+                      >
+                        <MessageMinus size={15} strokeWidth={1.8} aria-hidden="true" />
+                        Remove
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="medication-grid">
+                    {MEDICATION_FIELDS.map((field) => {
+                      const id = `medication-${field.name}-${index}`;
+                      return (
+                        <div
+                          className={`form-group${field.wide ? " form-group-wide" : ""}`}
+                          key={field.name}
+                        >
+                          <FieldLabel
+                            htmlFor={id}
+                            required
+                            count={<CharCount value={medication[field.name]} max={field.max} />}
+                          >
+                            {field.label}
+                          </FieldLabel>
+                          <input
+                            id={id}
+                            name={field.name}
+                            value={medication[field.name]}
+                            onChange={(event) =>
+                              updateMedication(index, field.name, event.target.value)
+                            }
+                            maxLength={field.max}
+                            required
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))
+            )}
+          </section>
+
+          <section className="form-card" aria-labelledby="section-advice">
+            <SectionHeading
+              id="section-advice"
+              step="4"
+              title="Additional advice"
+              description="Optional. Saved with the consultation record."
+            />
+            <div className="form-group">
+              <FieldLabel
+                htmlFor="instructions"
+                count={<CharCount value={form.instructions} max={5000} />}
+              >
+                Advice
+              </FieldLabel>
+              <textarea
+                id="instructions"
+                name="instructions"
+                value={form.instructions}
+                onChange={handleChange}
+                maxLength={5000}
+              />
+              <FieldError message={fieldErrors.instructions} />
+            </div>
+          </section>
+
+          <div className="form-footer">
+            <p>Saved as a completed record.</p>
+            <button type="submit" className="btn btn-primary save-button" disabled={saving}>
+              {saving ? "Saving securely…" : "Save consultation"}
+            </button>
+          </div>
         </form>
-      </section>
-      {record && <section className="records-section"><h2>Saved Consultation Record</h2><p className="section-description">Record #{record.id} was saved at {record.completedAt || record.startedAt}.</p></section>}
+      )}
     </main>
   );
 }

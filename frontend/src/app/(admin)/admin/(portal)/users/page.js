@@ -516,7 +516,7 @@ export default function UsersPage() {
               disabled={resetting}
               aria-label="Close password reset"
             >
-              Ã—
+              ×
             </button>
             <span className="users-eyebrow">STAFF SECURITY</span>
             <h2 id="reset-title">Reset staff password</h2>

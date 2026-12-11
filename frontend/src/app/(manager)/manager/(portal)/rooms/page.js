@@ -295,7 +295,7 @@ export default function RoomsPage() {
                   <tr key={room.id}>
                     <td>#{room.id}</td>
                     <td><strong>{room.roomName}</strong></td>
-                    <td>{room.location || "â€”"}</td>
+                    <td>{room.location || "—"}</td>
                     <td>
                       <span className={`room-status ${room.active ? "active" : "inactive"}`}>
                         {room.active ? "Active" : "Inactive"}

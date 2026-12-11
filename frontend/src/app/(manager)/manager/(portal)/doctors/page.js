@@ -360,9 +360,9 @@ export default function DoctorsPage() {
                       <strong>Doctor #{doctor.id}</strong>
                       <small className="doctor-user-id">Account #{doctor.userId}</small>
                     </td>
-                    <td>{doctor.slmcNumber || "â€”"}</td>
+                    <td>{doctor.slmcNumber || "—"}</td>
                     <td>{specialisationName(doctor.specialisationId)}</td>
-                    <td className="doctor-qualifications">{doctor.qualifications || "â€”"}</td>
+                    <td className="doctor-qualifications">{doctor.qualifications || "—"}</td>
                     <td>{Number(doctor.experienceYears || 0)} yrs</td>
                     <td>{Number(doctor.consultationFee || 0).toLocaleString("en-LK", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                     <td>
