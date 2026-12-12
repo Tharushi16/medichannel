@@ -1,112 +1,298 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiFetch, userApiError } from "../../../../../lib/api";
 import "./sessions.css";
 
-function today() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "UTC" }).format(new Date());
+const ONLINE = "ONLINE";
+const WAITING_STATUSES = ["BOOKED", "ARRIVED"];
+
+// Today's date on the device as YYYY-MM-DD. en-CA formats dates this way.
+// Uses the device's own time zone, so a clinic in UTC+05:30 never shows
+// yesterday's queue before 05:30.
+function localToday() {
+  return new Intl.DateTimeFormat("en-CA").format(new Date());
 }
 
-function labelStatus(status) {
-  return String(status || "").replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
+function labelStatus(value) {
+  return String(value || "")
+    .replaceAll("_", " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function toClass(value) {
+  return String(value || "").toLowerCase().replaceAll("_", "-");
+}
+
+function SummaryCard({ label, value, hint, loading }) {
+  return (
+    <div className="session-stat">
+      <span className="session-stat-label">{label}</span>
+      <strong className="session-stat-value">{loading ? "—" : value}</strong>
+      {hint && !loading && <small className="session-stat-hint">{hint}</small>}
+    </div>
+  );
 }
 
 export default function DoctorSessionsPage() {
-  const [date, setDate] = useState(today());
+  const [date, setDate] = useState("");
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [notice, setNotice] = useState(null);
+
+  // Read the date after mount so server and browser render the same markup.
+  useEffect(() => {
+    setDate(localToday());
+  }, []);
 
   const load = useCallback(async () => {
+    if (!date) return;
     setLoading(true);
-    setError("");
-    try { setSessions(await apiFetch(`/doctor/sessions?date=${date}`)); }
-    catch (requestError) { setError(userApiError(requestError, "Unable to load your sessions.")); }
-    finally { setLoading(false); }
+    try {
+      setSessions(await apiFetch(`/doctor/sessions?date=${date}`));
+    } catch (requestError) {
+      setNotice({ type: "error", text: userApiError(requestError, "Unable to load your sessions.") });
+    } finally {
+      setLoading(false);
+    }
   }, [date]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
-  async function runAction(key, action, success) {
-    // Session lifecycle changes must be accepted by Spring Security and persisted server-side.
-    setBusy(key); setMessage(""); setError("");
-    try { await apiFetch(action, { method: "PATCH" }); setMessage(success); await load(); }
-    catch (requestError) { setError(userApiError(requestError, "Unable to update the session.")); }
-    finally { setBusy(""); }
-  }
-
-  async function updateAppointment(appointmentId, status) {
-    const key = `appointment-${appointmentId}-${status}`;
-    setBusy(key); setError(""); setMessage("");
+  async function runSessionAction(key, path, success) {
+    setBusy(key);
+    setNotice(null);
     try {
-      await apiFetch(`/doctor/appointments/${appointmentId}/status`, {
-        method: "PATCH",
-        body: JSON.stringify({ appointmentStatus: status })
-      });
-      setMessage(`Appointment updated to ${labelStatus(status)}.`);
+      await apiFetch(path, { method: "PATCH" });
+      setNotice({ type: "success", text: success });
       await load();
-    } catch (requestError) { setError(userApiError(requestError, "Unable to update the appointment.")); }
-    finally { setBusy(""); }
+    } catch (requestError) {
+      setNotice({ type: "error", text: userApiError(requestError, "Unable to update the session.") });
+    } finally {
+      setBusy("");
+    }
   }
 
-  const appointmentCount = sessions.reduce((total, session) => total + session.appointments.length, 0);
-  const waitingCount = sessions.reduce((total, session) => total + session.appointments.filter((item) => item.status === "BOOKED" || item.status === "ARRIVED").length, 0);
-  const completedCount = sessions.reduce((total, session) => total + session.appointments.filter((item) => item.status === "COMPLETED").length, 0);
+  async function updateAppointment(appointment, status) {
+    if (status === "NO_SHOW" && !window.confirm(`Mark ${appointment.patientName} as a no-show?`)) return;
+    setBusy(`appointment-${appointment.id}-${status}`);
+    setNotice(null);
+    try {
+      await apiFetch(`/doctor/appointments/${appointment.id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ appointmentStatus: status }),
+      });
+      setNotice({ type: "success", text: `Appointment updated to ${labelStatus(status)}.` });
+      await load();
+    } catch (requestError) {
+      setNotice({ type: "error", text: userApiError(requestError, "Unable to update the appointment.") });
+    } finally {
+      setBusy("");
+    }
+  }
+
+  function endSession(session) {
+    if (!window.confirm("End this session now?")) return;
+    runSessionAction(`close-${session.id}`, `/sessions/${session.id}/close`, "Session ended.");
+  }
+
+  const stats = useMemo(() => {
+    const appointments = sessions.flatMap((session) => session.appointments);
+    return {
+      total: appointments.length,
+      waiting: appointments.filter((item) => WAITING_STATUSES.includes(item.status)).length,
+      completed: appointments.filter((item) => item.status === "COMPLETED").length,
+    };
+  }, [sessions]);
+
   const activeSession = sessions.find((session) => session.status === "IN_PROGRESS");
 
   return (
     <main className="sessions-page">
       <header className="sessions-header">
-        <div><p className="sessions-label">MEDICHANNEL / DOCTOR</p><h1>Session Management</h1><p>Manage your persisted sessions and appointment queue.</p></div>
-        <Link href="/doctor/dashboard" className="sessions-back-button">Back to Dashboard</Link>
+        <div>
+          <p className="sessions-eyebrow">MediChannel · Doctor</p>
+          <h1>Session management</h1>
+          <p className="sessions-subtitle">Run today's sessions and manage the appointment queue.</p>
+        </div>
+        <Link href="/doctor/dashboard" className="btn btn-navy">Back to dashboard</Link>
       </header>
 
-      <section className="session-summary">
-        <div className="session-stat"><span>Appointments</span><h2>{loading ? "â€”" : appointmentCount}</h2></div>
-        <div className="session-stat"><span>Waiting Patients</span><h2>{loading ? "â€”" : waitingCount}</h2></div>
-        <div className="session-stat"><span>Completed</span><h2>{loading ? "â€”" : completedCount}</h2></div>
-        <div className="session-stat"><span>Active Session</span><h2>{activeSession ? "01" : "00"}</h2></div>
+      <section className="session-summary" aria-label="Summary">
+        <SummaryCard label="Appointments" value={stats.total} loading={loading} />
+        <SummaryCard label="Waiting" value={stats.waiting} loading={loading} />
+        <SummaryCard label="Completed" value={stats.completed} loading={loading} />
+        <SummaryCard
+          label="Now serving"
+          value={activeSession?.nowServingNumber != null ? `#${activeSession.nowServingNumber}` : "—"}
+          hint={activeSession ? `${labelStatus(activeSession.sessionType)} session in progress` : "No session in progress"}
+          loading={loading}
+        />
       </section>
 
-      <div className="session-toolbar"><label htmlFor="session-date">Session date</label><input id="session-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} /></div>
-      {message && <div className="session-message" role="status">{message}</div>}
-      {error && <div className="session-error" role="alert">{error}<button type="button" onClick={load}>Retry</button></div>}
+      <div className="session-toolbar">
+        <label htmlFor="session-date">Session date</label>
+        <input
+          id="session-date"
+          type="date"
+          value={date}
+          onChange={(event) => {
+            setNotice(null);
+            setDate(event.target.value);
+          }}
+        />
+      </div>
 
-      {loading && <div className="session-empty">Loading sessionsâ€¦</div>}
-      {!loading && !sessions.length && <div className="session-empty">No sessions assigned for this date.</div>}
+      {notice && (
+        <div
+          className={`session-notice session-notice-${notice.type}`}
+          role={notice.type === "error" ? "alert" : "status"}
+        >
+          <span>{notice.text}</span>
+          {notice.type === "error" && (
+            <button type="button" className="btn btn-link" onClick={load}>Retry</button>
+          )}
+        </div>
+      )}
 
-      {!loading && sessions.map((session) => (
-        <section className="sessions-table-section" key={session.id}>
-          <div className="sessions-section-heading">
-            <div><h2>{session.sessionType} session Â· {session.startTime}â€“{session.endTime}</h2><p>Status: {labelStatus(session.status)} Â· Now serving #{session.nowServingNumber}</p></div>
-            <div className="session-actions">
-              {session.status === "OPEN" && <button className="start-button" disabled={busy === `start-${session.id}`} onClick={() => runAction(`start-${session.id}`, `/sessions/${session.id}/start`, "Session started.")}>Start Session</button>}
-              {session.status === "IN_PROGRESS" && <><button className="start-button" disabled={busy === `next-${session.id}`} onClick={() => runAction(`next-${session.id}`, `/sessions/${session.id}/next`, "Next patient called.")}>Call Next Patient</button><button className="complete-button" disabled={busy === `close-${session.id}`} onClick={() => runAction(`close-${session.id}`, `/sessions/${session.id}/close`, "Session ended.")}>End Session</button></>}
+      {loading && <div className="session-empty" aria-live="polite">Loading sessions…</div>}
+      {!loading && sessions.length === 0 && (
+        <div className="session-empty">No sessions assigned for this date.</div>
+      )}
+
+      {!loading && sessions.map((session) => {
+        const isOpen = session.status === "OPEN";
+        const isInProgress = session.status === "IN_PROGRESS";
+        const startKey = `start-${session.id}`;
+        const nextKey = `next-${session.id}`;
+        const closeKey = `close-${session.id}`;
+
+        return (
+          <section className="session-card" key={session.id} aria-labelledby={`session-${session.id}-title`}>
+            <header className="session-card-header">
+              <div>
+                <div className="session-card-meta">
+                  <span className="session-type">{labelStatus(session.sessionType)} session</span>
+                  <span className={`state-pill state-${toClass(session.status)}`}>{labelStatus(session.status)}</span>
+                </div>
+                <h2 id={`session-${session.id}-title`}>{session.startTime} – {session.endTime}</h2>
+              </div>
+              <div className="now-serving">
+                <span>Now serving</span>
+                <strong>{session.nowServingNumber != null ? `#${session.nowServingNumber}` : "—"}</strong>
+              </div>
+            </header>
+
+            {(isOpen || isInProgress) && (
+              <div className="session-card-actions">
+                {isOpen && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={busy === startKey}
+                    onClick={() => runSessionAction(startKey, `/sessions/${session.id}/start`, "Session started.")}
+                  >
+                    Start session
+                  </button>
+                )}
+                {isInProgress && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={busy === nextKey}
+                      onClick={() => runSessionAction(nextKey, `/sessions/${session.id}/next`, "Next patient called.")}
+                    >
+                      Call next patient
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={busy === closeKey}
+                      onClick={() => endSession(session)}
+                    >
+                      End session
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+
+            <div className="sessions-table-wrapper">
+              <table className="sessions-table">
+                <caption className="sr-only">
+                  Appointments, {session.startTime} to {session.endTime}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Number</th>
+                    <th scope="col">Patient</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {session.appointments.map((appointment) => {
+                    const isWaiting = WAITING_STATUSES.includes(appointment.status);
+                    const showWaitingForCall =
+                      appointment.status === "ARRIVED" ||
+                      (appointment.status === "BOOKED" && session.sessionType === ONLINE);
+                    const noShowKey = `appointment-${appointment.id}-NO_SHOW`;
+
+                    return (
+                      <tr
+                        key={appointment.id}
+                        className={appointment.status === "IN_CONSULTATION" ? "row-current" : undefined}
+                      >
+                        <td className="cell-number">#{appointment.appointmentNumber}</td>
+                        <td>{appointment.patientName}</td>
+                        <td>
+                          <span className={`status-pill status-${toClass(appointment.status)}`}>
+                            {labelStatus(appointment.status)}
+                          </span>
+                        </td>
+                        <td>
+                          <div className="row-actions">
+                            {isWaiting && (
+                              <button
+                                type="button"
+                                className="btn btn-danger-ghost btn-small"
+                                disabled={busy === noShowKey}
+                                onClick={() => updateAppointment(appointment, "NO_SHOW")}
+                              >
+                                No-show
+                              </button>
+                            )}
+                            {showWaitingForCall && <span className="finished-text">Waiting for call</span>}
+                            {appointment.status === "IN_CONSULTATION" && (
+                              <Link
+                                className="btn btn-primary btn-small"
+                                href={`/doctor/consultations?appointmentId=${appointment.id}`}
+                              >
+                                Open record
+                              </Link>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {session.appointments.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="table-empty">No appointments in this session.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
-          </div>
-          <div className="sessions-table-wrapper">
-            <table className="sessions-table"><thead><tr><th>Number</th><th>Patient Name</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-              {session.appointments.map((appointment) => <tr key={appointment.id}>
-                <td>#{appointment.appointmentNumber}</td><td>{appointment.patientName}</td>
-                <td><span className={`session-status ${String(appointment.status).toLowerCase().replaceAll("_", "-")}`}>{labelStatus(appointment.status)}</span></td>
-                <td className="session-actions">
-                  {(appointment.status === "BOOKED" || appointment.status === "ARRIVED") && <button className="noshow-button" disabled={busy === `appointment-${appointment.id}-NO_SHOW`} onClick={() => updateAppointment(appointment.id, "NO_SHOW")}>No-show</button>}
-                  {appointment.status === "BOOKED" && session.sessionType === "ONLINE" && <span className="finished-text">Waiting for call</span>}
-                  {appointment.status === "ARRIVED" && <span className="finished-text">Waiting for call</span>}
-                  {appointment.status === "IN_CONSULTATION" && <Link className="start-button" href={`/doctor/consultations?appointmentId=${appointment.id}`}>Open Record</Link>}
-                  {appointment.status === "COMPLETED" && <span className="finished-text">Completed</span>}
-                  {appointment.status === "NO_SHOW" && <span className="finished-text">No-show recorded</span>}
-                </td>
-              </tr>)}
-              {!session.appointments.length && <tr><td colSpan="4">No appointments in this session.</td></tr>}
-            </tbody></table>
-          </div>
-        </section>
-      ))}
+          </section>
+        );
+      })}
     </main>
   );
 }

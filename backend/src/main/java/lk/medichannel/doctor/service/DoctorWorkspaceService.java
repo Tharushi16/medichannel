@@ -23,9 +23,7 @@ import java.time.Period;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /** Builds the Doctor workspace from database records instead of browser demo data. */
 @Service
@@ -70,18 +68,41 @@ public class DoctorWorkspaceService {
 
     public List<DoctorWorkspaceDtos.Patient> patients(CurrentUser actor, String search) {
         Doctor doctor = doctor(actor);
-        Map<Long, DoctorWorkspaceDtos.Patient> unique = new LinkedHashMap<>();
-        sessions.findByDoctorId(doctor.getId()).stream()
-                .sorted(Comparator.comparing(Session::getSessionDate).reversed()
-                        .thenComparing(Session::getStartTime).reversed())
-                .forEach(session -> appointments.findBySessionIdOrderByAppointmentNumberAsc(session.getId())
-                        .forEach(appointment -> unique.putIfAbsent(appointment.getPatientId(), patientView(appointment, session))));
         String query = search == null ? "" : search.trim().toLowerCase();
-        return unique.values().stream()
-                .filter(patient -> query.isBlank()
+
+        List<DoctorWorkspaceDtos.Patient> result = new ArrayList<>();
+
+        List<Session> doctorSessions = sessions.findByDoctorId(doctor.getId());
+        doctorSessions.sort(
+                Comparator.comparing(Session::getSessionDate)
+                        .reversed()
+                        .thenComparing(
+                                Session::getStartTime,
+                                Comparator.reverseOrder()
+                        )
+        );
+
+        // Keep every appointment as a separate row. A patient may have
+        // multiple appointments, including both PHYSICAL and ONLINE sessions.
+        for (Session session : doctorSessions) {
+            List<Appointment> sessionAppointments =
+                    appointments.findBySessionIdOrderByAppointmentNumberAsc(session.getId());
+
+            for (Appointment appointment : sessionAppointments) {
+                DoctorWorkspaceDtos.Patient patient = patientView(appointment, session);
+
+                boolean matchesSearch = query.isBlank()
                         || patient.name().toLowerCase().contains(query)
-                        || String.valueOf(patient.id()).contains(query))
-                .toList();
+                        || String.valueOf(patient.id()).contains(query)
+                        || String.valueOf(patient.appointmentId()).contains(query);
+
+                if (matchesSearch) {
+                    result.add(patient);
+                }
+            }
+        }
+
+        return result;
     }
 
     private List<DoctorWorkspaceDtos.SessionView> sessionViews(Long doctorId, LocalDate date) {

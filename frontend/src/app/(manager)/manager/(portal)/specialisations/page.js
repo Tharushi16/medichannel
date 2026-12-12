@@ -270,13 +270,13 @@ export default function SpecialisationsPage() {
                   <tr key={item.id}>
                     <td>#{item.id}</td>
                     <td><strong>{item.name}</strong></td>
-                    <td className="specialisation-description-cell">{item.description || "â€”"}</td>
+                    <td className="specialisation-description-cell">{item.description || "—"}</td>
                     <td>
                       <span className={`specialisation-status ${item.active ? "active" : "inactive"}`}>
                         {item.active ? "Active" : "Inactive"}
                       </span>
                     </td>
-                    <td>{item.createdAt ? new Intl.DateTimeFormat("en-LK", { timeZone: "Asia/Colombo", dateStyle: "medium" }).format(new Date(item.createdAt)) : "â€”"}</td>
+                    <td>{item.createdAt ? new Intl.DateTimeFormat("en-LK", { timeZone: "Asia/Colombo", dateStyle: "medium" }).format(new Date(item.createdAt)) : "—"}</td>
                     <td>
                       <div className="specialisation-actions">
                         <button type="button" onClick={() => startEdit(item)} className="specialisation-edit" disabled={changingId === item.id}>Edit</button>

@@ -1,506 +1,601 @@
-/*.sessions-page {
-  min-height: 100vh;
-  padding: 35px;
-  background: #f5f7fb;
-  color: #1e293b;
-  font-family: Arial, sans-serif;
-}
-
-.sessions-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 20px;
-  margin-bottom: 30px;
-}
-
-.sessions-label {
-  color: #64748b;
-  font-size: 12px;
-  font-weight: bold;
-  letter-spacing: 1px;
-}
-
-.sessions-header h1 {
-  margin: 10px 0;
-  font-size: 30px;
-}
-
-.sessions-header p {
-  color: #64748b;
-}
-
-.sessions-back-button {
-  padding: 12px 18px;
-  background: #1c3b55;
-  color: white;
-  border-radius: 7px;
-  text-decoration: none;
-}
-
-.session-summary {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 18px;
-  margin-bottom: 25px;
-}
-
-.session-stat {
-  padding: 22px;
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-}
-
-.session-stat span {
-  color: #64748b;
-  font-size: 14px;
-}
-
-.session-stat h2 {
-  margin: 12px 0 0;
-  color: #2563eb;
-  font-size: 28px;
-}
-
-.next-patient-section,
-.sessions-table-section {
-  padding: 25px;
-  margin-bottom: 25px;
-  background: white;
-  border-radius: 12px;
-}
-
-.next-patient-section {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 15px;
-}
-
-.next-patient-section h2,
-.sessions-section-heading h2 {
-  margin: 0 0 8px;
-}
-
-.next-patient-section p,
-.sessions-section-heading p {
-  margin: 0;
-  color: #64748b;
-  font-size: 14px;
-}
-
-.call-next-button,
-.start-button,
-.complete-button,
-.noshow-button {
-  padding: 10px 14px;
-  border: none;
-  border-radius: 7px;
-  color: white;
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: bold;
-}
-
-.call-next-button {
-  background: #1c3b55;
-  font-size: 14px;
-}
-
-.call-next-button:disabled,
-.start-button:disabled {
-  background: #94a3b8;
-  cursor: not-allowed;
-}
-
-.start-button {
-  background: #2563eb;
-}
-
-.complete-button {
-  background: #16a34a;
-}
-
-.noshow-button {
-  background: #dc2626;
-}
-
-.session-message {
-  padding: 15px 20px;
-  margin-bottom: 20px;
-  background: #eff6ff;
-  color: #1d4ed8;
-  border-radius: 8px;
-}
-
-.active-session-card {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 15px;
-  padding: 22px;
-  margin-bottom: 25px;
-  border: 1px solid #bfdbfe;
-  background: #eff6ff;
-  border-radius: 12px;
-}
-
-.active-label {
-  color: #1d4ed8;
-  font-size: 11px;
-  font-weight: bold;
-}
-
-.active-session-card h2 {
-  margin: 10px 0 5px;
-}
-
-.active-session-card p {
-  margin: 0;
-  color: #64748b;
-}
-
-.sessions-section-heading {
-  margin-bottom: 22px;
-}
-
-.sessions-table-wrapper {
-  overflow-x: auto;
-}
-
-.sessions-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-}
-
-.sessions-table th,
-.sessions-table td {
-  padding: 16px 12px;
-  border-bottom: 1px solid #e2e8f0;
-  white-space: nowrap;
-}
-
-.sessions-table th {
-  color: #64748b;
-  font-size: 13px;
-}
-
-.session-status {
-  display: inline-block;
-  padding: 6px 10px;
-  border-radius: 20px;
-  font-size: 12px;
-}
-
-.session-status.waiting {
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.session-status.called {
-  background: #ede9fe;
-  color: #6d28d9;
-}
-
-.session-status.in-progress {
-  background: #dbeafe;
-  color: #1d4ed8;
-}
-
-.session-status.completed {
-  background: #dcfce7;
-  color: #166534;
-}
-
-.session-status.no-show {
-  background: #fee2e2;
-  color: #991b1b;
-}
-
-.session-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.finished-text {
-  color: #64748b;
-  font-size: 12px;
-}
-
-@media (max-width: 850px) {
-  .session-summary {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 600px) {
-  .sessions-page {
-    padding: 18px;
-  }
-
-  .sessions-header,
-  .next-patient-section,
-  .active-session-card {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .session-summary {
-    grid-template-columns: 1fr;
-  }
-}*/
-
+/* MediChannel — Doctor · Session management
+   Redesigned to match the doctors.css visual system.
+   Colours come from the global --mc-* tokens, each with a fallback to the
+   doctor palette so the page still renders if the tokens are not loaded.
+   Every rule is scoped under .sessions-page. */
 
 .sessions-page {
-  min-height: 100vh;
-  padding: 35px;
-  background: #f5f7fb;
-  color: #1e293b;
-  font-family: Arial, sans-serif;
-}
+  --ink: var(--mc-text, #102a43);
+  --ink-soft: #334e68;
+  --muted: var(--mc-muted, #64748b);
+  --line: var(--mc-border, #e2eaf0);
+  --field-line: #d7e2ea;
+  --surface: var(--mc-surface, #ffffff);
+  --navy: var(--mc-navy, #102a43);
+  --navy-hover: var(--mc-navy-light, #1d3c57);
+  --accent: var(--mc-teal, #0f766e);
+  --accent-hover: var(--mc-teal-dark, #115e59);
+  --accent-ink: var(--mc-teal-dark, #115e59);
+  --accent-soft: var(--mc-mint, #eafaf6);
+  --radius: var(--mc-radius, 19px);
+  --radius-sm: var(--mc-radius-sm, 11px);
+  --shadow: var(--mc-shadow, 0 10px 28px rgba(16, 42, 67, 0.05));
 
-/* Header */
+  /* Semantic colours for status. These are not part of the brand palette. */
+  --success: #047857;
+  --success-soft: #dcfce7;
+  --success-line: #a7f3d0;
+  --warn: #946400;
+  --warn-soft: #fff7e4;
+  --warn-line: #f5e3b3;
+  --danger: #be123c;
+  --danger-soft: #ffe4e6;
+  --danger-line: #fecdd3;
 
-.sessions-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 20px;
-  margin-bottom: 30px;
-}
-
-.sessions-label {
-  color: #64748b;
-  font-size: 12px;
-  font-weight: bold;
-  letter-spacing: 1px;
-}
-
-.sessions-header h1 {
-  margin: 10px 0;
-  font-size: 30px;
-}
-
-.sessions-header p {
-  color: #64748b;
-}
-
-.sessions-back-button {
-  padding: 12px 18px;
-  background: #1c3b55;
-  color: white;
-  border-radius: 7px;
-  text-decoration: none;
-}
-
-/* Summary Cards */
-
-.session-summary {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 18px;
-  margin-bottom: 25px;
-}
-
-.session-stat {
-  padding: 22px;
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-}
-
-.session-stat span {
-  color: #64748b;
+  width: 100%;
+  min-height: calc(100vh - 70px);
+  padding: 34px clamp(15px, 3vw, 38px) 48px;
+  background:
+    radial-gradient(ellipse at 8% 0%, rgba(20,184,166,.09), transparent 32%),
+    linear-gradient(180deg, #f7fbfd 0%, #f2f7fa 100%);
+  color: var(--ink);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: 14px;
+  line-height: 1.5;
 }
 
-.session-stat h2 {
-  margin: 12px 0 0;
-  color: #2563eb;
-  font-size: 28px;
+.sessions-page *,
+.sessions-page *::before,
+.sessions-page *::after {
+  box-sizing: border-box;
 }
 
-/* Sections */
-
-.sessions-table-section {
-  padding: 25px;
-  margin-bottom: 25px;
-  background: white;
-  border-radius: 12px;
+.sessions-page .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
-.sessions-section-heading {
+/* ---------- Header ---------- */
+
+.sessions-page .sessions-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  margin-bottom: 26px;
+}
+
+.sessions-page .sessions-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 0 11px;
+  padding: 7px 11px;
+  border: 1px solid #bce9df;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: #115e59;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+}
+
+.sessions-page h1 {
+  margin: 0;
+  color: var(--navy);
+  font-size: clamp(28px, 3vw, 37px);
+  font-weight: 850;
+  letter-spacing: -1.3px;
+  line-height: 1.15;
+}
+
+.sessions-page .sessions-subtitle {
+  margin: 10px 0 0;
+  color: #647b8d;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+/* ---------- Buttons ---------- */
+
+.sessions-page .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 41px;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all .16s ease;
+}
+
+.sessions-page .btn:focus-visible {
+  outline: 3px solid rgba(20,184,166,.3);
+  outline-offset: 2px;
+}
+
+.sessions-page .btn:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+  transform: none;
+}
+
+/* Back-to-dashboard style, matching the doctor header buttons */
+.sessions-page .btn-navy {
+  border-color: #dbe5ed;
+  background: #fff;
+  color: #334e68;
+  box-shadow: 0 2px 5px rgba(16,42,67,.035);
+}
+
+.sessions-page .btn-navy:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #9bd8cd;
+  background: #f4fbf9;
+  box-shadow: 0 7px 18px rgba(15,118,110,.09);
+}
+
+.sessions-page .btn-primary {
+  background: linear-gradient(135deg, #0f766e, #0d9488);
+  color: #fff;
+  box-shadow: 0 5px 12px rgba(15,118,110,.15);
+}
+
+.sessions-page .btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: #115e59;
+  box-shadow: 0 7px 16px rgba(15,118,110,.19);
+}
+
+.sessions-page .btn-secondary {
+  border-color: #dbe5ed;
+  background: #fff;
+  color: #475569;
+}
+
+.sessions-page .btn-secondary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #cbd5e1;
+  background: #f8fafc;
+}
+
+.sessions-page .btn-danger-ghost {
+  border-color: var(--danger-line);
+  background: #fff1f2;
+  color: var(--danger);
+}
+
+.sessions-page .btn-danger-ghost:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: var(--danger-soft);
+}
+
+.sessions-page .btn-link {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #075f6b;
+  font-size: 12px;
+  text-decoration: underline;
+}
+
+.sessions-page .btn-small {
+  min-height: 31px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  font-size: 11px;
+}
+
+/* ---------- Summary cards ---------- */
+
+.sessions-page .session-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
   margin-bottom: 22px;
 }
 
-.sessions-section-heading h2 {
-  margin: 0 0 8px;
-}
-
-.sessions-section-heading p {
-  margin: 0;
-  color: #64748b;
-  font-size: 14px;
-}
-
-/* Message */
-
-.session-message {
-  padding: 15px 20px;
-  margin-bottom: 20px;
-  background: #eff6ff;
-  color: #1d4ed8;
-  border-radius: 8px;
-}
-
-/* Active Session */
-
-.active-session-card {
+.sessions-page .session-stat {
+  position: relative;
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 15px;
-  padding: 22px;
-  margin-bottom: 25px;
-  border: 1px solid #bfdbfe;
-  background: #eff6ff;
-  border-radius: 12px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 21px 22px;
+  border: 1px solid #e0eaf0;
+  border-radius: 17px;
+  background: rgba(255,255,255,.96);
+  box-shadow: 0 5px 18px rgba(16,42,67,.035);
 }
 
-.active-label {
-  color: #1d4ed8;
+.sessions-page .session-stat::after {
+  position: absolute;
+  right: -22px;
+  bottom: -42px;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: rgba(20,184,166,.075);
+  content: "";
+  pointer-events: none;
+}
+
+.sessions-page .session-summary .session-stat:nth-child(2)::after { background: rgba(16,185,129,.09); }
+.sessions-page .session-summary .session-stat:nth-child(3)::after { background: rgba(244,63,94,.075); }
+
+.sessions-page .session-stat-label {
+  position: relative;
+  z-index: 1;
+  color: #647b8d;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.sessions-page .session-stat-value {
+  position: relative;
+  z-index: 1;
+  margin-top: 9px;
+  color: var(--navy);
+  font-size: 32px;
+  font-weight: 850;
+  letter-spacing: -1px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.sessions-page .session-summary .session-stat:nth-child(2) .session-stat-value { color: var(--accent); }
+.sessions-page .session-summary .session-stat:nth-child(3) .session-stat-value { color: var(--danger); }
+
+.sessions-page .session-stat-hint {
+  position: relative;
+  z-index: 1;
+  color: #8193a0;
   font-size: 11px;
-  font-weight: bold;
+  line-height: 1.4;
 }
 
-.active-session-card h2 {
-  margin: 10px 0 5px;
+/* ---------- Toolbar + notices ---------- */
+
+.sessions-page .session-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
 }
 
-.active-session-card p {
-  margin: 0;
-  color: #64748b;
+.sessions-page .session-toolbar label {
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 750;
 }
 
-/* Table */
-
-.sessions-table-wrapper {
-  overflow-x: auto;
+.sessions-page .session-toolbar input[type="date"] {
+  min-height: 43px;
+  padding: 9px 12px;
+  border: 1px solid var(--field-line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: border-color .16s, box-shadow .16s;
 }
 
-.sessions-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
+.sessions-page .session-toolbar input[type="date"]:focus-visible {
+  border-color: #14a89a;
+  box-shadow: 0 0 0 3px rgba(20,184,166,.13);
 }
 
-.sessions-table th,
-.sessions-table td {
-  padding: 16px 12px;
-  border-bottom: 1px solid #e2e8f0;
-  white-space: nowrap;
+.sessions-page .session-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+  padding: 11px 14px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  font-size: 12px;
+  font-weight: 650;
 }
 
-.sessions-table th {
-  color: #64748b;
+.sessions-page .session-notice-success {
+  border-color: var(--success-line);
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.sessions-page .session-notice-error {
+  border-color: var(--danger-line);
+  background: #fff1f2;
+  color: var(--danger);
+}
+
+.sessions-page .session-empty {
+  padding: 38px 20px;
+  background: #fbfdfe;
+  border: 1px dashed #bfd3dc;
+  border-radius: var(--radius);
+  color: #718096;
+  text-align: center;
   font-size: 13px;
 }
 
-/* Status */
+/* ---------- Session cards ---------- */
 
-.session-status {
-  display: inline-block;
-  padding: 6px 10px;
-  border-radius: 20px;
+.sessions-page .session-card {
+  margin-bottom: 20px;
+  padding: 23px;
+  background: var(--surface);
+  border: 1px solid #dfe8ee;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.sessions-page .session-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.sessions-page .session-card-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 7px;
+}
+
+.sessions-page .session-type {
+  color: #8193a0;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.sessions-page .session-card h2 {
+  margin: 0;
+  color: var(--navy);
+  font-size: 19px;
+  font-weight: 820;
+  letter-spacing: -.3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sessions-page .now-serving {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 128px;
+  padding: 11px 16px;
+  border: 1px solid #bce9df;
+  border-radius: 14px;
+  background: var(--accent-soft);
+}
+
+.sessions-page .now-serving span {
+  color: #115e59;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.sessions-page .now-serving strong {
+  margin-top: 3px;
+  color: #0f766e;
+  font-size: 26px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.sessions-page .session-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #edf2f5;
+}
+
+/* ---------- Pills ---------- */
+
+.sessions-page .state-pill,
+.sessions-page .status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: #eef2f5;
+  color: #52656d;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: .025em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* Session state */
+.sessions-page .state-open { border-color: #c7d8e6; background: #eef4f9; color: #1d3c57; }
+.sessions-page .state-in-progress { border-color: #bfe7d8; background: #dcfce7; color: #047857; }
+.sessions-page .state-closed,
+.sessions-page .state-completed { border-color: #a7f3d0; background: #e9faf1; color: #166534; }
+
+/* Appointment state */
+.sessions-page .status-booked { border-color: #e2e8f0; background: #f1f5f9; color: #475569; }
+.sessions-page .status-arrived { border-color: #f5e3b3; background: #fff7e4; color: #946400; }
+.sessions-page .status-in-consultation { border-color: #bfe7d8; background: #dcfce7; color: #047857; }
+.sessions-page .status-completed { border-color: #d6d5f5; background: #f0efff; color: #5b55a5; }
+.sessions-page .status-no-show { border-color: #fecdd3; background: #ffe4e6; color: #be123c; }
+
+/* ---------- Table ---------- */
+
+.sessions-page .sessions-table-wrapper {
+  overflow-x: auto;
+  border: 1px solid #e4edf2;
+  border-radius: 12px;
+}
+
+.sessions-page .sessions-table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+}
+
+.sessions-page .sessions-table th,
+.sessions-page .sessions-table td {
+  padding: 14px 13px;
+  border-bottom: 1px solid #edf2f5;
+  vertical-align: middle;
+  white-space: nowrap;
   font-size: 12px;
 }
 
-.session-status.waiting {
-  background: #fef3c7;
-  color: #92400e;
+.sessions-page .sessions-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f5f9fb;
+  color: #647b8d;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: .08em;
+  text-transform: uppercase;
 }
 
-.session-status.in-progress {
-  background: #dbeafe;
-  color: #1d4ed8;
+.sessions-page .sessions-table td {
+  color: #36536a;
 }
 
-.session-status.completed {
-  background: #dcfce7;
-  color: #166534;
+.sessions-page .sessions-table tbody tr {
+  transition: background .15s ease;
 }
 
-.session-status.no-show {
-  background: #fee2e2;
-  color: #991b1b;
+.sessions-page .sessions-table tbody tr:hover {
+  background: #f5fbfa;
 }
 
-/* Buttons */
+.sessions-page .sessions-table tbody tr:last-child td {
+  border-bottom: 0;
+}
 
-.session-actions {
+.sessions-page .sessions-table tr.row-current td {
+  background: #eafaf6;
+}
+
+.sessions-page .cell-number {
+  color: var(--ink-soft);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.sessions-page .row-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
-.start-button,
-.complete-button,
-.noshow-button {
-  padding: 10px 14px;
-  border: none;
-  border-radius: 7px;
-  color: white;
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: bold;
+.sessions-page .finished-text {
+  color: #8193a0;
+  font-size: 11px;
 }
 
-.start-button {
-  background: #2563eb;
+.sessions-page .table-empty {
+  padding: 26px 12px;
+  color: #718096;
+  text-align: center;
 }
 
-.complete-button {
-  background: #16a34a;
+.sessions-page button:focus-visible,
+.sessions-page a:focus-visible {
+  outline: 3px solid rgba(20,184,166,.3);
+  outline-offset: 2px;
 }
 
-.noshow-button {
-  background: #dc2626;
-}
+/* ---------- Responsive ---------- */
 
-.start-button:disabled {
-  background: #94a3b8;
-  cursor: not-allowed;
-}
-
-.finished-text {
-  color: #64748b;
-  font-size: 12px;
-}
-
-/* Responsive */
-
-@media (max-width: 850px) {
-  .session-summary {
-    grid-template-columns: repeat(2, 1fr);
+@media (max-width: 1024px) {
+  .sessions-page .session-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 600px) {
   .sessions-page {
-    padding: 18px;
+    padding: 19px 12px 32px;
   }
 
-  .sessions-header,
-  .active-session-card {
-    align-items: flex-start;
+  .sessions-page .sessions-header,
+  .sessions-page .session-card-header {
     flex-direction: column;
+    align-items: stretch;
   }
 
-  .session-summary {
+  .sessions-page .sessions-header .btn-navy {
+    width: 100%;
+  }
+
+  .sessions-page .now-serving {
+    align-items: flex-start;
+    width: 100%;
+  }
+
+  .sessions-page .session-summary {
     grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .sessions-page .session-stat {
+    padding: 16px 18px;
+  }
+
+  .sessions-page .session-stat-value {
+    margin-top: 6px;
+    font-size: 27px;
+  }
+
+  .sessions-page .session-card {
+    padding: 18px;
+    border-radius: 15px;
+  }
+
+  .sessions-page .session-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .sessions-page .session-card-actions > .btn {
+    flex: 1 1 140px;
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .sessions-page .btn,
+  .sessions-page .sessions-table tbody tr {
+    transition: none;
+  }
+}

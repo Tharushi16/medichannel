@@ -98,7 +98,7 @@ export default function NoticesPage() {
   const approvedFeedback = feedback.filter((item) => item.approved && !item.hidden);
   const averageRating = approvedFeedback.length
     ? (approvedFeedback.reduce((sum, item) => sum + Number(item.rating || 0), 0) / approvedFeedback.length).toFixed(1)
-    : "â€”";
+    : "—";
 
   const filteredNotices = useMemo(() => {
     const query = noticeSearch.trim().toLowerCase();
@@ -260,7 +260,7 @@ export default function NoticesPage() {
         </div>
         <div className="notices-header-actions">
           <button type="button" className="notices-refresh-btn" onClick={loadData} disabled={loading}>
-            {loading ? "Refreshingâ€¦" : "Refresh"}
+            {loading ? "Refreshing…" : "Refresh"}
           </button>
           <Link href="/manager/dashboard" className="notices-back">Back to Dashboard</Link>
         </div>
@@ -364,7 +364,7 @@ export default function NoticesPage() {
 
             <div className="notices-form-actions">
               <button type="submit" className="notices-add-btn" disabled={saving}>
-                {saving ? "Savingâ€¦" : editingId ? "Save changes" : "Publish notice"}
+                {saving ? "Saving…" : editingId ? "Save changes" : "Publish notice"}
               </button>
               <button type="button" className="notices-cancel-btn" onClick={closeForm} disabled={saving}>
                 Cancel
@@ -377,7 +377,7 @@ export default function NoticesPage() {
           <input
             className="notices-search"
             aria-label="Search notices"
-            placeholder="Search notice title or contentâ€¦"
+            placeholder="Search notice title or content…"
             value={noticeSearch}
             onChange={(event) => setNoticeSearch(event.target.value)}
           />
@@ -390,7 +390,7 @@ export default function NoticesPage() {
 
         <div className="notices-list">
           {loading && notices.length === 0 ? (
-            <p className="notices-empty">Loading noticesâ€¦</p>
+            <p className="notices-empty">Loading notices…</p>
           ) : filteredNotices.length === 0 ? (
             <p className="notices-empty">No notices match your search or filter.</p>
           ) : (
@@ -400,7 +400,7 @@ export default function NoticesPage() {
                   <div>
                     <h3>{notice.title}</h3>
                     <span className="notice-date">
-                      Published: {displayDate(notice.publishedAt)} Â· Expires: {displayDate(notice.expiresAt)}
+                      Published: {displayDate(notice.publishedAt)} · Expires: {displayDate(notice.expiresAt)}
                     </span>
                   </div>
                   <span className={`notice-status ${notice.active ? "active" : "inactive"}`}>
@@ -417,7 +417,7 @@ export default function NoticesPage() {
                       disabled={busyNoticeId === notice.id}
                       onClick={() => deactivateNotice(notice)}
                     >
-                      {busyNoticeId === notice.id ? "Workingâ€¦" : "Deactivate"}
+                      {busyNoticeId === notice.id ? "Working…" : "Deactivate"}
                     </button>
                   )}
                 </div>
@@ -439,7 +439,7 @@ export default function NoticesPage() {
           <input
             className="notices-search"
             aria-label="Search feedback"
-            placeholder="Search comments or appointment numberâ€¦"
+            placeholder="Search comments or appointment number…"
             value={feedbackSearch}
             onChange={(event) => setFeedbackSearch(event.target.value)}
           />
@@ -453,7 +453,7 @@ export default function NoticesPage() {
 
         <div className="notices-list">
           {loading && feedback.length === 0 ? (
-            <p className="notices-empty">Loading feedbackâ€¦</p>
+            <p className="notices-empty">Loading feedback…</p>
           ) : filteredFeedback.length === 0 ? (
             <p className="notices-empty">No feedback matches your search or filter.</p>
           ) : (
@@ -469,7 +469,7 @@ export default function NoticesPage() {
                   </span>
                 </div>
                 <div className="feedback-rating" aria-label={`${item.rating} out of 5 stars`}>
-                  <span>{"â˜…".repeat(Math.max(0, Math.min(5, Number(item.rating) || 0)))}{"â˜†".repeat(5 - Math.max(0, Math.min(5, Number(item.rating) || 0)))}</span>
+                  <span>{"★".repeat(Math.max(0, Math.min(5, Number(item.rating) || 0)))}{"☆".repeat(5 - Math.max(0, Math.min(5, Number(item.rating) || 0)))}</span>
                   <strong>{item.rating}/5</strong>
                 </div>
                 <p className="notice-message">{item.comment || "No written comment was provided."}</p>
@@ -519,7 +519,7 @@ export default function NoticesPage() {
                     disabled={busyFeedbackId === item.id}
                     onClick={() => deleteFeedback(item)}
                   >
-                    {busyFeedbackId === item.id ? "Workingâ€¦" : "Delete"}
+                    {busyFeedbackId === item.id ? "Working…" : "Delete"}
                   </button>
                 </div>
               </article>

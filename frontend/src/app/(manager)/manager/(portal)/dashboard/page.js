@@ -188,16 +188,10 @@ export default function ManagerDashboard() {
           </p>
         </div>
 
-        <div className="manager-profile">
-          <div className="manager-avatar">
-            {firstName.charAt(0).toUpperCase()}
-          </div>
+        <span className="manager-dashboard-role">
+          Hospital Manager
+        </span>
 
-          <div>
-            <strong>{managerName}</strong>
-            <span>Hospital Manager</span>
-          </div>
-        </div>
       </header>
 
       <section className="manager-welcome">

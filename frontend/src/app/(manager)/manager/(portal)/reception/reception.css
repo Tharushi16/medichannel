@@ -1,39 +1,68 @@
+/* MediChannel — Reception & Walk-in Management
+   Redesigned to match the doctors.css visual system.
+   Existing class names and React behaviour are preserved. */
+
 .reception-page {
-  width: min(1440px, 100%);
-  margin: 0 auto;
-  padding: 32px 24px 48px;
-  color: #172033;
+  --mc-primary: #0f766e;
+  --mc-primary-dark: #115e59;
+  --mc-primary-soft: #eafaf6;
+  --mc-ink: #102a43;
+  --mc-muted: #64748b;
+  --mc-border: #e2eaf0;
+  width: 100%;
+  min-height: calc(100vh - 70px);
+  padding: 34px clamp(15px, 3vw, 38px) 48px;
+  color: var(--mc-ink);
+  background:
+    radial-gradient(ellipse at 8% 0%, rgba(20,184,166,.09), transparent 32%),
+    linear-gradient(180deg, #f7fbfd 0%, #f2f7fa 100%);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
+.reception-page *,
+.reception-page *::before,
+.reception-page *::after { box-sizing: border-box; }
+
+/* ---------- Header ---------- */
 
 .reception-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 20px;
+  gap: 22px;
   margin-bottom: 26px;
 }
-
 .reception-brand,
 .reception-eyebrow {
-  margin: 0;
-  color: #087f8c;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 1.25px;
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin: 0 0 11px;
+  padding: 7px 11px;
+  border: 1px solid #bce9df;
+  border-radius: 999px;
+  background: var(--mc-primary-soft);
+  color: #115e59;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
 }
-
 .reception-header h1 {
-  margin: 7px 0;
-  color: #102a43;
-  font-size: clamp(26px, 3vw, 34px);
-  font-weight: 800;
+  margin: 0;
+  color: var(--mc-ink);
+  font-size: clamp(28px, 3vw, 37px);
+  font-weight: 850;
+  letter-spacing: -1.3px;
+  line-height: 1.15;
+}
+.reception-header > div > p:last-child {
+  margin: 10px 0 0;
+  color: #647b8d;
+  font-size: 14px;
+  line-height: 1.65;
 }
 
-.reception-header > div > p:last-child {
-  margin: 0;
-  color: #64748b;
-  font-size: 14px;
-}
+/* ---------- Buttons ---------- */
 
 .reception-back,
 .reception-primary-button,
@@ -41,157 +70,233 @@
 .reception-checkin-button,
 .reception-save-payment {
   display: inline-flex;
-  justify-content: center;
   align-items: center;
-  border: 0;
-  border-radius: 9px;
-  font-weight: 700;
+  justify-content: center;
+  gap: 7px;
+  min-height: 41px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 0.15s ease, transform 0.15s ease;
+  transition: all .16s ease;
 }
-
 .reception-back {
-  padding: 11px 16px;
-  background: #163b50;
-  color: #ffffff !important;
+  padding: 10px 17px;
+  border-color: #dbe5ed;
+  background: #fff;
+  color: #334e68 !important;
+  white-space: nowrap;
+  box-shadow: 0 2px 5px rgba(16,42,67,.035);
+}
+.reception-back:hover {
+  transform: translateY(-1px);
+  border-color: #9bd8cd;
+  background: #f4fbf9;
+  box-shadow: 0 7px 18px rgba(15,118,110,.09);
+}
+.reception-primary-button {
+  min-height: 44px;
+  padding: 11px 19px;
+  background: linear-gradient(135deg, #0f766e, #0d9488);
+  color: #fff !important;
+  box-shadow: 0 5px 12px rgba(15,118,110,.15);
+}
+.reception-primary-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: #115e59;
+  box-shadow: 0 7px 16px rgba(15,118,110,.19);
+}
+.reception-secondary-button {
+  min-height: 42px;
+  padding: 10px 15px;
+  border-color: #c8eeee;
+  background: #e4f5f5;
+  color: #075f6b !important;
   white-space: nowrap;
 }
-
-.reception-back:hover {
-  background: #0e2c3e;
+.reception-secondary-button:hover:not(:disabled) {
+  border-color: #a7dede;
+  background: #d6eff0;
+  transform: translateY(-1px);
 }
+.reception-checkin-button {
+  min-height: 34px;
+  padding: 7px 12px;
+  background: #0f766e;
+  color: #fff !important;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.reception-checkin-button:hover:not(:disabled) {
+  background: #115e59;
+  transform: translateY(-1px);
+}
+.reception-save-payment {
+  min-height: 31px;
+  padding: 6px 10px;
+  background: #115e59;
+  color: #fff !important;
+  font-size: 10px;
+}
+.reception-save-payment:hover:not(:disabled) {
+  background: #0b4d48;
+  transform: translateY(-1px);
+}
+
+/* ---------- Stat cards ---------- */
 
 .reception-stats {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 13px;
+  gap: 14px;
   margin-bottom: 22px;
 }
-
 .reception-stat-card,
 .reception-panel {
   min-width: 0;
-  padding: 20px;
-  border: 1px solid #e2eaf0;
-  border-radius: 14px;
-  background: #ffffff;
-  box-shadow: 0 5px 18px rgba(15, 45, 65, 0.045);
+  border: 1px solid #e0eaf0;
+  border-radius: 17px;
+  background: rgba(255,255,255,.96);
+  box-shadow: 0 5px 18px rgba(16,42,67,.035);
 }
-
+.reception-panel {
+  border-color: #dfe8ee;
+  border-radius: 19px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(16,42,67,.05);
+}
+.reception-stat-card {
+  position: relative;
+  overflow: hidden;
+  padding: 19px 18px;
+}
+.reception-stat-card::after {
+  position: absolute;
+  right: -20px;
+  bottom: -38px;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: rgba(20,184,166,.075);
+  content: "";
+  pointer-events: none;
+}
+.reception-stat-card:nth-child(2n)::after { background: rgba(16,185,129,.09); }
+.reception-stat-card:nth-child(3n)::after { background: rgba(244,63,94,.075); }
+.reception-stat-card::before { display: none; }
 .reception-stat-card span {
+  position: relative;
+  z-index: 1;
   display: block;
-  color: #64748b;
-  font-size: 12px;
-  font-weight: 650;
+  color: #647b8d;
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1.45;
+}
+.reception-stat-card strong {
+  position: relative;
+  z-index: 1;
+  display: block;
+  margin-top: 10px;
+  color: var(--mc-primary);
+  font-size: 28px;
+  font-weight: 850;
+  letter-spacing: -.8px;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
 }
 
-.reception-stat-card strong {
-  display: block;
-  margin-top: 9px;
-  color: #087f8c;
-  font-size: 27px;
-  line-height: 1.1;
-}
+/* ---------- Panels ---------- */
 
 .reception-panel {
   margin-bottom: 22px;
+  padding: 23px;
 }
-
-.reception-panel-heading {
-  margin-bottom: 18px;
-}
-
+.reception-panel-heading { margin-bottom: 18px; }
 .reception-panel h2,
 .reception-list-heading h2 {
-  margin: 5px 0 7px;
-  color: #17364a;
-  font-size: 20px;
-  font-weight: 800;
+  margin: 7px 0;
+  color: var(--mc-ink);
+  font-size: 19px;
+  font-weight: 820;
+  letter-spacing: -.3px;
 }
-
 .reception-description {
   margin: 0;
-  color: #64748b;
-  font-size: 13px;
-  line-height: 1.55;
+  color: #718096;
+  font-size: 12px;
+  line-height: 1.6;
 }
+
+/* ---------- Form ---------- */
 
 .reception-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 17px;
+  gap: 17px 18px;
 }
-
 .reception-field {
   display: flex;
   min-width: 0;
   flex-direction: column;
   gap: 7px;
 }
-
-.reception-field-full {
-  grid-column: 1 / -1;
-}
-
+.reception-field-full { grid-column: 1 / -1; }
 .reception-field label {
-  color: #263b4d;
-  font-size: 13px;
+  color: #334e68;
+  font-size: 12px;
   font-weight: 750;
 }
-
 .reception-field input,
 .reception-field select,
 .reception-field textarea,
 .reception-search,
-.reception-payment-controls select {
+.reception-payment-controls select,
+.reception-status-select {
   width: 100%;
-  min-height: 42px;
+  min-height: 43px;
   padding: 10px 12px;
-  border: 1px solid #cbd8e1;
-  border-radius: 8px;
+  border: 1px solid #d7e2ea;
+  border-radius: 10px;
   outline: none;
-  background: #ffffff;
-  color: #172033;
+  background: #fff;
+  color: #183b56;
   font: inherit;
   font-size: 13px;
+  transition: border-color .16s, box-shadow .16s, background .16s;
 }
-
 .reception-field textarea {
+  min-height: 94px;
   resize: vertical;
+  line-height: 1.55;
 }
-
+.reception-field input::placeholder,
+.reception-search::placeholder { color: #9aaab4; }
 .reception-field input:focus,
 .reception-field select:focus,
 .reception-field textarea:focus,
 .reception-search:focus,
-.reception-payment-controls select:focus {
-  border-color: #078b98;
-  box-shadow: 0 0 0 3px rgba(8, 145, 158, 0.12);
+.reception-payment-controls select:focus,
+.reception-status-select:focus {
+  border-color: #14a89a;
+  box-shadow: 0 0 0 3px rgba(20,184,166,.13);
 }
-
 .reception-field-help {
-  color: #64748b;
+  color: #718096;
   font-size: 11px;
+  line-height: 1.5;
 }
-
 .reception-form-actions {
   grid-column: 1 / -1;
   display: flex;
   justify-content: flex-start;
+  padding-top: 2px;
 }
 
-.reception-primary-button {
-  min-height: 42px;
-  padding: 11px 17px;
-  background: #087f8c;
-  color: #ffffff !important;
-  font-size: 13px;
-}
-
-.reception-primary-button:hover:not(:disabled) {
-  background: #066a75;
-}
+/* ---------- List tools ---------- */
 
 .reception-list-heading {
   display: flex;
@@ -200,250 +305,211 @@
   gap: 18px;
   margin-bottom: 17px;
 }
-
 .reception-list-tools {
   display: flex;
   align-items: center;
-  gap: 9px;
-  width: min(100%, 470px);
+  gap: 10px;
+  width: min(100%, 480px);
 }
-
 .reception-search {
   flex: 1;
-  min-width: 180px;
+  min-width: 190px;
+  min-height: 43px;
 }
 
-.reception-secondary-button {
-  min-height: 42px;
-  padding: 10px 14px;
-  background: #e7f2f4;
-  color: #075d68 !important;
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.reception-secondary-button:hover:not(:disabled) {
-  background: #d3e9ec;
-}
+/* ---------- Table ---------- */
 
 .reception-table-wrapper {
   width: 100%;
   overflow-x: auto;
-  border: 1px solid #e8eef2;
-  border-radius: 10px;
+  border: 1px solid #e4edf2;
+  border-radius: 12px;
+  background: #fff;
 }
-
 .reception-table {
   width: 100%;
-  min-width: 1120px;
+  min-width: 1050px;
   border-collapse: separate;
   border-spacing: 0;
   text-align: left;
 }
-
 .reception-table th,
 .reception-table td {
-  padding: 13px 12px;
-  border-bottom: 1px solid #edf1f4;
+  padding: 14px 13px;
+  border-bottom: 1px solid #edf2f5;
   vertical-align: middle;
   font-size: 12px;
 }
-
 .reception-table th {
-  background: #f3f8fa;
-  color: #496173;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.25px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f5f9fb;
+  color: #647b8d;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: .08em;
+  text-transform: uppercase;
   white-space: nowrap;
 }
-
-.reception-table tbody tr:last-child td {
-  border-bottom: 0;
-}
-
-.reception-table tbody tr:hover {
-  background: #fbfdfe;
-}
-
+.reception-table tbody tr { transition: background-color .15s ease; }
+.reception-table tbody tr:last-child td { border-bottom: 0; }
+.reception-table tbody tr:hover { background: #f5fbfa; }
+.reception-table td { color: #36536a; }
 .reception-table td strong {
   display: block;
-  color: #20394b;
+  color: var(--mc-ink);
   font-size: 12px;
+  font-weight: 800;
 }
-
 .reception-cell-subtitle {
   display: block;
   margin-top: 4px;
-  color: #718096;
+  color: #8193a0;
   font-size: 10px;
 }
+
+/* ---------- Status pills ---------- */
 
 .reception-status {
   display: inline-flex;
-  padding: 5px 8px;
+  align-items: center;
+  padding: 5px 10px;
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: #edf2f7;
-  color: #475569;
+  background: #eef2f5;
+  color: #52656d;
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 850;
+  line-height: 1;
   white-space: nowrap;
 }
-
-.reception-status-booked {
-  background: #fff4d8;
-  color: #946200;
-}
-
-.reception-status-arrived {
-  background: #e0f2fe;
-  color: #075985;
-}
-
-.reception-status-in_consultation {
-  background: #dcfce7;
-  color: #166534;
-}
-
-.reception-status-completed {
-  background: #ede9fe;
-  color: #5b21b6;
-}
-
+.reception-status-booked { border-color: #f5e3b3; background: #fff7e4; color: #946400; }
+.reception-status-arrived { border-color: #c6e8ed; background: #eaf7f8; color: #08717b; }
+.reception-status-in_consultation { border-color: #bfe7d8; background: #dcfce7; color: #047857; }
+.reception-status-completed { border-color: #d6d5f5; background: #f0efff; color: #5b55a5; }
 .reception-status-no_show,
-.reception-status-cancelled {
-  background: #fee2e2;
-  color: #991b1b;
+.reception-status-cancelled { border-color: #fecdd3; background: #ffe4e6; color: #be123c; }
+
+.reception-status-select {
+  min-width: 145px;
+  min-height: 36px;
+  padding: 7px 9px;
+  font-size: 11px;
 }
+
+/* ---------- Payment controls ---------- */
 
 .reception-payment-controls {
   display: grid;
   grid-template-columns: 105px 82px;
-  gap: 5px;
+  gap: 6px;
   min-width: 195px;
 }
-
 .reception-payment-controls select {
-  min-height: 31px;
-  padding: 5px 6px;
+  min-height: 34px;
+  padding: 6px 8px;
   font-size: 10px;
 }
-
 .reception-payment-controls select:disabled {
-  background: #f1f5f9;
-  color: #94a3b8;
+  background: #f1f5f7;
+  color: #9aabaa;
   cursor: not-allowed;
 }
-
 .reception-payment-controls small {
   align-self: center;
-  color: #475569;
+  color: #607773;
   font-size: 10px;
-  font-weight: 700;
-}
-
-.reception-save-payment {
-  min-height: 28px;
-  padding: 5px 9px;
-  background: #163b50;
-  color: #ffffff !important;
-  font-size: 10px;
-}
-
-.reception-save-payment:hover:not(:disabled) {
-  background: #0d2e41;
-}
-
-.reception-checkin-button {
-  min-height: 32px;
-  padding: 7px 10px;
-  background: #087f8c;
-  color: #ffffff !important;
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.reception-checkin-button:hover:not(:disabled) {
-  background: #066a75;
-}
-
-.reception-action-done {
-  color: #166534;
-  font-size: 11px;
   font-weight: 750;
 }
 
+.reception-action-done {
+  color: #047857;
+  font-size: 11px;
+  font-weight: 800;
+}
 .reception-action-muted {
-  color: #64748b;
+  color: #8193a0;
   font-size: 10px;
 }
-
 .reception-empty {
-  padding: 30px !important;
-  color: #64748b;
+  padding: 38px 20px !important;
+  color: #718096;
   text-align: center;
+  font-size: 13px !important;
 }
 
 .reception-page button:disabled {
-  opacity: 0.55;
+  opacity: .55;
   cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+.reception-page button:focus-visible,
+.reception-page a:focus-visible {
+  outline: 3px solid rgba(20,184,166,.3);
+  outline-offset: 3px;
 }
 
-@media (max-width: 1100px) {
-  .reception-stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1120px) {
+  .reception-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-@media (max-width: 720px) {
-  .reception-page {
-    padding: 22px 14px 36px;
-  }
-
+@media (max-width: 760px) {
+  .reception-page { padding: 23px 16px 38px; }
   .reception-header,
   .reception-list-heading {
     align-items: stretch;
     flex-direction: column;
   }
-
-  .reception-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .reception-form {
-    grid-template-columns: 1fr;
-  }
-
-  .reception-field-full,
-  .reception-form-actions {
-    grid-column: auto;
-  }
-
-  .reception-list-tools {
-    width: 100%;
-  }
-}
-
-@media (max-width: 420px) {
-  .reception-stats {
-    grid-template-columns: 1fr 1fr;
+  .reception-header > div:last-child {
+    display: flex;
+    flex-wrap: wrap;
     gap: 9px;
   }
-
-  .reception-stat-card {
-    padding: 14px;
+  .reception-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
   }
-
-  .reception-stat-card strong {
-    font-size: 23px;
+  .reception-panel { padding: 18px; border-radius: 15px; }
+  .reception-form {
+    grid-template-columns: 1fr;
+    gap: 14px;
   }
+  .reception-field-full,
+  .reception-form-actions { grid-column: auto; }
+  .reception-list-tools { width: 100%; }
+}
 
+@media (max-width: 440px) {
+  .reception-page { padding: 19px 12px 32px; }
+  .reception-header h1 { font-size: 26px; }
+  .reception-stats { gap: 9px; }
+  .reception-stat-card { padding: 15px 14px; }
+  .reception-stat-card strong { font-size: 24px; }
   .reception-list-tools {
     align-items: stretch;
     flex-direction: column;
   }
-
   .reception-search {
     width: 100%;
+    min-width: 0;
+  }
+  .reception-primary-button,
+  .reception-secondary-button,
+  .reception-back { min-height: 42px; }
+  .reception-form-actions .reception-primary-button { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reception-page *,
+  .reception-page *::before,
+  .reception-page *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }
