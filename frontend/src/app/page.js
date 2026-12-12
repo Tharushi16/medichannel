@@ -74,7 +74,7 @@ function Logo() {
   return (
       <Link href="/" aria-label="MediChannel home" className="shrink-0">
         <Image
-            src="/images/medichannel-logo.png"
+            src="/Images/medichannel-logo.png"
             alt="MediChannel"
             width={280}
             height={90}
@@ -253,7 +253,7 @@ function Hero() {
             <div className="relative overflow-hidden rounded-[2rem] border-4 border-white shadow-2xl shadow-navy/15">
               <div className="relative aspect-[4/3]">
                 <Image
-                    src="/images/doctor-consultation.png"
+                    src="/Images/doctor-consultation.png"
                     alt="Doctor consulting with a patient"
                     fill
                     priority
@@ -348,7 +348,7 @@ function HowItWorks() {
           <div className="relative overflow-hidden rounded-[2rem] shadow-xl">
             <div className="relative aspect-[5/4]">
               <Image
-                  src="/images/clinic-reception.jpg"
+                  src="/Images/clinic-reception.jpg"
                   alt="Hospital reception area"
                   fill
                   sizes="(min-width: 1024px) 50vw, 100vw"
