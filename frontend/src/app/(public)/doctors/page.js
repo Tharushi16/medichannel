@@ -44,7 +44,7 @@ function Header() {
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-5 px-5 py-3 sm:px-8 lg:px-10">
         <Link href="/" aria-label="MediChannel home" className="shrink-0">
           <Image
-            src="/images/medichannel-logo.png"
+            src="/Images/medichannel-logo.png"
             alt="MediChannel"
             width={280}
             height={90}
